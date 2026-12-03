@@ -40,6 +40,40 @@ public final class BuildRequest {
         return n.endsWith(".nsp") || n.endsWith(".nsz") || n.endsWith(".xci") || n.endsWith(".xcz");
     }
 
+    /**
+     * Find every supported DLC file in a selected folder, including nested folders.
+     * Canonical paths prevent duplicate entries and directory cycles.
+     */
+    public static List<File> findDlcFiles(File folder) {
+        List<File> found = new ArrayList<>();
+        if (folder == null || !folder.isDirectory()) return found;
+        java.util.ArrayDeque<File> pending = new java.util.ArrayDeque<>();
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        java.util.Set<String> files = new java.util.LinkedHashSet<>();
+        pending.add(folder);
+        while (!pending.isEmpty()) {
+            File dir = pending.removeFirst();
+            String dirPath;
+            try { dirPath = dir.getCanonicalPath(); }
+            catch (java.io.IOException e) { dirPath = dir.getAbsolutePath(); }
+            if (!visited.add(dirPath)) continue;
+            File[] children = dir.listFiles();
+            if (children == null) continue;
+            java.util.Arrays.sort(children, java.util.Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+            for (File child : children) {
+                if (child.isHidden()) continue;
+                if (child.isDirectory()) pending.addLast(child);
+                else if (isDlcFile(child)) {
+                    String path;
+                    try { path = child.getCanonicalPath(); }
+                    catch (java.io.IOException e) { path = child.getAbsolutePath(); }
+                    if (files.add(path)) found.add(child);
+                }
+            }
+        }
+        return found;
+    }
+
     /** Reject invalid DLC inputs before starting the importer. */
     String dlcInputError() {
         for (File f : dlcs) {

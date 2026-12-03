@@ -29,6 +29,7 @@ import dev.peanuts.build.SpaceEstimate;
 import dev.peanuts.build.UpdateFound;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -59,7 +60,7 @@ import java.util.Map;
  * shaders because the DLC was not imported says so on the DLC card (dev.peanuts.build.PackNote).
  */
 public final class GameSheet {
-    static final int REQ_UPDATE = LibrarySettings.REQ_SHEET_UPDATE, REQ_DLC = LibrarySettings.REQ_SHEET_DLC;
+    static final int REQ_UPDATE = LibrarySettings.REQ_SHEET_UPDATE, REQ_DLC = LibrarySettings.REQ_SHEET_DLC, REQ_DLC_FOLDER = LibrarySettings.REQ_SHEET_DLC_FOLDER;
 
     /** What the pipeline gets: the files to import, where the .nup and the pack go, the companion to install. Public: dev.peanuts.build reads it */
     public static final class State {
@@ -830,6 +831,15 @@ public final class GameSheet {
 
     private void pickUpdateFile() { LibrarySettings.pickFile(a, REQ_UPDATE, "Pick the update (.nsp, .nsz, .xci or .xcz)"); }
     private void pickDlcFile() { LibrarySettings.pickFile(a, REQ_DLC, "Pick a DLC (.nsp, .nsz, .xci or .xcz)"); }
+    private void pickDlcFolder() { LibrarySettings.pickFolder(a, REQ_DLC_FOLDER, "Choose a folder containing DLC files"); }
+
+    /** Offers a single DLC file or a folder whose nested folders are scanned for supported DLC files. */
+    private void chooseDlcInput() {
+        new AlertDialog.Builder(a).setTitle("Add DLC")
+                .setItems(new CharSequence[] {"Add DLC file…", "Add DLC folder…"}, (d, which) -> {
+                    if (which == 0) pickDlcFile(); else pickDlcFolder();
+                }).setNegativeButton("Cancel", null).show();
+    }
 
     /** Which update goes in: each one found with whether this app knows it, none, or a file; the file picker at once when none was found */
     private void chooseUpdate() {
@@ -865,7 +875,7 @@ public final class GameSheet {
     /** Which of the DLC found go in, and a file to add; the file picker at once when none was found */
     private void chooseDlc() {
         List<LibraryScanner.Source> all = dlcs();
-        if (all.isEmpty()) { pickDlcFile(); return; }
+        if (all.isEmpty()) { chooseDlcInput(); return; }
         FileChoice c = choice(a, title);
         CharSequence[] labels = new CharSequence[all.size()];
         boolean[] in = new boolean[all.size()];
@@ -876,7 +886,7 @@ public final class GameSheet {
                     for (int i = 0; i < in.length; i++) { out.remove(all.get(i).titleId.toUpperCase(Locale.ROOT)); if (!in[i]) out.add(all.get(i).titleId); }
                     PeanutsPrefs.skipDlc(a, titleId, out);
                     choiceChanged();
-                }).setNeutralButton("Add a file…", (d, w) -> pickDlcFile()).setNegativeButton("Cancel", null).show();
+                }).setNeutralButton("Add file/folder…", (d, w) -> chooseDlcInput()).setNegativeButton("Cancel", null).show();
     }
 
     /** A choice of what goes in: the page, and the cover's mark of whether this app knows the version */
@@ -1483,6 +1493,69 @@ public final class GameSheet {
             saveDlc();
         }
         refresh();
+    }
+
+    /** Scan a selected folder recursively for supported DLC files, then preview before adding them. */
+    void pickedDlcFolder(File folder) {
+        if (title == null || folder == null || !folder.isDirectory()) {
+            Toast.makeText(a, "Choose a folder on phone storage or SD card.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(a, "Scanning the folder and its subfolders for DLC…", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            List<File> found = new ArrayList<>();
+            java.util.Set<String> visited = new java.util.HashSet<>();
+            java.util.ArrayDeque<File> pending = new java.util.ArrayDeque<>();
+            pending.push(folder);
+            while (!pending.isEmpty() && found.size() < 5000) {
+                File dir = pending.pop();
+                String canonical;
+                try { canonical = dir.getCanonicalPath(); } catch (IOException e) { continue; }
+                if (!visited.add(canonical)) continue;
+                File[] children = dir.listFiles();
+                if (children == null) continue;
+                for (File child : children) {
+                    if (child.isHidden()) continue;
+                    if (child.isDirectory()) pending.push(child);
+                    else if (dev.peanuts.build.BuildRequest.isDlcFile(child)) found.add(child);
+                    if (found.size() >= 5000) break;
+                }
+            }
+            found.sort((x, y) -> x.getPath().compareToIgnoreCase(y.getPath()));
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                java.util.Set<String> existing = new java.util.HashSet<>();
+                for (File f : extraDlc) try { existing.add(f.getCanonicalPath()); } catch (IOException e) { existing.add(f.getAbsolutePath()); }
+                for (LibraryScanner.Source d : title.dlcs) try { existing.add(d.file.getCanonicalPath()); } catch (IOException e) { existing.add(d.file.getAbsolutePath()); }
+                List<File> fresh = new ArrayList<>();
+                for (File f : found) {
+                    String key;
+                    try { key = f.getCanonicalPath(); } catch (IOException e) { key = f.getAbsolutePath(); }
+                    if (existing.add(key)) fresh.add(f);
+                }
+                if (found.isEmpty()) {
+                    Toast.makeText(a, "No supported DLC files found. Supported: NSP, NSZ, XCI and XCZ.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (fresh.isEmpty()) {
+                    Toast.makeText(a, "All " + found.size() + " DLC files were already added or found for this game.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                StringBuilder preview = new StringBuilder();
+                int shown = Math.min(fresh.size(), 30);
+                for (int i = 0; i < shown; i++) preview.append("• ").append(fresh.get(i).getName()).append('\n');
+                if (fresh.size() > shown) preview.append("…and ").append(fresh.size() - shown).append(" more files\n");
+                if (found.size() >= 5000) preview.append("\nScan stopped at 5,000 files for safety.");
+                new AlertDialog.Builder(a).setTitle(fresh.size() + " new DLC file(s) found")
+                        .setMessage(preview.toString())
+                        .setPositiveButton("Add " + fresh.size() + " DLC", (dialog, which) -> {
+                            for (File f : fresh) extraDlc.add(f);
+                            saveDlc();
+                            refresh();
+                            Toast.makeText(a, fresh.size() + " DLC file(s) added.", Toast.LENGTH_SHORT).show();
+                        }).setNegativeButton("Cancel", null).show();
+            });
+        }, "peanuts-dlc-folder-scan").start();
     }
 
     /** The game's files on a page of a game without a build (Files): Import pack and the home screen shortcut */

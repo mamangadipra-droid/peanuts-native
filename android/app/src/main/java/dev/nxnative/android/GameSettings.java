@@ -315,7 +315,8 @@ final class GameSettings {
         controls.add(new Ui.Setting(a, "🕹️", "Button mapping", v -> PadMapUi.forGame(a, g, again)).value(PadMapUi.label(a, id)).chevron(a));
         controls.add(new Ui.Setting(a, "🎮", "Swap Xbox buttons", null)
                 .toggle(a, Prefs.xboxSwap(a, id), (b, on) -> { Prefs.xboxSwap(a, id, on); refresh[0].run(); })
-                .says("A ↔ B and X ↔ Y on Xbox controllers", "Use the controller's normal button layout"));
+                .says("A ↔ B and X ↔ Y on Xbox controllers", "Use the controller's normal button layout")
+                .note("Xbox controllers only; applies from the next game start"));
         controls.add(new Ui.Setting(a, "🎯", "Motion sensitivity", v -> motionSens(a, g, again)).value(Prefs.MOTION_NAMES[Prefs.motionSens(a, id)]).note("How far the phone's gyro turns the aim; from the next start").chevron(a));
         // PEANUTS: the Xbox button labels row is removed (owner 2026-11-26; Prefs.dropXboxSwap)
 

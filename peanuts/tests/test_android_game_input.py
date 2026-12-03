@@ -13,8 +13,12 @@ class AndroidGameInput(unittest.TestCase):
     def test_text_input_requests_ime_after_dialog_is_shown(self):
         source = (JAVA / "TextInput.java").read_text(encoding="utf-8")
         shown = source.index("d.show();")
+        listener = source.index("d.setOnShowListener(x -> {")
         soft_input = source.index("setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)")
-        self.assertGreater(soft_input, shown)
+        listener_end = source.index("        });", listener)
+        self.assertLess(listener, shown)
+        self.assertLess(listener, soft_input)
+        self.assertLess(soft_input, listener_end)
         self.assertIn("imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT)", source)
         self.assertIn("d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener", source)
 

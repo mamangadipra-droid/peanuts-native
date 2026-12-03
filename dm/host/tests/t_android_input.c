@@ -174,8 +174,9 @@ static void t_map(void) {
           && nxin_pad_button(&xbox, AK_BUTTON_B, 1) == DM_BTN_A
           && nxin_pad_button(&xbox, AK_BUTTON_X, 1) == DM_BTN_Y
           && nxin_pad_button(&xbox, AK_BUTTON_Y, 1) == DM_BTN_X, "Xbox face buttons swap A/B and X/Y");
-    nxin_map_parse(&m, "BUTTON_A=A,BUTTON_B=B,BUTTON_X=X,BUTTON_Y=Y", bad, sizeof bad);
-    xbox.map = &m;
+    nxin_map xbox_map; 
+    nxin_map_parse(&xbox_map, "BUTTON_A=A,BUTTON_B=B,BUTTON_X=X,BUTTON_Y=Y", bad, sizeof bad);
+    xbox.map = &xbox_map;
     CHECK(nxin_pad_button(&xbox, AK_BUTTON_A, 0) == DM_BTN_B
           && nxin_pad_button(&xbox, AK_BUTTON_B, 0) == DM_BTN_A
           && nxin_pad_button(&xbox, AK_BUTTON_X, 0) == DM_BTN_Y

@@ -39,9 +39,9 @@ class AndroidGameInput(unittest.TestCase):
 
     def test_mhrise_1601_profile_enables_60_fps(self):
         profile = (GAMES / "0100B04011742000/game.tsv").read_text(encoding="utf-8")
-        self.assertIn("version\\t16.0.1", profile)
-        self.assertIn("fps_target\\t60", profile)
-        self.assertIn("present_interval\\tdisplay", profile)
+        self.assertIn("version\t16.0.1", profile)
+        self.assertIn("fps_target\t60", profile)
+        self.assertIn("present_interval\tdisplay", profile)
 
 
 if __name__ == "__main__":

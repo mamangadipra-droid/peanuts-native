@@ -196,8 +196,13 @@ int nxhost_input_device_first(int device, const char *name) {
     int p = take(device, name, 0), from = p, moved = -1;   // take: connected (labels as its added call gave them, or none)
     if (p > 0) {
         int lab = g_labelled[0]; g_labelled[0] = g_labelled[p]; g_labelled[p] = lab;
+        int old_first_xbox_swap = g_pad[0].xbox_swap, new_first_xbox_swap = g_pad[p].xbox_swap;
         p = pad_slot_first(&g_slots, owner(device), name, &moved);
-        for (int q = 0; q < DM_PLAYERS; q++) if (q == 0 || q == from) { memset(&g_pad[q], 0, sizeof g_pad[q]); g_pad[q].map = pad_map(); publish_pad(q); }
+        for (int q = 0; q < DM_PLAYERS; q++) if (q == 0 || q == from) {
+            memset(&g_pad[q], 0, sizeof g_pad[q]); g_pad[q].map = pad_map();
+            g_pad[q].xbox_swap = q == 0 ? new_first_xbox_swap : old_first_xbox_swap;
+            publish_pad(q);
+        }
         dm_pad_players(pad_slot_mask(&g_slots));
         if (moved > 0) LOG("input: device %d (%s) is player 1; player 1's device moves to player %d", device, name && *name ? name : "unnamed", moved + 1);
         else LOG("input: device %d (%s) is player 1", device, name && *name ? name : "unnamed");

@@ -1507,7 +1507,7 @@ public final class GameSheet {
             java.util.Set<String> visited = new java.util.HashSet<>();
             java.util.ArrayDeque<File> pending = new java.util.ArrayDeque<>();
             pending.push(folder);
-            while (!pending.isEmpty() && found.size() < 5000) {
+            while (!pending.isEmpty() && found.size() < 5000 && visited.size() < 20000) {
                 File dir = pending.pop();
                 String canonical;
                 try { canonical = dir.getCanonicalPath(); } catch (IOException e) { continue; }

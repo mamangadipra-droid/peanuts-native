@@ -10,6 +10,7 @@
 #include <android/looper.h>
 #include <dirent.h>
 #include <stdio.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -86,6 +87,15 @@ static void publish_fingers(void) {   // under g_mu
     dm_touch_set(t, n);
 }
 static nxin_map g_map; static int g_map_on = -1;   // DM_PAD_MAP (the launcher's Button mapping), read once
+static int g_xbox_swap = -1;   // DM_XBOX_SWAP, read once for this game
+static int xbox_swap_enabled(void) { if (g_xbox_swap < 0) { const char *e = getenv("DM_XBOX_SWAP"); g_xbox_swap = e && atoi(e) != 0; } return g_xbox_swap; }
+static int xbox_device(const char *name) {
+    if (!name) return 0;
+    for (const char *p = name; *p; p++)
+        if (tolower((unsigned char)p[0]) == 'x' && tolower((unsigned char)p[1]) == 'b'
+                && tolower((unsigned char)p[2]) == 'o' && tolower((unsigned char)p[3]) == 'x') return 1;
+    return 0;
+}
 static const nxin_map *pad_map(void) {   // under g_mu
     if (g_map_on < 0) {
         const char *e = getenv("DM_PAD_MAP"); char bad[64];
@@ -149,7 +159,9 @@ static int take(int device, const char *name, int labelled) {   // under g_mu
     if (p < 0) { if (!had) LOG("[RED] input: device %d (%s): every player is taken", device, name ? name : "?"); return -1; }
     if (!had) {
         const char *e = getenv("DM_PAD_LABELLED");
-        g_labelled[p] = e ? atoi(e) : labelled; memset(&g_pad[p], 0, sizeof g_pad[p]); g_pad[p].map = pad_map();   // 1: all four face buttons by label; 2: A and B by label, X and Y by position
+        g_labelled[p] = e ? atoi(e) : labelled; memset(&g_pad[p], 0, sizeof g_pad[p]); g_pad[p].map = pad_map();
+        g_pad[p].xbox_swap = xbox_swap_enabled() && xbox_device(name);
+        if (g_pad[p].xbox_swap) LOG("input: Xbox button swap enabled for device %d", device);   // A ↔ B and X ↔ Y; other controllers keep their mapping
         g_since[p] = now_ns();
         dm_pad_players(pad_slot_mask(&g_slots));
         LOG("input: device %d (%s) is player %d%s", device, name && *name ? name : "unnamed", p + 1, g_labelled[p] == 1 ? ", face buttons by label" : g_labelled[p] == 2 ? ", A and B by label, X and Y by position" : "");

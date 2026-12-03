@@ -32,6 +32,8 @@ public final class LibrarySettings {
     static final String KEYS_FIRMWARE_GUIDANCE = "Firmware and keys should be the same version.";
     /** 61, 62 and 68 are the folder pickers of FolderKinds (games, updates and DLC, builds); 63 was the DLC folder's, a kind of its own before issue #546 */
     static final int REQ_KEYS = 60, REQ_FIRMWARE = 64, REQ_SHEET_UPDATE = 65, REQ_SHEET_DLC = 66, REQ_FIRMWARE_ZIP = 67;
+    /** The game sheet's Add DLC folder picker. */
+    static final int REQ_SHEET_DLC_FOLDER = 74;
     /** dev.peanuts.settings.ModsSection's "Install mod…" (ACTION_OPEN_DOCUMENT_TREE / ACTION_OPEN_DOCUMENT), public: the section lives in another
      *  package and only needs these two request codes, not any other picker here */
     public static final int REQ_MOD_FOLDER = 69, REQ_MOD_ZIP = 70;
@@ -448,6 +450,16 @@ public final class LibrarySettings {
             buildFolderFromSheet = false;
             LibraryFolders.picked(a, kind, p, none);
             if (sheet && p != null && GameSheet.current != null) GameSheet.current.chooseBuildFolder(dev.peanuts.folders.FolderList.clean(p));
+            return true;
+        }
+        if (request == REQ_SHEET_DLC_FOLDER) {
+            if (result != Activity.RESULT_OK || data == null || data.getData() == null) return true;
+            String folder = Upstream.treeToPath(data.getData());
+            if (folder == null || !new File(folder).isDirectory()) {
+                error(a, "Pick a folder on the phone's storage or SD card, not a cloud provider.");
+                return true;
+            }
+            if (GameSheet.current != null) GameSheet.current.pickedDlcFolder(new File(folder));
             return true;
         }
         if (request < REQ_KEYS || request > REQ_MOD_ZIP) return false;

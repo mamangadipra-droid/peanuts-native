@@ -92,7 +92,7 @@ static int xbox_swap_enabled(void) { if (g_xbox_swap < 0) { const char *e = gete
 static int xbox_device(const char *name) {
     if (!name) return 0;
     for (const char *p = name; *p; p++)
-        if (tolower((unsigned char)p[0]) == 'x' && tolower((unsigned char)p[1]) == 'b'
+        if (p[1] && p[2] && p[3] && tolower((unsigned char)p[0]) == 'x' && tolower((unsigned char)p[1]) == 'b'
                 && tolower((unsigned char)p[2]) == 'o' && tolower((unsigned char)p[3]) == 'x') return 1;
     return 0;
 }

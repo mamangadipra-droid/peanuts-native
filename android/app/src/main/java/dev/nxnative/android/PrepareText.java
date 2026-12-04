@@ -50,7 +50,7 @@ public final class PrepareText {   // PEANUTS: Home and Prepare use the same fai
     static final Pattern BUG_EXCEPTION = Pattern.compile("^(KeyError|TypeError|AttributeError|AssertionError|NameError|UnboundLocalError|ZeroDivisionError"
             + "|NotImplementedError|RecursionError|SyntaxError|LookupError)\\b");
     /** Python exceptions of reading or writing a file: the files or the storage, which Retry (or a new dump) can mend */
-    static final Pattern READ_EXCEPTION = Pattern.compile("^(OSError|IOError|EOFError|FileNotFoundError|PermissionError|IsADirectoryError|UnicodeDecodeError|BlockingIOError)\\b");   // the runner names an exception by type(e).__name__: zlib.error and struct.error are a bare "error", left to the generic Retry
+    static final Pattern READ_EXCEPTION = Pattern.compile("^(OSError|IOError|EOFError|FileNotFoundError|PermissionError|IsADirectoryError|UnicodeDecodeError|BlockingIOError|error)\\b");   // struct.error and zlib.error are reported by Python as the lowercase type name "error"
     /** The app's own folder for the packer's copy of the repository: shortened in the technical line to the repository's own path */
     private static final Pattern REPO_COPY = Pattern.compile("/data/(?:data|user/\\d+)/[\\w.]+/files/pack/[0-9a-f]+/repo/");
 

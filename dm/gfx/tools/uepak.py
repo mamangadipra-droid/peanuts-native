@@ -666,18 +666,28 @@ def mount_order(path):
 
 def io_tocs(romfs):
     """Every IoStore container under the RomFS, in mount order (mount_order): the base game's, then its patch chunks. A shader library's groups may live in any of them. TOC metadata needs no
-    key; Toc.read refuses encrypted data when a selected library or group would have to be read"""
+    key; Toc.read refuses encrypted data when a selected library or group would have to be read. A rejected .utoc is reported rather than silently disappearing from shader discovery."""
     out = []
     for dp, _, fs in os.walk(romfs):
         for f in fs:
-            if not f.endswith('.utoc'): continue
-            try: out.append(Toc(os.path.join(dp, f)))
-            except (OSError, ValueError, struct.error): pass
+            if not f.lower().endswith('.utoc'): continue
+            path = os.path.join(dp, f)
+            try: out.append(Toc(path))
+            except (OSError, ValueError, struct.error) as e:
+                print(f'[RED] {path}: IoStore TOC could not be read ({e}); its shader chunks are not discoverable', flush=True)
     return sorted(out, key=lambda t: mount_order(t.path))
 
 def io_shader_tocs(romfs):
-    """The IoStore containers under the RomFS that hold Unreal Engine 5 shader libraries"""
-    return [t.path for t in io_tocs(romfs) if t.of_type(IO_SHADER_LIBRARY)]
+    """The IoStore containers under the RomFS that hold Unreal Engine 5 shader libraries. If .utoc files exist but no known shader-library chunk type is found, report the TOC versions and chunk-type counts so an unsupported container layout cannot silently look like a game with zero shaders."""
+    tocs = io_tocs(romfs)
+    found = [t.path for t in tocs if t.of_type(IO_SHADER_LIBRARY)]
+    if tocs and not found:
+        for t in tocs:
+            kinds = {}
+            for chunk in t.ids: kinds[chunk[11]] = kinds.get(chunk[11], 0) + 1
+            summary = ', '.join(f'{k}:{v}' for k, v in sorted(kinds.items())) or 'no chunks'
+            print(f'[WARN] {t.path}: no recognized IoStore shader-library chunks (TOC version {t.version}; chunk types {summary})', flush=True)
+    return found
 
 def archive_names(romfs):
     """The shader code archive names ("ShaderArchive-<library>-<format>") the RomFS's manifests list (Unreal's Manifest_UFSFiles_<platform>.txt)"""

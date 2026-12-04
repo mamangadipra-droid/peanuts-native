@@ -1673,31 +1673,38 @@ def pg_sized_shader(d, label):
     return [(f'{label}#PGSO', st, ctl, code)]
 
 def noire_wad_shaders(d, label):
-    """RAGE's WAD v1 (L.A. Noire's out.wad.nx): u32 member count, then 12 bytes per member (u32 unknown, offset, size). After the last member is a length-prefixed name per entry
-    (u16 length, then that many bytes). Only the VFP members contain the split GLSLC arrays this reader uses."""
+    """RAGE's WAD v1 (L.A. Noire's out.wad.nx): u32 member count, then 12 bytes per member (u32 unknown, offset, size). Length-prefixed names follow the data region. Only VFP members contain the split GLSLC arrays."""
     count, = field(d, '<I', 4, label)
     if not count: red(f'{label}: empty WAD table')
     directory = span(d, 8, 12 * count, f'{label} directory')
-    _, last_offset, last_size = struct.unpack_from('<III', directory, len(directory) - 12)
     data_start = 8 + len(directory)
-    names = data_end = last_offset + last_size
-    if not data_start <= last_offset <= data_end <= len(d): red(f'{label}: WAD last member or names outside archive data')
-    out = []
-    shader_end = data_start
-    for _, offset, size in struct.iter_unpack('<III', directory):
+    entries = list(struct.iter_unpack('<III', directory))
+    data_end = max((offset + size for _, offset, size in entries), default=data_start)
+    if not data_start <= data_end <= len(d):
+        red(f'{label}: WAD member data or names outside archive')
+    # The directory is not guaranteed to be sorted by physical data offset. The
+    # name table follows the end of the data region, not necessarily the final
+    # directory record's member.
+    names = data_end
+    out, ranges = [], []
+    for _, offset, size in entries:
         n, = field(d, '<H', names, f'{label} member name length')
         name = span(d, names + 2, n, f'{label} member name')
         names += 2 + n
-        if not name.endswith(b'.vfp.nx'): continue
-        try: member = name.decode('utf-8')
-        except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
-        if any(c in member for c in '\t\r\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')
-        where = f'{label}/{member}'
-        if offset < data_start or offset + size > data_end: red(f'{where}: WAD member outside data region')
-        if offset < shader_end: red(f'{where}: overlapping or unordered WAD shader members')
-        shader_end = offset + size
-        out.extend(noire_vfp_shaders(d[offset:shader_end], where))
-    if not out: red(f'{label}: no VFP shader records')
+        if name.lower().endswith(b'.vfp.nx'):
+            if offset < data_start or offset + size > data_end:
+                red(f'{label}: WAD shader member outside data region')
+            try: member = name.decode('utf-8')
+            except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
+            if any(c in member for c in '\\t\\r\\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')
+            ranges.append((offset, offset + size, member))
+    # Validate overlap independently of directory ordering.
+    previous_end = data_start
+    for offset, end, member in sorted(ranges):
+        if offset < previous_end: red(f'{label}/{member}: overlapping WAD shader members')
+        previous_end = end
+        out.extend(noire_vfp_shaders(span(d, offset, end - offset, f'{label}/{member}'), f'{label}/{member}'))
+    if not out: red(f'{label}: no VFP shader records among {count} WAD members')
     return out
 
 def noire_vfp_shaders(d, label):
@@ -1769,28 +1776,75 @@ def mtarc_members(d, label):
         return rows
 
     def member(path, csz, usz, off):
-        return d[off:off + csz] if csz == usz else zlib.decompress(memoryview(d)[off:off + csz])
-
-    def wide_reads():
-        """Whether every 0x90 entry decodes to its stated length (what failed with a struct, zlib or [RED] length error before the 0x50 layout was known)"""
+        raw = memoryview(d)[off:off + csz]
+        if csz == usz: return bytes(raw)
+        errors = []
+        def accept(label, decode):
+            try: data = decode()
+            except Exception as e:
+                errors.append(f'{label}: {e}')
+                return None
+            if len(data) != usz:
+                errors.append(f'{label}: decoded {len(data):#x}, expected {usz:#x}')
+                return None
+            return data
+        data = accept('zlib', lambda: zlib.decompress(raw))
+        if data is not None: return data
+        def raw_deflate():
+            dec = zlib.decompressobj(-zlib.MAX_WBITS)
+            data = dec.decompress(raw) + dec.flush()
+            if not dec.eof or dec.unused_data or dec.unconsumed_tail:
+                raise zlib.error('stream did not end exactly at the member boundary')
+            return data
+        data = accept('raw DEFLATE', raw_deflate)
+        if data is not None: return data
+        if bytes(raw[:4]) == bytes.fromhex('04224d18'):
+            try:
+                import lz4.frame
+                data = accept('LZ4 frame', lambda: lz4.frame.decompress(raw))
+                if data is not None: return data
+            except ImportError: errors.append('LZ4 frame: decoder module unavailable')
         try:
-            return all(len(member(*r)) == r[2] for r in wide())
+            import lz4.block
+            data = accept('LZ4 block', lambda: lz4.block.decompress(raw, uncompressed_size=usz))
+            if data is not None: return data
+        except ImportError: errors.append('LZ4 block: decoder module unavailable')
+        # Some MT Framework builds use Oodle for selected archive members.
+        # The game's decoder (or the validated ooz worker) is only accepted
+        # when it returns the exact uncompressed length from the ARC table.
+        try:
+            data = oodle_supposed(bytes(raw), usz)
+            if data is not None and len(data) == usz: return data
+            if data is not None: errors.append(f'Oodle: decoded {len(data):#x}, expected {usz:#x}')
+        except SystemExit as e:
+            errors.append(f'Oodle: {e}')
+        raise zlib.error(f'unsupported ARC member compression for {path!r} (stored {csz:#x}, raw {usz:#x}, prefix {bytes(raw[:8]).hex()}): ' + '; '.join(errors))
+
+    wide_cache = {}
+    def wide_reads():
+        """Whether every 0x90 entry decodes to its stated length; retain the decoded members so Oodle/LZ4 streams are not decoded twice."""
+        try:
+            rows = wide()
+            data = [member(*r) for r in rows]
         except (struct.error, zlib.error):
             return False
+        wide_cache['rows'], wide_cache['data'] = rows, data
+        return True
 
     # The Great Ace Attorney Chronicles' 0x90 archives keep the reading they always had: the strict checks only decide whether an archive the 0x90 reading
     # cannot decode is a 0x50 one (Resident Evil 6). A consistent 0x90 table is taken at once; any other is decoded once to check it first.
     rows = strict(128)
     if rows is None:
         if wide_reads():
-            rows = wide()
+            rows = wide_cache['rows']
             # Short-entry header padding can masquerade as an all-zero wide table.
             if all(csz == usz == off == 0 for _, csz, usz, off in rows):
                 rows = strict(64) or rows
         else: rows = strict(64)
     if rows is None: red(f'{label}: no consistent ARC v7 entry layout (0x90 or 0x50)')
-    for path, csz, usz, off in rows:
-        data = member(path, csz, usz, off)
+    cached_wide = rows is wide_cache.get('rows')
+    for i, (path, csz, usz, off) in enumerate(rows):
+        data = wide_cache['data'][i] if cached_wide else member(path, csz, usz, off)
         if len(data) != usz: red(f'{label}#{path}: {len(data):#x} bytes, the entry says {usz:#x}')
         yield path.replace('\\', '/'), data
 

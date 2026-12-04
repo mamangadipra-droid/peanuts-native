@@ -1,4 +1,5 @@
-# Provisional profile from supplied NSO modules; not confirmed playable.
+# Dragon's Dogma: Dark Arisen (Switch 1.0.1), Capcom MT Framework 2.0 on NVN.
+# ARC v7 archives are scanned by shader_split.py; no unverified RomFS marker is imposed.
 title_id	010032C00AC58000
 program_id	010032C00AC58000
 name	Dragon's Dogma: Dark Arisen
@@ -8,8 +9,9 @@ build	v65536	1.0.1	main=2cdb9b9d70010e887bc8eab8ce61b025	subsdk0=b2bfdeddd143de2
 package	v65536
 shader_versions	v65536
 modules	main subsdk0 sdk
-romfs_marker	UNVERIFIED_ROMFS_MARKER
+zip_store	.arc:.metallib
 mem_reserve	0x100000000
 mem_alias	0x10000000
 mem_stack	0x10000000
 app_pool	0xCD500000
+shader_note	Dragon's Dogma: Dark Arisen MT Framework ARC/SPK shaders

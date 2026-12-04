@@ -979,7 +979,7 @@ def jump_offsets(insl, j, copy_first=False, far_base=False, forward_base=False):
     _, t, add_rb = add.op_str.split(', ')   # add_rb is the base used to form the branch target
     ld = rb = index_reg = None
     for p in reversed(ctx):
-        m = re.fullmatch(rf'{t}, \\[(x\\d+), x(\\d+), lsl #2\\]', p.op_str) if p.mnemonic == 'ldrsw' else None
+        m = re.fullmatch(rf'{t}, \[(x\d+), x(\d+), lsl #2\]', p.op_str) if p.mnemonic == 'ldrsw' else None
         if not m: continue
         load_rb, candidate_index = m.groups()
         if load_rb == add_rb:

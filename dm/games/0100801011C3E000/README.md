@@ -4,4 +4,6 @@ Switch base version 1.0.0, Koei Tecmo KTGL on NVN, SDK 8.3.2. The profile uses t
 
 KTGL shader sources are discovered during the full split from the game's RDB/G2S data; the placeholder shader tables are not prebuilt shader data and are populated by the on-device split.
 
-**Status:** profile metadata is corrected. Shader extraction and Vulkan compilation still need to be confirmed by a successful on-device build.
+The NSO rewriter now also recognizes the ARM64 jump-table pattern where a signed table offset is loaded using one base register and that base is copied with a 64-bit `mov` before forming the branch target. The match is restricted to a straight-line path with no intervening writes to either base.
+
+**Status:** jump-table recognition patch committed; the reported `main+0x496f20` failure still needs a rewrite against the original game module. Shader extraction and Vulkan compilation also need a successful on-device build.

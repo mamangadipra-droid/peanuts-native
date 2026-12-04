@@ -33,7 +33,7 @@ final class GraphicsMode {
         switch (mode) {
             case PERFORMANCE:
                 ResScale.global(c, 3);                 // 0.75x
-                Prefs.drsDefault(c, 4);                // 50–100%
+                Prefs.drsDefault(c, 6);                // 30–100%, more headroom under load
                 GameUpscaler.modeDefault(c, 0);        // nearest neighbour
                 break;
             case BALANCE:

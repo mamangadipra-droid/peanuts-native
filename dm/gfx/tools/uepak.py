@@ -686,7 +686,7 @@ def io_shader_tocs(romfs):
             kinds = {}
             for chunk in t.ids: kinds[chunk[11]] = kinds.get(chunk[11], 0) + 1
             summary = ', '.join(f'{k}:{v}' for k, v in sorted(kinds.items())) or 'no chunks'
-            print(f'[RED] {t.path}: no recognized IoStore shader-library chunks (TOC version {t.version}; chunk types {summary})', flush=True)
+            print(f'[WARN] {t.path}: no recognized IoStore shader-library chunks (TOC version {t.version}; chunk types {summary})', flush=True)
     return found
 
 def archive_names(romfs):

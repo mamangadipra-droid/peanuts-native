@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, graphicsModeRow;
+    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, graphicsModeRow, devicePerformanceRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -342,6 +342,16 @@ public final class MainActivity extends Activity {
         LinearLayout ctl = settingsCard(content);
         Ui.add(content, Ui.section(this, "Performance and picture"), Ui.SECTION_GAP);
         LinearLayout perf = settingsCard(content);
+        devicePerformanceRow = new Ui.Setting(this, "⚡", "Device performance", v -> {
+            new PadFocus.Builder(this).setTitle("Device performance")
+                    .setMessage("Performance requests Android's sustained-performance mode while a game is running. The device manufacturer may limit or ignore the request. This does not change graphics quality.")
+                    .setSingleChoiceItems(DevicePerformance.NAMES, DevicePerformance.current(this), (d, w) -> {
+                        DevicePerformance.set(this, w);
+                        devicePerformanceRow.value(DevicePerformance.summary(this));
+                        d.dismiss();
+                    }).setNegativeButton("Cancel", null).show();
+        }).value(DevicePerformance.summary(this)).chevron(this);
+        perf.addView(devicePerformanceRow.view);
         graphicsModeRow = new Ui.Setting(this, "🎚️", "Graphics mode", v -> {
             new PadFocus.Builder(this).setTitle("Graphics mode")
                     .setSingleChoiceItems(GraphicsMode.NAMES, GraphicsMode.current(this), (d, w) -> {
@@ -489,6 +499,7 @@ public final class MainActivity extends Activity {
         for (String[] it : Overlay.ITEMS) if (Prefs.overlayItem(this, it[0])) n++;
         overlayRow.value(ov ? "On · " + n + " of " + Overlay.ITEMS.length + " items" : "Off");
         graphicsModeRow.value(GraphicsMode.summary(this));
+        devicePerformanceRow.value(DevicePerformance.summary(this));
         resRow.value(resLabel());
         capRow.value(capLabel(Prefs.fpsCap(this)));
         upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)]);

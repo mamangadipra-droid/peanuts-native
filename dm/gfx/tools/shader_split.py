@@ -1673,31 +1673,38 @@ def pg_sized_shader(d, label):
     return [(f'{label}#PGSO', st, ctl, code)]
 
 def noire_wad_shaders(d, label):
-    """RAGE's WAD v1 (L.A. Noire's out.wad.nx): u32 member count, then 12 bytes per member (u32 unknown, offset, size). After the last member is a length-prefixed name per entry
-    (u16 length, then that many bytes). Only the VFP members contain the split GLSLC arrays this reader uses."""
+    """RAGE's WAD v1 (L.A. Noire's out.wad.nx): u32 member count, then 12 bytes per member (u32 unknown, offset, size). Length-prefixed names follow the data region. Only VFP members contain the split GLSLC arrays."""
     count, = field(d, '<I', 4, label)
     if not count: red(f'{label}: empty WAD table')
     directory = span(d, 8, 12 * count, f'{label} directory')
-    _, last_offset, last_size = struct.unpack_from('<III', directory, len(directory) - 12)
     data_start = 8 + len(directory)
-    names = data_end = last_offset + last_size
-    if not data_start <= last_offset <= data_end <= len(d): red(f'{label}: WAD last member or names outside archive data')
-    out = []
-    shader_end = data_start
-    for _, offset, size in struct.iter_unpack('<III', directory):
+    entries = list(struct.iter_unpack('<III', directory))
+    data_end = max((offset + size for _, offset, size in entries), default=data_start)
+    if not data_start <= data_end <= len(d):
+        red(f'{label}: WAD member data or names outside archive')
+    # The directory is not guaranteed to be sorted by physical data offset. The
+    # name table follows the end of the data region, not necessarily the final
+    # directory record's member.
+    names = data_end
+    out, ranges = [], []
+    for _, offset, size in entries:
         n, = field(d, '<H', names, f'{label} member name length')
         name = span(d, names + 2, n, f'{label} member name')
         names += 2 + n
-        if not name.endswith(b'.vfp.nx'): continue
-        try: member = name.decode('utf-8')
-        except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
-        if any(c in member for c in '\t\r\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')
-        where = f'{label}/{member}'
-        if offset < data_start or offset + size > data_end: red(f'{where}: WAD member outside data region')
-        if offset < shader_end: red(f'{where}: overlapping or unordered WAD shader members')
-        shader_end = offset + size
-        out.extend(noire_vfp_shaders(d[offset:shader_end], where))
-    if not out: red(f'{label}: no VFP shader records')
+        if offset < data_start or offset + size > data_end:
+            red(f'{label}: WAD member outside data region')
+        if name.lower().endswith(b'.vfp.nx'):
+            try: member = name.decode('utf-8')
+            except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
+            if any(c in member for c in '\\t\\r\\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')
+            ranges.append((offset, offset + size, member))
+    # Validate overlap independently of directory ordering.
+    previous_end = data_start
+    for offset, end, member in sorted(ranges):
+        if offset < previous_end: red(f'{label}/{member}: overlapping WAD shader members')
+        previous_end = end
+        out.extend(noire_vfp_shaders(span(d, offset, end - offset, f'{label}/{member}'), f'{label}/{member}'))
+    if not out: red(f'{label}: no VFP shader records among {count} WAD members')
     return out
 
 def noire_vfp_shaders(d, label):

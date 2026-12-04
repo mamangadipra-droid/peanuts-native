@@ -1691,9 +1691,9 @@ def noire_wad_shaders(d, label):
         n, = field(d, '<H', names, f'{label} member name length')
         name = span(d, names + 2, n, f'{label} member name')
         names += 2 + n
-        if offset < data_start or offset + size > data_end:
-            red(f'{label}: WAD member outside data region')
         if name.lower().endswith(b'.vfp.nx'):
+            if offset < data_start or offset + size > data_end:
+                red(f'{label}: WAD shader member outside data region')
             try: member = name.decode('utf-8')
             except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
             if any(c in member for c in '\\t\\r\\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')

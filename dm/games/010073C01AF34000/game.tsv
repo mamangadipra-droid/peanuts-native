@@ -1,4 +1,4 @@
-# Provisional profile from supplied survey metadata; not confirmed playable.
+# LEGO Horizon Adventures (Switch update v262144), Unreal Engine 5 IoStore shader libraries.
 title_id	010073C01AF34000
 program_id	010073C01AF34000
 name	LEGO Horizon Adventures
@@ -8,7 +8,7 @@ build	v262144	?	main=c6f56735e3837278923ce2bde4ce275a	subsdk0=ff0149d0b5e882b87c
 package	v262144
 shader_versions	v262144
 modules	main subsdk0 sdk
-romfs_marker	Glow/Content/Paks/Glow-Switch.pak
+romfs_marker	Glow/Content/Paks/Glow-Switch_0_P.utoc
 zip_store	.bk2:.pak:.ttf:.ucas:.utoc:.metallib
 mem_reserve	0xF0000000
 mem_alias	0xC8000000
@@ -16,4 +16,4 @@ mem_stack	0x10000000
 app_pool	0xCD500000
 sys_resource	0x1400000
 shader_groups	ShaderArchive-Global-=global ShaderArchive-=game
-shader_note	010073C01AF34000 shaders (provisional profile)
+shader_note	LEGO Horizon Adventures Unreal Engine 5 IoStore shader libraries

@@ -1776,7 +1776,22 @@ def mtarc_members(d, label):
         return rows
 
     def member(path, csz, usz, off):
-        return d[off:off + csz] if csz == usz else zlib.decompress(memoryview(d)[off:off + csz])
+        raw = memoryview(d)[off:off + csz]
+        if csz == usz: return bytes(raw)
+        # ARC v7 entries in MT Framework titles are commonly zlib streams. Some
+        # archives store the same DEFLATE payload without the two-byte zlib
+        # wrapper; accept that form only when the stream terminates cleanly.
+        try:
+            return zlib.decompress(raw)
+        except zlib.error as wrapped_error:
+            try:
+                dec = zlib.decompressobj(-zlib.MAX_WBITS)
+                data = dec.decompress(raw) + dec.flush()
+                if not dec.eof or dec.unused_data or dec.unconsumed_tail:
+                    raise zlib.error('raw DEFLATE stream did not end exactly at the member boundary')
+                return data
+            except zlib.error as raw_error:
+                raise zlib.error(f'not a zlib-wrapped or raw DEFLATE member (zlib: {wrapped_error}; raw: {raw_error})') from None
 
     def wide_reads():
         """Whether every 0x90 entry decodes to its stated length (what failed with a struct, zlib or [RED] length error before the 0x50 layout was known)"""

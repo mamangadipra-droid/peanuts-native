@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private LinearLayout gameBox;   // the game cards (refresh)
     private BananaBackgroundView bananas;   // the drifting bananas behind the screen
     private TextView poppedText;   // Settings › About: "Bananas Popped: n" (null when Settings is not shown)
-    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow;
+    private Ui.Setting overlayRow, resRow, capRow, upsRow, sharpRow, drsRow, lsfgRow, gpuRow, updateRow, timeRow, graphicsModeRow;
     private boolean resumed, settingsPage;
     private boolean advancedOpen;   // the Advanced page (AdvancedPage) is open over Settings or a game's page
     private String advancedTitleId, advancedName;   // its game (null: Settings' page for every game)
@@ -342,6 +342,16 @@ public final class MainActivity extends Activity {
         LinearLayout ctl = settingsCard(content);
         Ui.add(content, Ui.section(this, "Performance and picture"), Ui.SECTION_GAP);
         LinearLayout perf = settingsCard(content);
+        graphicsModeRow = new Ui.Setting(this, "🎚️", "Graphics mode", v -> {
+            new PadFocus.Builder(this).setTitle("Graphics mode")
+                    .setSingleChoiceItems(GraphicsMode.NAMES, GraphicsMode.current(this), (d, w) -> {
+                        GraphicsMode.apply(this, w);
+                        graphicsModeRow.value(GraphicsMode.summary(this));
+                        refreshSettings();
+                        d.dismiss();
+                    }).setNegativeButton("Cancel", null).show();
+        }).value(GraphicsMode.summary(this)).chevron(this);
+        perf.addView(graphicsModeRow.view);
         overlayRow = new Ui.Setting(this, "👀", "Overlay", v -> overlayItems())
                 .toggle(this, Prefs.overlay(this), (b, on) -> { Prefs.overlay(this, on); refreshSettings(); });
         play.addView(overlayRow.view);
@@ -478,6 +488,7 @@ public final class MainActivity extends Activity {
         int n = 0;
         for (String[] it : Overlay.ITEMS) if (Prefs.overlayItem(this, it[0])) n++;
         overlayRow.value(ov ? "On · " + n + " of " + Overlay.ITEMS.length + " items" : "Off");
+        graphicsModeRow.value(GraphicsMode.summary(this));
         resRow.value(resLabel());
         capRow.value(capLabel(Prefs.fpsCap(this)));
         upsRow.value(GameUpscaler.MODES[GameUpscaler.mode(this)]);

@@ -976,11 +976,38 @@ def jump_offsets(insl, j, copy_first=False, far_base=False, forward_base=False):
     ctx = insl[max(0, j - 16):j]
     add = next((p for p in reversed(ctx) if p.mnemonic == 'add' and re.fullmatch(r'x18, x\d+, x\d+', p.op_str)), None)
     if not add: return None
-    _, t, rb = add.op_str.split(', ')   # t = the loaded entry, rb = the table base
-    ld = next((p for p in reversed(ctx) if p.mnemonic == 'ldrsw' and re.fullmatch(rf'{t}, \[{rb}, x(\d+), lsl #2\]', p.op_str)), None)
+    _, t, add_rb = add.op_str.split(', ')   # add_rb is the base used to form the branch target
+    ld = rb = index_reg = None
+    for p in reversed(ctx):
+        m = re.fullmatch(rf'{t}, \\[(x\\d+), x(\\d+), lsl #2\\]', p.op_str) if p.mnemonic == 'ldrsw' else None
+        if not m: continue
+        load_rb, candidate_index = m.groups()
+        if load_rb == add_rb:
+            ld, rb, index_reg = p, load_rb, candidate_index
+            break
+        # Some compilers copy the table base after loading the signed offset:
+        # ldrsw x9,[x10,x9,lsl #2]; mov x12,x10; add x18,x9,x12.
+        # Accept only an unmodified 64-bit copy on this straight-line path.
+        li, ai = ctx.index(p), ctx.index(add)
+        copies = [q for q in range(li + 1, ai) if ctx[q].mnemonic == 'mov' and ctx[q].op_str == f'{add_rb}, {load_rb}']
+        if len(copies) != 1: continue
+        ci = copies[0]
+        path = ctx[li + 1:ai]
+        if any(q.mnemonic in ('b', 'bl', 'br', 'blr', 'ret') or q.mnemonic.startswith('b.') for q in path):
+            continue
+        def writes_x(q, reg):
+            return any(q.reg_name(r).replace('w', 'x', 1) == reg for r in q.regs_access()[1])
+        if any(writes_x(q, load_rb) for q in ctx[li + 1:ci]):
+            continue
+        if any(writes_x(q, add_rb) for q in ctx[ci + 1:ai]):
+            continue
+        if any(q.mnemonic in ('bl', 'blr') for q in path):
+            continue
+        ld, rb, index_reg = p, load_rb, candidate_index
+        break
     if not ld: return None
     # GLSLC subsdk0+0x2f403c checks a masked copy instead: and w16,w18,#0x3f; cmp w16,#0xe; b.hi; ...; and x18,x18,#0x3f; ldrsw x18,[x15,x18,lsl #2]
-    idx = {'w' + re.fullmatch(rf'{t}, \[{rb}, x(\d+), lsl #2\]', ld.op_str).group(1)}   # pyright: ignore[reportOptionalMemberAccess]  # ld was chosen by this match
+    idx = {'w' + index_reg}
     masked = None   # (source, mask, position) when the index is "source & mask"
     k0 = ctx.index(ld); cmp = None
     def wname(r): return 'w' + r[1:]

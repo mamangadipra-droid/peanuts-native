@@ -666,13 +666,15 @@ def mount_order(path):
 
 def io_tocs(romfs):
     """Every IoStore container under the RomFS, in mount order (mount_order): the base game's, then its patch chunks. A shader library's groups may live in any of them. TOC metadata needs no
-    key; Toc.read refuses encrypted data when a selected library or group would have to be read"""
+    key; Toc.read refuses encrypted data when a selected library or group would have to be read. A rejected .utoc is reported rather than silently disappearing from shader discovery."""
     out = []
     for dp, _, fs in os.walk(romfs):
         for f in fs:
-            if not f.endswith('.utoc'): continue
-            try: out.append(Toc(os.path.join(dp, f)))
-            except (OSError, ValueError, struct.error): pass
+            if not f.lower().endswith('.utoc'): continue
+            path = os.path.join(dp, f)
+            try: out.append(Toc(path))
+            except (OSError, ValueError, struct.error) as e:
+                print(f'[RED] {path}: IoStore TOC could not be read ({e}); its shader chunks are not discoverable', flush=True)
     return sorted(out, key=lambda t: mount_order(t.path))
 
 def io_shader_tocs(romfs):

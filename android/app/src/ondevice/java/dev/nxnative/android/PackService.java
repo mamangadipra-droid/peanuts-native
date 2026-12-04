@@ -1643,6 +1643,16 @@ public final class PackService extends Service {
                     + "): the app's limit, not the dump's";
         }
         // PEANUTS end
+        // A whole set of Capcom ARC archives using a revision/layout this reader does not know is an app compatibility gap,
+        // not evidence that thousands of individual game files are damaged.
+        boolean unsupportedArc = !skipped.isEmpty() && skipped.stream().allMatch(w ->
+                w.contains("ARC version") || w.contains("no readable ARC v7 entry layout") || w.contains("no consistent ARC v7 entry layout"));
+        if (unsupportedArc) {
+            String first = skipped.get(0);
+            failure = new PrepareText.Failure("This game's archives use an ARC format this version of the app cannot read yet. This does not mean the game files are damaged. Share the build log so the archive reader can be updated.",
+                    "Unsupported archive entries: " + String.join("\n", skipped) + "\n" + log, PrepareText.FIX_NONE);
+            return "the split could not read " + skipped.size() + " ARC archives (" + first + "): unsupported archive layout, not a damaged-dump diagnosis";
+        }
         if (!skipped.isEmpty()) {
             failure = new PrepareText.Failure("The app could not read " + (skipped.size() == 1 ? "one of the game's files, which may be damaged" : String.format(Locale.getDefault(),
                     "%,d of the game's files, which may be damaged", skipped.size())) + ". Dump the game again, then tap Retry.", "Not read: " + String.join("\n", skipped) + "\n" + log, PrepareText.FIX_RETRY);

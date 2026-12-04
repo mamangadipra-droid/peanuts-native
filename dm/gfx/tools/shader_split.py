@@ -1820,26 +1820,31 @@ def mtarc_members(d, label):
             errors.append(f'Oodle: {e}')
         raise zlib.error(f'unsupported ARC member compression for {path!r} (stored {csz:#x}, raw {usz:#x}, prefix {bytes(raw[:8]).hex()}): ' + '; '.join(errors))
 
+    wide_cache = {}
     def wide_reads():
-        """Whether every 0x90 entry decodes to its stated length (what failed with a struct, zlib or [RED] length error before the 0x50 layout was known)"""
+        """Whether every 0x90 entry decodes to its stated length; retain the decoded members so Oodle/LZ4 streams are not decoded twice."""
         try:
-            return all(len(member(*r)) == r[2] for r in wide())
+            rows = wide()
+            data = [member(*r) for r in rows]
         except (struct.error, zlib.error):
             return False
+        wide_cache['rows'], wide_cache['data'] = rows, data
+        return True
 
     # The Great Ace Attorney Chronicles' 0x90 archives keep the reading they always had: the strict checks only decide whether an archive the 0x90 reading
     # cannot decode is a 0x50 one (Resident Evil 6). A consistent 0x90 table is taken at once; any other is decoded once to check it first.
     rows = strict(128)
     if rows is None:
         if wide_reads():
-            rows = wide()
+            rows = wide_cache['rows']
             # Short-entry header padding can masquerade as an all-zero wide table.
             if all(csz == usz == off == 0 for _, csz, usz, off in rows):
                 rows = strict(64) or rows
         else: rows = strict(64)
     if rows is None: red(f'{label}: no consistent ARC v7 entry layout (0x90 or 0x50)')
-    for path, csz, usz, off in rows:
-        data = member(path, csz, usz, off)
+    cached_wide = rows is wide_cache.get('rows')
+    for i, (path, csz, usz, off) in enumerate(rows):
+        data = wide_cache['data'][i] if cached_wide else member(path, csz, usz, off)
         if len(data) != usz: red(f'{label}#{path}: {len(data):#x} bytes, the entry says {usz:#x}')
         yield path.replace('\\', '/'), data
 

@@ -993,7 +993,7 @@ def jump_offsets(insl, j, copy_first=False, far_base=False, forward_base=False):
         if len(copies) != 1: continue
         ci = copies[0]
         path = ctx[li + 1:ai]
-        if any(q.mnemonic in ('b', 'bl', 'br', 'blr', 'ret') or q.mnemonic.startswith('b.') for q in path):
+        if any(q.mnemonic in ('b', 'bl', 'br', 'blr', 'ret', 'cbz', 'cbnz', 'tbz', 'tbnz') or q.mnemonic.startswith('b.') for q in path):
             continue
         def writes_x(q, reg):
             return any(q.reg_name(r).replace('w', 'x', 1) == reg for r in q.regs_access()[1])

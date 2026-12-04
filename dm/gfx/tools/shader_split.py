@@ -1778,20 +1778,47 @@ def mtarc_members(d, label):
     def member(path, csz, usz, off):
         raw = memoryview(d)[off:off + csz]
         if csz == usz: return bytes(raw)
-        # ARC v7 entries in MT Framework titles are commonly zlib streams. Some
-        # archives store the same DEFLATE payload without the two-byte zlib
-        # wrapper; accept that form only when the stream terminates cleanly.
-        try:
-            return zlib.decompress(raw)
-        except zlib.error as wrapped_error:
+        errors = []
+        def accept(label, decode):
+            try: data = decode()
+            except Exception as e:
+                errors.append(f'{label}: {e}')
+                return None
+            if len(data) != usz:
+                errors.append(f'{label}: decoded {len(data):#x}, expected {usz:#x}')
+                return None
+            return data
+        data = accept('zlib', lambda: zlib.decompress(raw))
+        if data is not None: return data
+        def raw_deflate():
+            dec = zlib.decompressobj(-zlib.MAX_WBITS)
+            data = dec.decompress(raw) + dec.flush()
+            if not dec.eof or dec.unused_data or dec.unconsumed_tail:
+                raise zlib.error('stream did not end exactly at the member boundary')
+            return data
+        data = accept('raw DEFLATE', raw_deflate)
+        if data is not None: return data
+        if bytes(raw[:4]) == bytes.fromhex('04224d18'):
             try:
-                dec = zlib.decompressobj(-zlib.MAX_WBITS)
-                data = dec.decompress(raw) + dec.flush()
-                if not dec.eof or dec.unused_data or dec.unconsumed_tail:
-                    raise zlib.error('raw DEFLATE stream did not end exactly at the member boundary')
-                return data
-            except zlib.error as raw_error:
-                raise zlib.error(f'not a zlib-wrapped or raw DEFLATE member (zlib: {wrapped_error}; raw: {raw_error})') from None
+                import lz4.frame
+                data = accept('LZ4 frame', lambda: lz4.frame.decompress(raw))
+                if data is not None: return data
+            except ImportError: errors.append('LZ4 frame: decoder module unavailable')
+        try:
+            import lz4.block
+            data = accept('LZ4 block', lambda: lz4.block.decompress(raw, uncompressed_size=usz))
+            if data is not None: return data
+        except ImportError: errors.append('LZ4 block: decoder module unavailable')
+        # Some MT Framework builds use Oodle for selected archive members.
+        # The game's decoder (or the validated ooz worker) is only accepted
+        # when it returns the exact uncompressed length from the ARC table.
+        try:
+            data = oodle_supposed(bytes(raw), usz)
+            if data is not None and len(data) == usz: return data
+            if data is not None: errors.append(f'Oodle: decoded {len(data):#x}, expected {usz:#x}')
+        except SystemExit as e:
+            errors.append(f'Oodle: {e}')
+        raise zlib.error(f'unsupported ARC member compression for {path!r} (stored {csz:#x}, raw {usz:#x}, prefix {bytes(raw[:8]).hex()}): ' + '; '.join(errors))
 
     def wide_reads():
         """Whether every 0x90 entry decodes to its stated length (what failed with a struct, zlib or [RED] length error before the 0x50 layout was known)"""

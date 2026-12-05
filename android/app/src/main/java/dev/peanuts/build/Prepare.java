@@ -200,7 +200,7 @@ final class Prepare {
                 Upstream.addGame(c, existing);
                 return Upstream.jobPack(existing);
             }
-            else if (!s.equals("done") && !s.isEmpty()) throw new BuildListener.Failure("These game files already have an unfinished build of another version. Let that build "
+            else if (!s.equals("done") && !s.isEmpty() && !(s.equals("failed") && !same)) throw new BuildListener.Failure("These game files already have an unfinished build of another version. Let that build "
                     + "finish, or delete its working files, then tap Retry.\n" + Upstream.jobPack(existing), BuildListener.OTHER);
         }
         // 3. a pack beside the dump that fits (PackCheck): adopted, or only the rest redone

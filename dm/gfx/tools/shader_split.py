@@ -1672,6 +1672,68 @@ def pg_sized_shader(d, label):
     if why: red(f'{label} ({st}): {why}')
     return [(f'{label}#PGSO', st, ctl, code)]
 
+def noire_wad_shaders(d, label):
+    """RAGE's WAD v1 (L.A. Noire's out.wad.nx): u32 member count, then 12 bytes per member (u32 unknown, offset, size). Length-prefixed names follow the data region. Only VFP members contain the split GLSLC arrays."""
+    count, = field(d, '<I', 4, label)
+    if not count: red(f'{label}: empty WAD table')
+    directory = span(d, 8, 12 * count, f'{label} directory')
+    data_start = 8 + len(directory)
+    entries = list(struct.iter_unpack('<III', directory))
+    data_end = max((offset + size for _, offset, size in entries), default=data_start)
+    if not data_start <= data_end <= len(d):
+        red(f'{label}: WAD member data or names outside archive')
+    # The directory is not guaranteed to be sorted by physical data offset. The
+    # name table follows the end of the data region, not necessarily the final
+    # directory record's member.
+    names = data_end
+    out, ranges = [], []
+    for _, offset, size in entries:
+        n, = field(d, '<H', names, f'{label} member name length')
+        name = span(d, names + 2, n, f'{label} member name')
+        names += 2 + n
+        if name.lower().endswith(b'.vfp.nx'):
+            if offset < data_start or offset + size > data_end:
+                red(f'{label}: WAD shader member outside data region')
+            try: member = name.decode('utf-8')
+            except UnicodeDecodeError: red(f'{label}: WAD shader member name is not UTF-8: {name!r}')
+            if any(c in member for c in '\\t\\r\\n'): red(f'{label}: WAD shader member name would break the shader map: {name!r}')
+            ranges.append((offset, offset + size, member))
+    # Validate overlap independently of directory ordering.
+    previous_end = data_start
+    for offset, end, member in sorted(ranges):
+        if offset < previous_end: red(f'{label}/{member}: overlapping WAD shader members')
+        previous_end = end
+        out.extend(noire_vfp_shaders(span(d, offset, end - offset, f'{label}/{member}'), f'{label}/{member}'))
+    if not out: red(f'{label}: no VFP shader records among {count} WAD members')
+    return out
+
+def noire_vfp_shaders(d, label):
+    """VFP stores GLSLC headers, control sections and code in three separate arrays at the end of the file."""
+    _, headers_len, controls_len, code_len = field(d, '<4Q', 0, label)
+    header_size = 0x120
+    headers = len(d) - headers_len - controls_len - code_len
+    if not headers_len or headers_len % header_size or headers < 32:
+        red(f'{label}: invalid VFP array lengths')
+    controls = headers + headers_len
+    code = controls + controls_len
+    out = []
+    ctl_end = code_end = 0
+    for h in range(headers, controls, header_size):
+        where = f'{label}#VFP@{h:#x}'
+        if d[h:h + 4] != b'\x91\x68\x86\x19': red(f'{where}: missing GLSLC header')
+        ctl_offset, code_offset, code_size, ctl_size = struct.unpack_from('<4I', d, h + 0xc0)
+        if ctl_offset != ctl_end or code_offset != code_end or ctl_offset + ctl_size > controls_len or not 0 < code_size <= code_len - code_offset:
+            red(f'{where}: invalid VFP record spans')
+        ctl_end, code_end = ctl_offset + ctl_size, code_offset + code_size
+        ctl, instructions = d[controls + ctl_offset:controls + ctl_end], d[code + code_offset:code + code_end]
+        stage = glslc_stage(ctl, instructions) if ctl_size >= 0x708 else None
+        why = check(where, stage, ctl, instructions) if stage else 'invalid VFP shader header'
+        if why: red(f'{where}: {why}')
+        out.append((where, stage, ctl, instructions))
+    if ctl_end != controls_len or code_end != code_len: red(f'{label}: unclaimed bytes in VFP arrays')
+    return out
+
+
 MTARC, MTSPK = b'ARC\0', b'SPK\0'
 # PEANUTS(upstream-candidate) begin: detect both ARC v7 entry widths and stream SPK records.
 def mtarc_members(d, label):
@@ -1714,28 +1776,75 @@ def mtarc_members(d, label):
         return rows
 
     def member(path, csz, usz, off):
-        return d[off:off + csz] if csz == usz else zlib.decompress(memoryview(d)[off:off + csz])
-
-    def wide_reads():
-        """Whether every 0x90 entry decodes to its stated length (what failed with a struct, zlib or [RED] length error before the 0x50 layout was known)"""
+        raw = memoryview(d)[off:off + csz]
+        if csz == usz: return bytes(raw)
+        errors = []
+        def accept(label, decode):
+            try: data = decode()
+            except Exception as e:
+                errors.append(f'{label}: {e}')
+                return None
+            if len(data) != usz:
+                errors.append(f'{label}: decoded {len(data):#x}, expected {usz:#x}')
+                return None
+            return data
+        data = accept('zlib', lambda: zlib.decompress(raw))
+        if data is not None: return data
+        def raw_deflate():
+            dec = zlib.decompressobj(-zlib.MAX_WBITS)
+            data = dec.decompress(raw) + dec.flush()
+            if not dec.eof or dec.unused_data or dec.unconsumed_tail:
+                raise zlib.error('stream did not end exactly at the member boundary')
+            return data
+        data = accept('raw DEFLATE', raw_deflate)
+        if data is not None: return data
+        if bytes(raw[:4]) == bytes.fromhex('04224d18'):
+            try:
+                import lz4.frame
+                data = accept('LZ4 frame', lambda: lz4.frame.decompress(raw))
+                if data is not None: return data
+            except ImportError: errors.append('LZ4 frame: decoder module unavailable')
         try:
-            return all(len(member(*r)) == r[2] for r in wide())
+            import lz4.block
+            data = accept('LZ4 block', lambda: lz4.block.decompress(raw, uncompressed_size=usz))
+            if data is not None: return data
+        except ImportError: errors.append('LZ4 block: decoder module unavailable')
+        # Some MT Framework builds use Oodle for selected archive members.
+        # The game's decoder (or the validated ooz worker) is only accepted
+        # when it returns the exact uncompressed length from the ARC table.
+        try:
+            data = oodle_supposed(bytes(raw), usz)
+            if data is not None and len(data) == usz: return data
+            if data is not None: errors.append(f'Oodle: decoded {len(data):#x}, expected {usz:#x}')
+        except SystemExit as e:
+            errors.append(f'Oodle: {e}')
+        raise zlib.error(f'unsupported ARC member compression for {path!r} (stored {csz:#x}, raw {usz:#x}, prefix {bytes(raw[:8]).hex()}): ' + '; '.join(errors))
+
+    wide_cache = {}
+    def wide_reads():
+        """Whether every 0x90 entry decodes to its stated length; retain the decoded members so Oodle/LZ4 streams are not decoded twice."""
+        try:
+            rows = wide()
+            data = [member(*r) for r in rows]
         except (struct.error, zlib.error):
             return False
+        wide_cache['rows'], wide_cache['data'] = rows, data
+        return True
 
     # The Great Ace Attorney Chronicles' 0x90 archives keep the reading they always had: the strict checks only decide whether an archive the 0x90 reading
     # cannot decode is a 0x50 one (Resident Evil 6). A consistent 0x90 table is taken at once; any other is decoded once to check it first.
     rows = strict(128)
     if rows is None:
         if wide_reads():
-            rows = wide()
+            rows = wide_cache['rows']
             # Short-entry header padding can masquerade as an all-zero wide table.
             if all(csz == usz == off == 0 for _, csz, usz, off in rows):
                 rows = strict(64) or rows
         else: rows = strict(64)
     if rows is None: red(f'{label}: no consistent ARC v7 entry layout (0x90 or 0x50)')
-    for path, csz, usz, off in rows:
-        data = member(path, csz, usz, off)
+    cached_wide = rows is wide_cache.get('rows')
+    for i, (path, csz, usz, off) in enumerate(rows):
+        data = wide_cache['data'][i] if cached_wide else member(path, csz, usz, off)
         if len(data) != usz: red(f'{label}#{path}: {len(data):#x} bytes, the entry says {usz:#x}')
         yield path.replace('\\', '/'), data
 
@@ -4343,6 +4452,11 @@ def scan_file_in(args):
         return rel, uniq_keys(found), var_pairs(found), trees
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
+        return rel, uniq_keys(found), var_pairs(found), trees
+    if head[:4] == b'WAD\x01' and os.path.basename(path) == 'out.wad.nx':   # RAGE WAD variant with split GLSLC arrays (noire_wad_shaders)
+        from romfs import mmap
+        with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as d:
+            found = noire_wad_shaders(d, '/' + rel)
         return rel, uniq_keys(found), var_pairs(found), trees
     if head[:4] == BND2:   # a Criterion Bundle 2 (Need for Speed: Hot Pursuit Remastered's SHADERS.BNDL): GLSLC outputs in its zlib resources (bnd2_shaders)
         found += bnd2_shaders(open(path, 'rb').read(), '/' + rel)

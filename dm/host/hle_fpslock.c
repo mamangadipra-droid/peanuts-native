@@ -636,7 +636,14 @@ static _Atomic int g_fps_limit = -1; static _Atomic uint32_t g_fps_limit_gen; st
 void dm_fps_step_fold(void);
 __attribute__((visibility("default"))) void nxhost_fps_limit_set(int fps) { atomic_store(&g_fps_limit, fps > 0 ? fps : 0); atomic_fetch_add(&g_fps_limit_gen, 1); g_fps_limit_src = "the launcher's in-game panel"; LOG("main: frame limit %d fps%s", fps, fps > 0 ? "" : " (none)"); dm_fps_step_fold(); }   // PEANUTS(upstream-candidate)
 static int fps_limit_start(void) {
-    const char *e = getenv("DM_FPS_LIMIT"); int l = e ? atoi(e) : PLAT_ANDROID ? DM_GAME_FPS_LIMIT : 0;
+    // PEANUTS: DM_FORCE_60_FPS explicitly raises the host present cap globally.
+    // It does not invent an engine patch: fps_target still flows through build-verified
+    // engine rows and frame-step support.
+    const char *force = getenv("DM_FORCE_60_FPS");
+    const int force60 = force && (!strcmp(force, "1") || !strcmp(force, "true") || !strcmp(force, "on"));
+    const char *e = getenv("DM_FPS_LIMIT");
+    int l = force60 ? 60 : e ? atoi(e) : PLAT_ANDROID ? DM_GAME_FPS_LIMIT : 0;
+    if (force60) LOG("main: global Force 60 FPS enabled (host present limit 60; internal engine unlock remains build-verified)");
     if (l < 0) l = 0;
     int was = -1;
     if (atomic_compare_exchange_strong(&g_fps_limit, &was, l)) { g_fps_limit_src = e ? "DM_FPS_LIMIT" : "game profile fps_limit"; if (l) LOG("main: frame limit %d fps (%s)", l, g_fps_limit_src); }

@@ -39,8 +39,28 @@ defaults:
 # Time: about 5 minutes: 30 s for LLVM (an 870 MB download, of which clang-tidy and clang's headers are unpacked), 2-3 minutes of clang-tidy over the sources on the
 # runner's 3 cores (65 s on 8 cores of an M2 Max), seconds for the compile database.
 jobs:
+  fpslock-macos:
+    name: C static analysis (FPSLocker, macOS)
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: ''
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the runner C toolchain
+        run: clang --version && xcodebuild -version
+      - name: Generate game profile header
+        run: make -C dm/host GAME=010015100B514000 game_profile
+      - name: Clang static analyzer
+        run: |
+          clang --analyze -Xanalyzer -analyzer-output=text -O1 -g -Wno-unused-function \
+            -Idm/host -Idm/host/gen/010015100B514000 -Idm/games/010015100B514000 \
+            dm/host/tests/t_fpslock.c
+
   lint:
-    if: vars.UPSTREAM_CI == 'true'   # PEANUTS: this job needs Banana Native's runner or its lint baseline; the fork's checks are in peanuts.yml
+    if: vars.UPSTREAM_CI == 'true' # Requires the upstream macOS/Xcode runner and lint baseline
     name: clang-tidy (ratchet)
     runs-on: xcode-27
     timeout-minutes: 30
@@ -55,7 +75,6 @@ jobs:
           echo "$LLVM_SHA256  $RUNNER_TEMP/llvm.tar.zst" | shasum -a 256 -c -
           command -v zstd || brew install zstd
           mkdir -p "$RUNNER_TEMP/llvm"
-          # the archive is compressed with a 1 GB window (--long=30)
           zstd -dc --long=30 "$RUNNER_TEMP/llvm.tar.zst" | tar -x -C "$RUNNER_TEMP/llvm" --strip-components 1 \
             "$name/bin/clang-tidy" "$name/lib/clang/${LLVM_VERSION%%.*}/include"
           rm "$RUNNER_TEMP/llvm.tar.zst"

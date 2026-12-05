@@ -30,7 +30,7 @@ defaults:
 # Actions are pinned to commit SHAs (the tag in the comment): a tag can be moved, a SHA cannot. Dependabot (github-actions) can raise them.
 jobs:
   host-tests:
-    if: vars.UPSTREAM_CI == 'true'   # PEANUTS: this job needs Banana Native's runner or its lint baseline; the fork's checks are in peanuts.yml
+    if: vars.UPSTREAM_CI == 'true' # Requires the upstream macOS/Xcode runner and baseline
     name: Host unit tests and CPU-only gfx tests
     runs-on: xcode-27
     timeout-minutes: 20
@@ -253,6 +253,30 @@ jobs:
           name: logs-build
           path: logs
           retention-days: 7
+
+
+  # PEANUTS: portable Linux coverage for the FPSLocker path changed by this pull request.
+  # The full host/gfx matrix above still needs the upstream macOS/Xcode runner.
+  fpslock-macos:
+    name: FPSLocker host tests (macOS)
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: ''
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the runner C toolchain
+        run: clang --version && make --version
+      - name: Generate game profile header
+        run: make -C dm/host GAME="$GAME" game_profile
+      - name: Build FPSLocker tests
+        run: make -C dm/host/tests GAME="$GAME" build/t_fpslock build/t_fps_pace
+      - name: Run FPSLocker tests
+        run: |
+          dm/host/tests/build/t_fpslock
+          dm/host/tests/build/t_fps_pace
 
   ios-build:
     if: vars.UPSTREAM_CI == 'true'   # PEANUTS: this job needs Banana Native's runner or its lint baseline; the fork's checks are in peanuts.yml

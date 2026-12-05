@@ -2,6 +2,12 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Build signed Peanuts Native release (requires repository signing secrets)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -34,6 +40,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Set up .NET 10
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -59,14 +75,58 @@ jobs:
       - name: Build native on-device stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
+      - name: Prepare release signing key
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          NX_SIGNING_KEY_BASE64: ${{ secrets.NX_SIGNING_KEY_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$NX_SIGNING_KEY_BASE64" ]; then
+            echo "::error::Missing repository secret NX_SIGNING_KEY_BASE64"
+            exit 1
+          fi
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/peanuts-release.jks"
+          printf '%s' "$NX_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "NX_SIGN_STORE=$KEYSTORE" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: android/app
+        env:
+          GRADLE_OPTS: -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000
+          NX_SIGN_ALIAS: ${{ secrets.NX_SIGN_ALIAS }}
+          NX_SIGN_PASS: ${{ secrets.NX_SIGN_PASS }}
+        shell: bash
         run: |
-          ./gradlew --no-daemon \
-            -PnxApp=peanuts \
-            -PnxGenericHost=true \
-            -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
-            apk
+          set -euo pipefail
+          RELEASE_ARGS=()
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.release }}" = "true" ]; then
+            RELEASE_ARGS+=("-PnxRelease=true" "-PnxVersion=$(tr -d '[:space:]' < ../../peanuts/VERSION)")
+            if [ -z "$NX_SIGN_ALIAS" ] || [ -z "$NX_SIGN_PASS" ]; then
+              echo "::error::Missing repository secrets NX_SIGN_ALIAS or NX_SIGN_PASS"
+              exit 1
+            fi
+          fi
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            if ./gradlew --no-daemon --refresh-dependencies \
+              -PnxApp=peanuts \
+              -PnxGenericHost=true \
+              -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
+              "${RELEASE_ARGS[@]}" \
+              apk; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle build failed; retrying after ${delay}s"
+              sleep "$delay"
+            fi
+          done
+          echo "::error::Gradle build failed after 3 attempts"
+          exit 1
 
       - name: Find APK and calculate checksum
         id: apk

@@ -48,7 +48,7 @@ The nine-slot table is not merely a registry populated by unrelated services: `m
 The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The matching main NSO has safe probe points for the allocator entry, the callback-present path, the memory-manager setup function and its `AllocateMemoryBlock` result, and the returned region pointer:
 
 ```text
-DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b4,main:5024bc,main:5024c8,main:68d5d8
+DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b0,main:5024bc,main:5024c8,main:68d5d8
 DM_PROBE_ALL=1
 ```
 
@@ -56,7 +56,7 @@ DM_PROBE_ALL=1
 - `main+0x404`: the callback-present path, reached only when the helper's global pool-size guard at `[0x1e48000 + 0xe0]` is nonzero. This is a safe `mov` instruction; on a hit, `x8` has the loaded guard value.
 - `main+0x502480`: entry to a separate memory-manager setup routine. It calls `nn::os::QueryMemoryInfo`, computes an aligned size, calls `nn::os::SetMemoryHeapSize`, then calls `nn::os::AllocateMemoryBlock`.
 - `main+0x5024a0`: after the aligned-size calculation; `x19` is the size passed onward.
-- `main+0x5024b4`: immediately before `nn::os::AllocateMemoryBlock`; `x0` points to the local output pointer and `x1` is the requested size.
+- `main+0x5024b0`: immediately before the `bl` to `nn::os::AllocateMemoryBlock`; this is the safe `mov x1, x19` instruction, with `x0` pointing to the local output pointer and `x1` holding the requested size.
 - `main+0x5024bc`: reached only when `AllocateMemoryBlock` returns success (w0 = 0); `x0` is then the allocated memory-block pointer. The following call to `main+0x220` initializes the global memory-manager object at `0x1e48000 + 0xd8/e0/e8`, which makes the allocation helper's guard nonzero.
 - `main+0x5024c8`: the setup routine's common epilogue. Comparing this hit with `main+0x5024bc` distinguishes a successful memory-block allocation from the error branch that skips global memory-manager initialization.
 - `main+0x68d5d8`: after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.

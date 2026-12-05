@@ -39,16 +39,16 @@ defaults:
 # Time: about 5 minutes: 30 s for LLVM (an 870 MB download, of which clang-tidy and clang's headers are unpacked), 2-3 minutes of clang-tidy over the sources on the
 # runner's 3 cores (65 s on 8 cores of an M2 Max), seconds for the compile database.
 jobs:
-  fpslock-linux:
-    name: C static analysis (FPSLocker)
-    runs-on: ubuntu-24.04
+  fpslock-macos:
+    name: C static analysis (FPSLocker, macOS)
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install C toolchain
-        run: sudo apt-get update && sudo apt-get install -y clang build-essential python3
+      - name: Use the runner C toolchain
+        run: clang --version && xcodebuild -version
       - name: Generate game profile header
         run: make -C dm/host GAME=010015100B514000 game_profile
       - name: Clang static analyzer

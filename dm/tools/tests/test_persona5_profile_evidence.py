@@ -13,14 +13,14 @@ PROFILE = ROOT / "games" / "0100801011C3E000"
 class Persona5StrikersProfileEvidence(unittest.TestCase):
     def test_profile_identity_and_modules_match_the_reported_build(self):
         text = (PROFILE / "game.tsv").read_text()
-        self.assertIn("title_id\t0100801011C3E000", text)
+        self.assertIn("title_id\\t0100801011C3E000", text)
         self.assertIn(
-            "build\tv0\t1.0.0\tmain=c4df04f647bdc727926348bd9a9918c8"
-            "\tsubsdk0=721b196b95fde7248f270bdbcad7ac53"
-            "\tsdk=0444aea83c4abc8f12a7ac7ba5c0dd3a",
+            "build\\tv0\\t1.0.0\\tmain=c4df04f647bdc727926348bd9a9918c8"
+            "\\tsubsdk0=721b196b95fde7248f270bdbcad7ac53"
+            "\\tsdk=0444aea83c4abc8f12a7ac7ba5c0dd3a",
             text,
         )
-        self.assertIn("modules\tmain subsdk0 sdk", text)
+        self.assertIn("modules\\tmain subsdk0 sdk", text)
 
     def test_unmeasured_memory_values_are_explicitly_provisional(self):
         text = (PROFILE / "game.tsv").read_text()
@@ -29,7 +29,7 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
             text,
         )
         for key in ("mem_reserve", "mem_alias", "mem_stack", "app_pool", "sys_resource"):
-            self.assertRegex(text, rf"(?m)^{key}\t")
+            self.assertRegex(text, rf"(?m)^{key}\\t")
 
     def test_startup_crash_record_does_not_claim_a_root_cause(self):
         text = (PROFILE / "README.md").read_text()
@@ -38,10 +38,20 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("0x9fff30", text)
         self.assertIn("main+0x4c3d40", text)
         self.assertIn("does **not** establish", text)
-        self.assertIn("no `SetHeapSize OOM`", text)
+        self.assertIn("not the helper's `SetHeapSize OOM:", text)
         self.assertIn("0xc9400000 + modules 0x4200000 > app pool 0xcd500000", text)
         self.assertIn("mem_used=0x4600000", text)
         self.assertIn("not the host heap-check result", text)
+
+    def test_disassembly_records_the_null_region_base_path(self):
+        text = (PROFILE / "README.md").read_text()
+        self.assertIn("main+0x4c3d40: str x10, [x9]", text)
+        self.assertIn("main+0x4c3d34: add x9, x0, x1", text)
+        self.assertIn("0x00a00000 - 0xd0", text)
+        self.assertIn("main+0x68cfe0", text)
+        self.assertIn("selector/index 0", text)
+        self.assertIn("returned base pointer is null", text)
+        self.assertIn("does not yet establish why the indexed entry is empty", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()

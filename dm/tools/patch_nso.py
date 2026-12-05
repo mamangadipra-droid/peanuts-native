@@ -989,7 +989,20 @@ def jump_offsets(insl, j, copy_first=False, far_base=False, forward_base=False):
         # ldrsw x9,[x10,x9,lsl #2]; mov x12,x10; add x18,x9,x12.
         # Accept only an unmodified 64-bit copy on this straight-line path.
         li, ai = ctx.index(p), ctx.index(add)
-        copies = [q for q in range(li + 1, ai) if ctx[q].mnemonic == 'mov' and ctx[q].op_str == f'{add_rb}, {load_rb}']
+        def is_base_copy(q):
+            # Capstone may print the same AArch64 register-copy encoding as MOV or
+            # expose an equivalent ORR/ADD alias. Accept only exact 64-bit copies:
+            #   mov Xd, Xn
+            #   orr Xd, xzr, Xn
+            #   add Xd, Xn, #0
+            if q.mnemonic == 'mov' and q.op_str == f'{add_rb}, {load_rb}':
+                return True
+            if q.mnemonic == 'orr' and q.op_str == f'{add_rb}, xzr, {load_rb}':
+                return True
+            if q.mnemonic == 'add' and q.op_str == f'{add_rb}, {load_rb}, #0':
+                return True
+            return False
+        copies = [q for q in range(li + 1, ai) if is_base_copy(ctx[q])]
         if len(copies) != 1: continue
         ci = copies[0]
         path = ctx[li + 1:ai]

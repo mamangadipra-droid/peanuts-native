@@ -65,10 +65,10 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
     def test_region_allocator_probe_sites_are_safe_and_report_the_result(self):
         text = (PROFILE / "README.md").read_text()
         self.assertIn(
-            "DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b4,main:5024bc,main:5024c8,main:68d5d8",
+            "DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b0,main:5024bc,main:5024c8,main:68d5d8",
             text,
         )
-        for site in ("502480", "5024a0", "5024b4", "5024bc", "5024c8", "68d5d8"):
+        for site in ("502480", "5024a0", "5024b0", "5024bc", "5024c8", "68d5d8"):
             self.assertIn(f"`main+0x{site}`", text)
         self.assertIn("`main+0x404`", text)
         self.assertIn("AllocateMemoryBlock", text)

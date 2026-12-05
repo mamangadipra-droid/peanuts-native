@@ -65,21 +65,20 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
     def test_region_allocator_probe_sites_are_safe_and_report_the_result(self):
         text = (PROFILE / "README.md").read_text()
         self.assertIn(
-            "DM_PROBE=main:3f0,main:404,main:5024a0,main:5024c8,main:68d5d8",
+            "DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b4,main:5024bc,main:5024c8,main:68d5d8",
             text,
         )
+        for site in ("502480", "5024a0", "5024b4", "5024bc", "5024c8", "68d5d8"):
+            self.assertIn(f"`main+0x{site}`", text)
         self.assertIn("`main+0x404`", text)
-        self.assertIn("`x8` contains the callback pointer", text)
-        self.assertIn("`main+0x5024a0`", text)
-        self.assertIn("`main+0x5024c8`", text)
-        self.assertIn("`main+0x68d5d8`", text)
-        self.assertIn("`x0` is the returned region pointer", text)
-        self.assertIn("`main+0x408` is `adrp x0`", text)
+        self.assertIn("AllocateMemoryBlock", text)
+        self.assertIn("reached only when `AllocateMemoryBlock` returns success", text)
+        self.assertIn("the following call to `main+0x220`", text)
+        self.assertIn("`main+0x408` instruction is `adrp x0`", text)
         self.assertIn("not a safe probe site", text)
         self.assertIn("installed but never hit", text)
-        self.assertIn("took the callback-null branch", text)
-        self.assertIn("sentinel at `[0x1e48000 + 0xe0]` was zero", text)
-        self.assertIn("do **not** interpret entry `x8` as the callback value", text)
+        self.assertIn("pool-size guard being zero", text)
+        self.assertIn("not evidence by itself", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()

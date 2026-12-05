@@ -40,6 +40,26 @@ defaults:
 # runner's 3 cores (65 s on 8 cores of an M2 Max), seconds for the compile database.
 jobs:
   lint:
+  # PEANUTS: portable static analysis of the FPSLocker test translation unit on Linux.
+  # Full clang-tidy ratchet above still requires the upstream macOS/Xcode SDK.
+  fpslock-linux:
+    name: C static analysis (FPSLocker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install C toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang build-essential python3
+      - name: Generate game profile header
+        run: make -C dm/host GAME=010015100B514000 game_profile
+      - name: Clang static analyzer
+        run: |
+          clang --analyze -Xanalyzer -analyzer-output=text -O1 -g -Wno-unused-function \
+            -Idm/host -Idm/host/gen/010015100B514000 -Idm/games/010015100B514000 \
+            dm/host/tests/t_fpslock.c
+
     if: vars.UPSTREAM_CI == 'true' # Requires the upstream macOS/Xcode runner and lint baseline
     name: clang-tidy (ratchet)
     runs-on: xcode-27

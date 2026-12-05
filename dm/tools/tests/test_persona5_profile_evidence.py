@@ -13,14 +13,14 @@ PROFILE = ROOT / "games" / "0100801011C3E000"
 class Persona5StrikersProfileEvidence(unittest.TestCase):
     def test_profile_identity_and_modules_match_the_reported_build(self):
         text = (PROFILE / "game.tsv").read_text()
-        self.assertIn("title_id\\t0100801011C3E000", text)
+        self.assertIn("title_id\t0100801011C3E000", text)
         self.assertIn(
-            "build\\tv0\\t1.0.0\\tmain=c4df04f647bdc727926348bd9a9918c8"
-            "\\tsubsdk0=721b196b95fde7248f270bdbcad7ac53"
-            "\\tsdk=0444aea83c4abc8f12a7ac7ba5c0dd3a",
+            "build\tv0\t1.0.0\tmain=c4df04f647bdc727926348bd9a9918c8"
+            "\tsubsdk0=721b196b95fde7248f270bdbcad7ac53"
+            "\tsdk=0444aea83c4abc8f12a7ac7ba5c0dd3a",
             text,
         )
-        self.assertIn("modules\\tmain subsdk0 sdk", text)
+        self.assertIn("modules\tmain subsdk0 sdk", text)
 
     def test_unmeasured_memory_values_are_explicitly_provisional(self):
         text = (PROFILE / "game.tsv").read_text()
@@ -29,7 +29,7 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
             text,
         )
         for key in ("mem_reserve", "mem_alias", "mem_stack", "app_pool", "sys_resource"):
-            self.assertRegex(text, rf"(?m)^{key}\\t")
+            self.assertRegex(text, rf"(?m)^{key}\t")
 
     def test_startup_crash_record_does_not_claim_a_root_cause(self):
         text = (PROFILE / "README.md").read_text()

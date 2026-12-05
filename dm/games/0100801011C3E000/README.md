@@ -45,22 +45,29 @@ The nine-slot table is not merely a registry populated by unrelated services: `m
 
 ## Targeted runtime probe for region 0
 
-The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The matching main NSO has safe probe points for the allocator entry, its callback-present path, the setup path immediately before/after the registration decision, and the returned region pointer:
+The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The matching main NSO has safe probe points for the allocator entry, the callback-present path, the memory-manager setup function and its `AllocateMemoryBlock` result, and the returned region pointer:
 
 ```text
-DM_PROBE=main:3f0,main:404,main:5024a0,main:5024c8,main:68d5d8
+DM_PROBE=main:3f0,main:404,main:502480,main:5024a0,main:5024b4,main:5024bc,main:5024c8,main:68d5d8
 DM_PROBE_ALL=1
 ```
 
-- `main+0x3f0`: entry to the allocation helper. On the region-0 call, `x0` is the 1 MiB alignment and `x1` is the 868 MiB request. Registers at this entry are before the helper loads its callback pointer; do **not** interpret entry `x8` as the callback value.
-- `main+0x404`: the first instruction after the helper's callback-null branch. It is a `mov x2, x0`; if hit, `x8` contains the callback pointer loaded from `[0x1e48000 + 0xe0]`. No hit on this site, together with the post-call result, means the helper took its callback-null branch.
-- `main+0x5024a0`: the aligned-size calculation in the game's earlier allocator/setup routine; `x19` contains the calculated span.
-- `main+0x5024c8`: the setup routine's epilogue after its conditional registration path; the register dump helps identify whether the setup path completed.
+- `main+0x3f0`: entry to the allocation helper. On the region-0 call, `x0` is the 1 MiB alignment and `x1` is the 868 MiB request. The same helper is also used earlier by the graphics setup for an 8 MiB request; distinguish calls by `x1` and the backtrace.
+- `main+0x404`: the callback-present path, reached only when the helper's global pool-size guard at `[0x1e48000 + 0xe0]` is nonzero. This is a safe `mov` instruction; on a hit, `x8` has the loaded guard value.
+- `main+0x502480`: entry to a separate memory-manager setup routine. It calls `nn::os::QueryMemoryInfo`, computes an aligned size, calls `nn::os::SetMemoryHeapSize`, then calls `nn::os::AllocateMemoryBlock`.
+- `main+0x5024a0`: after the aligned-size calculation; `x19` is the size passed onward.
+- `main+0x5024b4`: immediately before `nn::os::AllocateMemoryBlock`; `x0` points to the local output pointer and `x1` is the requested size.
+- `main+0x5024bc`: reached only when `AllocateMemoryBlock` returns success (w0 = 0); `x0` is then the allocated memory-block pointer. The following call to `main+0x220` initializes the global memory-manager object at `0x1e48000 + 0xd8/e0/e8`, which makes the allocation helper's guard nonzero.
+- `main+0x5024c8`: the setup routine's common epilogue. Comparing this hit with `main+0x5024bc` distinguishes a successful memory-block allocation from the error branch that skips global memory-manager initialization.
 - `main+0x68d5d8`: after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.
 
-Important trampoline constraint: the instruction at `main+0x408` is `adrp x0, ...`, a PC-relative instruction. It is **not** a safe probe site and must not be used. The old recipe included it by mistake. The safe callback-present site is `main+0x404`, whose original instruction is a normal `mov`.
+The observed `main+0x408` instruction is `adrp x0, ...`, a PC-relative instruction. It is **not** a safe probe site and must not be used. The safe callback-present site is `main+0x404`.
 
-The 2026-12-06 device log confirms the 868 MiB request and shows `x0=0` at `main+0x68d5d8`. It also records that the old `main+0x408` probe was installed but never hit. Since `main+0x408` follows the `cbz x8, 0x420` at `main+0x400`, and the probe had no register filter, this means the helper took the callback-null branch for the observed requests: the sentinel at `[0x1e48000 + 0xe0]` was zero. The `x8=0` printed at the `main+0x3f0` entry is still stale and is not the evidence for that conclusion. The next unresolved question is why the game's allocator setup did not install its callback; the `main+0x5024a0` and `main+0x5024c8` probes are intended to inspect that setup path. The old `main+0x408` instruction is `adrp x0, ...`, a PC-relative instruction, and would be unsafe to execute through the probe trampoline if it were ever hit. The revised recipe uses `main+0x404` instead. This is diagnostic instrumentation only; it does not fix the startup failure. Capture the full log from one launch with these revised values and retain the existing device/build identifiers.
+The 2026-12-06 device log confirms the 868 MiB request and shows `x0=0` at `main+0x68d5d8`. It also records the old `main+0x408` probe as installed but never hit. Since `main+0x408` follows the `cbz x8, 0x420` at `main+0x400`, this is consistent with the pool-size guard being zero and the helper taking its null path. The `x8=0` printed at the `main+0x3f0` entry is stale because the global load has not executed yet; it is not evidence by itself.
+
+Static control flow now narrows the missing initialization: `main+0x502480` calls `AllocateMemoryBlock` and invokes `main+0x220` to initialize the global memory-manager object only when that API returns success. The device log does not yet show whether this setup routine ran, what size it requested, or the API's result. The revised probes above capture those facts. Do not assume the separate `SetHeapSize` app-pool warning caused this API failure until the returned result and normal heap-check trace are known.
+
+These sites were checked against the supplied matching-build disassembly: the probed instructions are ordinary `stp`, `and`, `mov`, `ldur`, `ldp`, and memory loads, not PC-relative instructions that the probe trampoline cannot safely relocate. This is diagnostic instrumentation only; it does not fix the startup failure. Capture the full log from one launch with these values and retain the existing device/build identifiers.
 
 ## Additional memory-accounting evidence — 2026-12-05 23:52:10
 

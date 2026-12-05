@@ -9,6 +9,7 @@ import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -136,6 +137,11 @@ final class TextInput {
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> confirm.run());
             d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(chars(field.getText()) >= min);
             field.requestFocus();
+            if (d.getWindow() != null) d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            field.post(() -> {
+                InputMethodManager imm = (InputMethodManager) a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null && field.hasFocus()) imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+            });
         });
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int st, int c, int n) {}
@@ -152,7 +158,6 @@ final class TextInput {
             }
             return false;
         });
-        if (d.getWindow() != null) d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         r.dialog = d;
         d.show();
     }

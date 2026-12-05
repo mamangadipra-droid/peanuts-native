@@ -169,6 +169,18 @@ static void t_map(void) {
     CHECK(nxin_pad_button(&p, AK_BUTTON_A, 0) == DM_BTN_A && nxin_pad_button(&p, AK_BUTTON_B, 0) == DM_BTN_B, "A / B by the map, not by position");
     CHECK(nxin_pad_button(&p, AK_BUTTON_X, 0) == DM_BTN_Y && nxin_pad_button(&p, AK_DPAD_UP, 0) == DM_BTN_UP, "unmapped keys keep the default");
     CHECK(nxin_pad_button(&p, AK_BUTTON_A, 2) == DM_BTN_A && nxin_pad_button(&p, AK_BUTTON_X, 1) == DM_BTN_X, "the map wins over labelled; the rest follow it");
+    nxin_pad xbox = {.xbox_swap = 1};
+    CHECK(nxin_pad_button(&xbox, AK_BUTTON_A, 1) == DM_BTN_B
+          && nxin_pad_button(&xbox, AK_BUTTON_B, 1) == DM_BTN_A
+          && nxin_pad_button(&xbox, AK_BUTTON_X, 1) == DM_BTN_Y
+          && nxin_pad_button(&xbox, AK_BUTTON_Y, 1) == DM_BTN_X, "Xbox face buttons swap A/B and X/Y");
+    nxin_map xbox_map; 
+    nxin_map_parse(&xbox_map, "BUTTON_A=A,BUTTON_B=B,BUTTON_X=X,BUTTON_Y=Y", bad, sizeof bad);
+    xbox.map = &xbox_map;
+    CHECK(nxin_pad_button(&xbox, AK_BUTTON_A, 0) == DM_BTN_B
+          && nxin_pad_button(&xbox, AK_BUTTON_B, 0) == DM_BTN_A
+          && nxin_pad_button(&xbox, AK_BUTTON_X, 0) == DM_BTN_Y
+          && nxin_pad_button(&xbox, AK_BUTTON_Y, 0) == DM_BTN_X, "Xbox swap applies after the configured button map");
     CHECK(nxin_pad_key(&p, AK_BUTTON_L2, 1, 0) == 1 && p.keys == 0, "NONE: consumed, nothing pressed");
     CHECK(nxin_pad_key(&p, AK_BUTTON_C, 1, 0) == 1 && p.keys == DM_BTN_ZR, "BUTTON_C mapped to ZR");
     nxin_pad_key(&p, AK_BUTTON_C, 0, 0); CHECK(p.keys == 0, "released");

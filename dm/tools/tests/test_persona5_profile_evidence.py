@@ -42,6 +42,8 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("0xc9400000 + modules 0x4200000 > app pool 0xcd500000", text)
         self.assertIn("mem_used=0x4600000", text)
         self.assertIn("not the host heap-check result", text)
+        self.assertIn("retrying in 2 MiB decrements", text)
+        self.assertIn("does not show whether the retry succeeded", text)
 
     def test_disassembly_records_the_null_region_base_path(self):
         text = (PROFILE / "README.md").read_text()

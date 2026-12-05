@@ -58,12 +58,17 @@ jobs:
         working-directory: android/app
         shell: bash
         run: |
-          GAMES="$(paste -sd, peanuts/release-titles.txt)"
-          if ! grep -qx '0100801011C3E000' peanuts/release-titles.txt; then
-            echo "::error::Persona 5 Strikers is missing from peanuts/release-titles.txt"
+          TITLE_FILE="../../peanuts/release-titles.txt"
+          if [ ! -f "$TITLE_FILE" ]; then
+            echo "::error::Release title catalog not found: $TITLE_FILE"
             exit 1
           fi
-          GAME_COUNT="$(tr ',' '\\n' <<< "$GAMES" | wc -l)"
+          GAMES="$(paste -sd, "$TITLE_FILE")"
+          if ! grep -qx '0100801011C3E000' "$TITLE_FILE"; then
+            echo "::error::Persona 5 Strikers is missing from $TITLE_FILE"
+            exit 1
+          fi
+          GAME_COUNT="$(awk 'NF { count++ } END { print count+0 }' "$TITLE_FILE")"
           echo "Building universal APK for $GAME_COUNT release titles"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \

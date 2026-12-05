@@ -6,6 +6,25 @@ Target: US base release 1.0.0 (v0), title ID `0100801011C3E000`. The main, SDK a
 
 The complete 522,123,431-byte system archive contains 11,692 IDRK records, including 11,556 G2S-type records. The local candidate table contains 22,976 distinct shader keys (20,188 pixel, 2,650 vertex, 138 compute); 100 evenly spaced keys were recomputed against the archive and all matched. These are structural results, not Vulkan translation or complete RomFS coverage. Existing IDRK/GLSLC readers should be used for full on-device discovery. Empty tables are intentionally provisional so the known partial inventory is not mistaken for a complete targeted map.
 
+## Startup crash evidence — 2026-12-05
+
+A device log from build `peanuts-native-0.1.11-dev` (commit `2731f6d5047b`) for the matching title ID and v0 modules reports:
+
+- Readiness passed on vivo I2508 / Android 17 / Adreno 829 / Vulkan 1.4.363 with Turnip Gen8 V38-patched.
+- All three modules were mapped and initialized; control reached `nnMain`.
+- The process then crashed on the main guest thread with `SIGSEGV` / `SEGV_MAPERR`, a write to unmapped address `0x9fff30`, at `main+0x4c3d40` (LR `main+0x4c7650`).
+- The log's last SVC was `0x1d`; audio had not opened and the crash preceded a first gameplay frame.
+
+This narrows the failure to early guest startup / initialization. It does **not** establish that the Vulkan driver, shaders, heap size, or a specific game subsystem caused the fault. Do not infer a replacement memory layout from the fault address or change `mem_reserve`, `mem_alias`, `mem_stack`, `app_pool`, or `sys_resource` without the normal evidence.
+
+## Required diagnosis before runtime changes
+
+1. Re-run profile generation against the exact user-supplied ExeFS and NPDM. Record the detected system-resource size, the main module imports (especially `nn::os::SetMemoryHeapSize`), each loaded module's image/BSS sizes, and the generated values.
+2. When the profile has virtual-address memory and the game calls `SetMemoryHeapSize`, run the repository's normal host heap check and preserve its raw log. Use `profile_guess.heap_signals` only on those actual heap-check signals; the supplied crash log contains no `SetHeapSize OOM` or alias-region measurement, so it cannot size the heap.
+3. Confirm whether the device pack was generated from the same profile, rewritten module build IDs, and current source commit. Capture the generated profile and module fingerprints in the test report.
+4. Symbolicate `main+0x4c3d40` and `main+0x4c7650` against the exact matching unpatched and rewritten main NSO. Inspect the faulting instruction, its source registers, the allocation / mapping path that supplied the pointer, and any game-specific rewrite crossing this path.
+5. Add a targeted regression test only after identifying a violated invariant. Then run the targeted test, the full relevant host/tool test suite, Android APK build, and on-device startup test. A green source test or CI package build alone is not evidence of gameplay compatibility.
+
 ## Remaining validation
 
 - Generate Android runtime profile during the normal packaging build; check generated profile and title recognition.

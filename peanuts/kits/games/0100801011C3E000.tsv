@@ -1,0 +1,4 @@
+# kit notes	format 1
+version	1.0.0	2026-12-05	0.1.11
+about	The registered profile and jump table rewrite support are present. The reported original module rewrite still needs correction; shader extraction and Vulkan compilation are not yet verified.
+new	Initial game profile entry. Full game build and on-device play are not yet confirmed.

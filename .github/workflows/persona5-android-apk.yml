@@ -67,8 +67,26 @@ jobs:
             exit 1
           fi
           KEYSTORE="$RUNNER_TEMP/peanuts-release.jks"
-          printf '%s' "$NX_SIGN_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          export NX_SIGN_KEYSTORE_BASE64
+          python3 - <<'PY'
+          import base64, os, re, sys
+          raw = os.environ["NX_SIGN_KEYSTORE_BASE64"]
+          compact = re.sub(r"\\s+", "", raw)
+          compact = re.sub(r"[^A-Za-z0-9+/=]", "", compact)
+          try:
+              data = base64.b64decode(compact, validate=True)
+          except Exception as exc:
+              print(f"::error::NX_SIGN_KEYSTORE_BASE64 is not valid Base64 after whitespace cleanup (input chars={len(raw)}, cleaned chars={len(compact)}): {exc}")
+              sys.exit(1)
+          if not data.startswith(bytes.fromhex("feedfeed")) and not data.startswith(b"\xfe\xed\xfe\xed"):
+              print("::error::Decoded secret does not look like a Java keystore. Re-copy the entire Base64 file.")
+              sys.exit(1)
+          with open(os.environ["RUNNER_TEMP"] + "/peanuts-release.jks", "wb") as f:
+              f.write(data)
+          print(f"Decoded Android signing keystore ({len(data)} bytes).")
+          PY
           chmod 600 "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$NX_SIGN_PASS" -alias "$NX_SIGN_ALIAS" >/dev/null
           echo "NX_SIGN_STORE=$KEYSTORE" >> "$GITHUB_ENV"
           echo "NX_SIGN_ALIAS=$NX_SIGN_ALIAS" >> "$GITHUB_ENV"
           echo "NX_SIGN_PASS=$NX_SIGN_PASS" >> "$GITHUB_ENV"

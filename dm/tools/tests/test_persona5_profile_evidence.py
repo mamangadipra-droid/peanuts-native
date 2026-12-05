@@ -51,7 +51,12 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("main+0x68cfe0", text)
         self.assertIn("selector/index 0", text)
         self.assertIn("returned base pointer is null", text)
-        self.assertIn("does not yet establish why the indexed entry is empty", text)
+        self.assertIn("nine-slot global service/allocator registry lookup", text)
+        self.assertIn("sets the slot count to 9", text)
+        self.assertIn("slot 7", text)
+        self.assertIn("slot 6", text)
+        self.assertIn("empty registry slot 0", text)
+        self.assertIn("producer that should register slot 0", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()

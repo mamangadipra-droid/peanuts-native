@@ -1,0 +1,4 @@
+# kit notes	format 1
+version	1.0.0	2026-12-05	0.1.11
+about	The IoStore diagnostic and container reader work is present. Shader library discovery and Oodle decoding still need validation before a usable shader map can be claimed.
+new	Initial game profile entry. Full game build and on-device play are not yet confirmed.

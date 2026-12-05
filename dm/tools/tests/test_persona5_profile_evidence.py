@@ -50,7 +50,7 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("0x00a00000 - 0xd0", text)
         self.assertIn("main+0x68cfe0", text)
         self.assertIn("selector/index 0", text)
-        self.assertIn("returned base pointer is null", text)
+        self.assertIn("getter at `main+0x68cfe0` later returns slot 0 as null", text)
         self.assertIn("nine-slot **memory-region table**", text)
         self.assertIn("main+0x68d5a0", text)
         self.assertIn("main+0x68d8d0", text)

@@ -3,11 +3,15 @@
 # These checks are metadata guardrails only. Runtime memory remains provisional
 # until the normal ExeFS/NPDM profile generation and heap check are run.
 
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / "games" / "0100801011C3E000"
+
+sys.path.insert(0, str(ROOT / "games"))
+from profile_guess import heap_signals  # noqa: E402
 
 
 class Persona5StrikersProfileEvidence(unittest.TestCase):
@@ -30,6 +34,16 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         )
         for key in ("mem_reserve", "mem_alias", "mem_stack", "app_pool", "sys_resource"):
             self.assertRegex(text, rf"(?m)^{key}\t")
+
+    def test_device_pool_fit_signal_sets_the_profile_used_memory(self):
+        log = (
+            "[dm] [mem] SetHeapSize 0xc9400000 + modules 0x4200000 "
+            "> app pool 0xcd500000 (used memory reported 0x4000000 + bss 0)\\n"
+        )
+        signals = heap_signals(log, {"mem_used": "0x4000000"})
+        self.assertEqual(signals["mem_used"][0], "0x4600000")
+        profile = (PROFILE / "game.tsv").read_text()
+        self.assertIn("mem_used\\t0x4600000", profile)
 
     def test_startup_crash_record_does_not_claim_a_root_cause(self):
         text = (PROFILE / "README.md").read_text()

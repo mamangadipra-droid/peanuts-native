@@ -64,12 +64,19 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
 
     def test_region_allocator_probe_sites_are_safe_and_report_the_result(self):
         text = (PROFILE / "README.md").read_text()
-        self.assertIn("DM_PROBE=main:3f0,main:408,main:68d5d8", text)
-        self.assertIn("`main+0x408`", text)
-        self.assertIn("`x8` contains that callback pointer", text)
+        self.assertIn(
+            "DM_PROBE=main:3f0,main:404,main:5024a0,main:5024c8,main:68d5d8",
+            text,
+        )
+        self.assertIn("`main+0x404`", text)
+        self.assertIn("`x8` contains the callback pointer", text)
+        self.assertIn("`main+0x5024a0`", text)
+        self.assertIn("`main+0x5024c8`", text)
         self.assertIn("`main+0x68d5d8`", text)
         self.assertIn("`x0` is the returned region pointer", text)
-        self.assertIn("ordinary `stp`, `mov`, and `ldr` instructions", text)
+        self.assertIn("`main+0x408` is `adrp x0`", text)
+        self.assertIn("not a safe probe site", text)
+        self.assertIn("do **not** interpret entry `x8` as the callback value", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()

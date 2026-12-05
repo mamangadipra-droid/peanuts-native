@@ -56,34 +56,15 @@ jobs:
 
       - name: Build APK
         working-directory: android/app
-        run: |
-          GAMES="$(paste -sd, peanuts/release-titles.txt)"
-          if ! grep -q '^0100801011C3E000
-
-      - name: Find APK and calculate checksum
-        id: apk
         shell: bash
         run: |
-          APK="$(find android/app/out -maxdepth 1 -type f -name '*.apk' | head -n 1)"
-          if [ -z "$APK" ]; then
-            echo "::error::APK not found in android/app/out"
-            exit 1
-          fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          sha256sum "$APK"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: peanuts-native-universal-apk
-          path: ${{ steps.apk.outputs.path }}
-          if-no-files-found: error
-          retention-days: 14
- peanuts/release-titles.txt; then
+          GAMES="$(paste -sd, peanuts/release-titles.txt)"
+          if ! grep -qx '0100801011C3E000' peanuts/release-titles.txt; then
             echo "::error::Persona 5 Strikers is missing from peanuts/release-titles.txt"
             exit 1
           fi
-          echo "Building universal APK for $(tr ',' '\\n' <<< "$GAMES" | wc -l) release titles"
+          GAME_COUNT="$(tr ',' '\\n' <<< "$GAMES" | wc -l)"
+          echo "Building universal APK for $GAME_COUNT release titles"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
             -PnxGames="$GAMES" \
@@ -106,7 +87,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: peanuts-native-persona5-strikers-apk
+          name: peanuts-native-universal-apk
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14

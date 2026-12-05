@@ -1098,10 +1098,23 @@ def jump_scheduled_offsets(insl, j, image, ro, function):
     if not add: return None
     ent, base = add.groups()
     kl = writer(ent, ka)
-    load = re.fullmatch(rf'{ent}, \[{base}, (x\d+), lsl #2\]', ctx[kl].op_str) if kl >= 0 and ctx[kl].mnemonic == 'ldrsw' else None
+    load = re.fullmatch(rf'{ent}, \[(x\d+), (x\d+), lsl #2\]', ctx[kl].op_str) if kl >= 0 and ctx[kl].mnemonic == 'ldrsw' else None
     if not load: return None
-    idx = load.group(1)
+    load_base, idx = load.groups()
     kb = writer(base, ka)
+    if load_base != base:
+        # A scheduled dispatch may copy the table base after the signed load.
+        # Prove the add's reaching definition is an exact 64-bit copy, and
+        # that the original base was not overwritten before the copy.
+        if not kl < kb < ka or load_base == ent or base == ent: return None
+        cp = ctx[kb]
+        if not ((cp.mnemonic == 'mov' and cp.op_str == f'{base}, {load_base}') or
+                (cp.mnemonic == 'orr' and cp.op_str == f'{base}, xzr, {load_base}') or
+                (cp.mnemonic == 'add' and cp.op_str == f'{base}, {load_base}, #0')):
+            return None
+        if writer(load_base, kb) != writer(load_base, kl): return None
+        base = load_base
+        kb = writer(base, kl)
     if not 0 <= kb < kl: return None
     low = re.fullmatch(rf'{base}, {base}, #(0x[0-9a-f]+|\d+)', ctx[kb].op_str) if ctx[kb].mnemonic == 'add' else None
     kp = writer(base, kb)

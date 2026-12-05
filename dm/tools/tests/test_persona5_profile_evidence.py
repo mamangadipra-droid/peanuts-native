@@ -1,0 +1,51 @@
+# Tests for the experimental Persona 5 Strikers profile
+#
+# These checks are metadata guardrails only. Runtime memory remains provisional
+# until the normal ExeFS/NPDM profile generation and heap check are run.
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILE = ROOT / "games" / "0100801011C3E000"
+
+
+class Persona5StrikersProfileEvidence(unittest.TestCase):
+    def test_profile_identity_and_modules_match_the_reported_build(self):
+        text = (PROFILE / "game.tsv").read_text()
+        self.assertIn("title_id\t0100801011C3E000", text)
+        self.assertIn(
+            "build\tv0\t1.0.0\tmain=c4df04f647bdc727926348bd9a9918c8"
+            "\tsubsdk0=721b196b95fde7248f270bdbcad7ac53"
+            "\tsdk=0444aea83c4abc8f12a7ac7ba5c0dd3a",
+            text,
+        )
+        self.assertIn("modules\tmain subsdk0 sdk", text)
+
+    def test_unmeasured_memory_values_are_explicitly_provisional(self):
+        text = (PROFILE / "game.tsv").read_text()
+        self.assertIn(
+            "# Provisional values from the earlier profile; require on-device validation.",
+            text,
+        )
+        for key in ("mem_reserve", "mem_alias", "mem_stack", "app_pool", "sys_resource"):
+            self.assertRegex(text, rf"(?m)^{key}\t")
+
+    def test_startup_crash_record_does_not_claim_a_root_cause(self):
+        text = (PROFILE / "README.md").read_text()
+        self.assertIn("SIGSEGV", text)
+        self.assertIn("SEGV_MAPERR", text)
+        self.assertIn("0x9fff30", text)
+        self.assertIn("main+0x4c3d40", text)
+        self.assertIn("does **not** establish", text)
+        self.assertIn("no `SetHeapSize OOM`", text)
+
+    def test_heap_values_must_come_from_the_normal_heap_check(self):
+        text = (PROFILE / "README.md").read_text()
+        self.assertIn("profile_guess.heap_signals", text)
+        self.assertIn("raw log", text)
+        self.assertIn("Do not infer a replacement memory layout", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

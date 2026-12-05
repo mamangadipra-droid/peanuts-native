@@ -54,6 +54,25 @@ jobs:
       - name: Build native on-device stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
+      - name: Configure persistent Android signing key
+        shell: bash
+        env:
+          NX_SIGN_KEYSTORE_BASE64: ${{ secrets.NX_SIGN_KEYSTORE_BASE64 }}
+          NX_SIGN_ALIAS: ${{ secrets.NX_SIGN_ALIAS }}
+          NX_SIGN_PASS: ${{ secrets.NX_SIGN_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_SIGN_KEYSTORE_BASE64}" ] || [ -z "${NX_SIGN_ALIAS}" ] || [ -z "${NX_SIGN_PASS}" ]; then
+            echo "::error::Configure NX_SIGN_KEYSTORE_BASE64, NX_SIGN_ALIAS and NX_SIGN_PASS in GitHub Actions Secrets before building the installable release APK."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/peanuts-release.jks"
+          printf '%s' "$NX_SIGN_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "NX_SIGN_STORE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "NX_SIGN_ALIAS=$NX_SIGN_ALIAS" >> "$GITHUB_ENV"
+          echo "NX_SIGN_PASS=$NX_SIGN_PASS" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: android/app
         shell: bash
@@ -72,6 +91,7 @@ jobs:
           echo "Building universal APK for $GAME_COUNT release titles"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
+            -PnxRelease=true \
             -PnxGames="$GAMES" \
             -PnxGenericHost=true \
             -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \

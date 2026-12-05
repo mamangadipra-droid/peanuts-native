@@ -255,6 +255,28 @@ static void step_check(void) {
 
 // PEANUTS: limit_raw under the thermal cap: a limit above 30 holds 30 while it holds (the limiter's rate, nxhost_fps_limit_get, as for FPSLocker rows); 30 or less and
 // no limit stay; the cap is asked whatever the limit (so its 30 calm seconds count at a limit of 30, and a limit raised after it is not held); a frame step holds 30 too
+// DM_FORCE_60_FPS overrides DM_FPS_LIMIT at startup, but leaves engine fps_target independent.
+static void force60_env_check(void) {
+    static uint8_t page[0x40];
+    dm_fps_state = NULL;
+    unsetenv("DM_FPS_LIMIT");
+    setenv("DM_FORCE_60_FPS", "1", 1);
+    atomic_store(&g_fps_limit, -1);
+    assert(nxhost_fps_limit_get() == 60);
+    nxhost_fps_limit_set(30);
+    assert(nxhost_fps_limit_get() == 30); // an explicit live panel change wins after startup
+    nxhost_fps_limit_set(0);
+    atomic_store(&g_fps_limit, -1);
+    dm_fps_state = page;
+    setenv("DM_FPS_TARGET", "30", 1);
+    setenv("DM_FORCE_60_FPS", "1", 1);
+    atomic_store(&g_fps_limit, -1);
+    dm_fps_step_fold();
+    assert(step_page(page) == 30); // present override does not silently raise internal frame-step cap
+    dm_fps_state = NULL;
+    unsetenv("DM_FORCE_60_FPS");
+    unsetenv("DM_FPS_LIMIT");
+}
 static void thermal_check(void) {
     dm_fps_state = NULL; g_hot = 0;
     nxhost_fps_limit_set(60); assert(nxhost_fps_limit_get() == 60);

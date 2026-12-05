@@ -17,10 +17,22 @@ A device log from build `peanuts-native-0.1.11-dev` (commit `2731f6d5047b`) for 
 
 This narrows the failure to early guest startup / initialization. It does **not** establish that the Vulkan driver, shaders, heap size, or a specific game subsystem caused the fault. Do not infer a replacement memory layout from the fault address or change `mem_reserve`, `mem_alias`, `mem_stack`, `app_pool`, or `sys_resource` without the normal evidence.
 
+## Additional memory-accounting evidence — 2026-12-05 23:52:10
+
+A later device log (`0100801011C3E000-20261205-235210.log`, same main build ID) adds one distinct signal before module initializers:
+
+```
+[mem] SetHeapSize 0xc9400000 + modules 0x4200000 > app pool 0xcd500000 (used memory reported 0x4000000 + bss 0)
+```
+
+The requested heap plus the three modules exceeds the configured app pool. The module image total is 0x4200000 (66 MiB), while the reported used-memory baseline is 0x4000000 (64 MiB). The repository's separate `heap_signals` pool-check rule would round the module total to 66 MiB and propose `mem_used=0x4600000` (70 MiB, including its 4 MiB margin) **if the same failure is reproduced by the normal host heap check**. This is a candidate for the *used-memory accounting key only*, not a reason to enlarge the heap, alias region, reserve, stack, or app pool.
+
+This line is **not** the helper's `SetHeapSize OOM: req ...` signal and supplies no alias-region high-water mark. It therefore does not determine the heap/alias split and does not explain the later write to `0x9fff30`. Confirm the exact profile and rewritten module sizes, then reproduce this pool-check line in the repository's normal heap-check run before changing `mem_used`. Keep the runtime crash diagnosis separate.
+
 ## Required diagnosis before runtime changes
 
 1. Re-run profile generation against the exact user-supplied ExeFS and NPDM. Record the detected system-resource size, the main module imports (especially `nn::os::SetMemoryHeapSize`), each loaded module's image/BSS sizes, and the generated values.
-2. When the profile has virtual-address memory and the game calls `SetMemoryHeapSize`, run the repository's normal host heap check and preserve its raw log. Use `profile_guess.heap_signals` only on those actual heap-check signals; the supplied crash log contains no `SetHeapSize OOM` or alias-region measurement, so it cannot size the heap.
+2. When the profile has virtual-address memory and the game calls `SetMemoryHeapSize`, run the repository's normal host heap check and preserve its raw log. Use `profile_guess.heap_signals` only on those actual heap-check signals. The later device log contains a failed pool-fit line that suggests a 70 MiB `mem_used` candidate, but it is not the host heap-check result and cannot size the heap/alias split.
 3. Confirm whether the device pack was generated from the same profile, rewritten module build IDs, and current source commit. Capture the generated profile and module fingerprints in the test report.
 4. Symbolicate `main+0x4c3d40` and `main+0x4c7650` against the exact matching unpatched and rewritten main NSO. Inspect the faulting instruction, its source registers, the allocation / mapping path that supplied the pointer, and any game-specific rewrite crossing this path.
 5. Add a targeted regression test only after identifying a violated invariant. Then run the targeted test, the full relevant host/tool test suite, Android APK build, and on-device startup test. A green source test or CI package build alone is not evidence of gameplay compatibility.

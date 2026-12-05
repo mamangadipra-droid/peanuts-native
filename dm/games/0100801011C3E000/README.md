@@ -43,6 +43,21 @@ The getter at `main+0x68cfe0` later returns slot 0 as null, and the caller conti
 
 The nine-slot table is not merely a registry populated by unrelated services: `main+0x68d5a0` explicitly creates region backing allocations. It attempts slot 0 first with a 868 MiB request, then attempts other slots. `main+0x68d8d0` is the one-time guarded entry into this initializer. The startup sequence calls that guarded initializer before the later slot-0 lookup. Thus a simple missing-constructor theory is less likely than a failed backing allocation or a callback/mapping failure. The exact allocation return value is not present in the supplied crash log.
 
+## Targeted runtime probe for region 0
+
+The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The exact NSO disassembly gives three safe probe sites for the next diagnostic run:
+
+```text
+DM_PROBE=main:3f0,main:408,main:68d5d8
+DM_PROBE_ALL=1
+```
+
+- `main+0x3f0`: entry to the allocation helper. On entry, `x0` is the 1 MiB alignment and `x1` is the 868 MiB request.
+- `main+0x408`: reached only when the host callback pointer was non-null. `x8` contains that callback pointer; `x0` / `x1` still carry the helper arguments before `mov x2, x0`.
+- `main+0x68d5d8`: reached after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.
+
+These sites were checked against the supplied matching-build disassembly: the probed instructions are ordinary `stp`, `mov`, and `ldr` instructions, not PC-relative instructions that the probe trampoline cannot safely relocate. This diagnostic should distinguish a missing callback from a callback that ran but returned null. It does not itself fix the startup failure. Capture the full log from one launch with these environment values and retain the existing device/build identifiers.
+
 ## Additional memory-accounting evidence — 2026-12-05 23:52:10
 
 A later device log (`0100801011C3E000-20261205-235210.log`, same main build ID) adds one distinct signal before module initializers:

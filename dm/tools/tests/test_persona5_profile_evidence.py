@@ -76,6 +76,9 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("`x0` is the returned region pointer", text)
         self.assertIn("`main+0x408` is `adrp x0`", text)
         self.assertIn("not a safe probe site", text)
+        self.assertIn("installed but never hit", text)
+        self.assertIn("took the callback-null branch", text)
+        self.assertIn("sentinel at `[0x1e48000 + 0xe0]` was zero", text)
         self.assertIn("do **not** interpret entry `x8` as the callback value", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):

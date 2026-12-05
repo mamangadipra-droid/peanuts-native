@@ -45,6 +45,8 @@ public final class SettingsHelp {
         put(m, "Firmware", "Your console's firmware, from a folder or a .zip. The app takes its fonts and Mii parts from it. Use the same version as your keys.", null);
         put(m, "Time of day", "The clock a game sees from its next start.", "The phone's clock");
         // Graphics
+        put(m, "Device performance", "Requests Android sustained-performance mode while a game runs. The device manufacturer may limit or ignore the request; it does not overclock the CPU or GPU, change the system power mode, or alter graphics quality.", "Balance");
+        put(m, "Graphics mode", "Sets conservative global graphics defaults. Performance lowers render scale and uses a lighter scaler; Balance keeps normal defaults; Compatibility disables dynamic resolution and uses bilinear scaling. Per-game settings take precedence.", "Balance");
         put(m, "GPU driver", "The Vulkan driver games run on: the phone's own, or one you installed. A game can have its own.", "System");
         put(m, "Console mode", "Docked draws as on a TV, up to 1080p. Handheld draws as on the Switch's own screen, up to 720p, which is lighter. Unset, each game uses its own mode.", "Each game's own");
         put(m, "Resolution", "The size games with a choice of their own draw at.", "Phone 1080p");

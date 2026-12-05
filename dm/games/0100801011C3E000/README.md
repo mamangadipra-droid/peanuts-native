@@ -81,6 +81,20 @@ The requested heap plus the three modules exceeds the configured app pool. The m
 
 This line is **not** the helper's `SetHeapSize OOM: req ...` signal and supplies no alias-region high-water mark. The current host implementation in `dm/host/hle_svc.c` returns `ResultLimitReached` when `size + module image` exceeds `APP_POOL`; the game's startup path is documented in that source as retrying in 2 MiB decrements. Therefore this log line may be the first rejected heap-size attempt rather than the final outcome. The supplied log has no later `[mem] heap ...` success line, so it does not show whether the retry succeeded. It does not determine the heap/alias split and does not explain the later write to `0x9fff30`. Confirm the retry outcome and reproduce this pool-check line in the repository's normal heap-check run before changing `mem_used`. Keep the runtime crash diagnosis separate.
 
+## Device-log-derived app-pool accounting correction — 2026-12-06 01:05:42
+
+The latest matching-build device log (`0100801011C3E000-20261206-010542.log`) reports the same pool-fit signal before the module initializers:
+
+```text
+[mem] SetHeapSize 0xc9400000 + modules 0x4200000 > app pool 0xcd500000 (used memory reported 0x4000000 + bss 0)
+```
+
+There is no later `[mem] heap ...` success line before the crash. The repository rule `profile_guess.heap_signals` recognizes this exact message when no later heap-open line exists. It rounds the 66 MiB module image total (`0x4200000`) to its 2 MiB accounting unit and adds its documented 4 MiB margin, yielding `mem_used=0x4600000` (70 MiB). The profile now reports that value for Persona 5 Strikers.
+
+This is a **profile-level accounting correction**, not a larger heap or a device-RAM override. It changes the `GetInfo` used-memory value. From the device's logged values, the current heap request is 1 MiB over the pool once module images are included; increasing the reported used baseline from 64 to 70 MiB is expected to reduce the requested heap by 6 MiB and leave the image footprint inside the 0xCD500000 app pool. The targeted regression test runs the repository's actual `heap_signals` function against this exact log line and checks that the committed profile contains its calculated value.
+
+This is the first runtime-profile change justified by the supplied device log. It is **not yet proof that the game boots**: the next Android build must confirm that the log reports a successful `[mem] heap ...` line and that the region-0 allocation at `main+0x3f0` returns a non-null pointer. If the 868 MiB allocation still fails after the heap is opened, continue with the allocator callback and mapping investigation; do not increase `mem_reserve`, `mem_alias`, `mem_stack`, or `app_pool` based on this signal.
+
 ## Required diagnosis before runtime changes
 
 1. Re-run profile generation against the exact user-supplied ExeFS and NPDM. Record the detected system-resource size, the main module imports (especially `nn::os::SetMemoryHeapSize`), each loaded module's image/BSS sizes, and the generated values.

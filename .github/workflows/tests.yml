@@ -30,7 +30,7 @@ defaults:
 # Actions are pinned to commit SHAs (the tag in the comment): a tag can be moved, a SHA cannot. Dependabot (github-actions) can raise them.
 jobs:
   host-tests:
-    if: vars.UPSTREAM_CI == 'true'   # PEANUTS: this job needs Banana Native's runner or its lint baseline; the fork's checks are in peanuts.yml
+    if: ${{ vars.UPSTREAM_CI == 'true' || github.event_name == 'pull_request' }} # fork PRs run portable host tests
     name: Host unit tests and CPU-only gfx tests
     runs-on: xcode-27
     timeout-minutes: 20

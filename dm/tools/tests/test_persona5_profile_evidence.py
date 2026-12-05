@@ -61,6 +61,16 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("host allocation callback", text)
         self.assertIn("allocation did not yield a pointer", text)
 
+
+    def test_region_allocator_probe_sites_are_safe_and_report_the_result(self):
+        text = (PROFILE / "README.md").read_text()
+        self.assertIn("DM_PROBE=main:3f0,main:408,main:68d5d8", text)
+        self.assertIn("`main+0x408`", text)
+        self.assertIn("`x8` contains that callback pointer", text)
+        self.assertIn("`main+0x68d5d8`", text)
+        self.assertIn("`x0` is the returned region pointer", text)
+        self.assertIn("ordinary `stp`, `mov`, and `ldr` instructions", text)
+
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()
         self.assertIn("profile_guess.heap_signals", text)

@@ -45,18 +45,22 @@ The nine-slot table is not merely a registry populated by unrelated services: `m
 
 ## Targeted runtime probe for region 0
 
-The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The exact NSO disassembly gives three safe probe sites for the next diagnostic run:
+The host already has a low-level guest instruction probe (DM_PROBE) that prints ARM64 argument registers and a backtrace, then executes the original instruction through a trampoline. The matching main NSO has safe probe points for the allocator entry, its callback-present path, the setup path immediately before/after the registration decision, and the returned region pointer:
 
 ```text
-DM_PROBE=main:3f0,main:408,main:68d5d8
+DM_PROBE=main:3f0,main:404,main:5024a0,main:5024c8,main:68d5d8
 DM_PROBE_ALL=1
 ```
 
-- `main+0x3f0`: entry to the allocation helper. On entry, `x0` is the 1 MiB alignment and `x1` is the 868 MiB request.
-- `main+0x408`: reached only when the host callback pointer was non-null. `x8` contains that callback pointer; `x0` / `x1` still carry the helper arguments before `mov x2, x0`.
-- `main+0x68d5d8`: reached after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.
+- `main+0x3f0`: entry to the allocation helper. On the region-0 call, `x0` is the 1 MiB alignment and `x1` is the 868 MiB request. Registers at this entry are before the helper loads its callback pointer; do **not** interpret entry `x8` as the callback value.
+- `main+0x404`: the first instruction after the helper's callback-null branch. It is a `mov x2, x0`; if hit, `x8` contains the callback pointer loaded from `[0x1e48000 + 0xe0]`. No hit on this site, together with the post-call result, means the helper took its callback-null branch.
+- `main+0x5024a0`: the aligned-size calculation in the game's earlier allocator/setup routine; `x19` contains the calculated span.
+- `main+0x5024c8`: the setup routine's epilogue after its conditional registration path; the register dump helps identify whether the setup path completed.
+- `main+0x68d5d8`: after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.
 
-These sites were checked against the supplied matching-build disassembly: the probed instructions are ordinary `stp`, `mov`, and `ldr` instructions, not PC-relative instructions that the probe trampoline cannot safely relocate. This diagnostic should distinguish a missing callback from a callback that ran but returned null. It does not itself fix the startup failure. Capture the full log from one launch with these environment values and retain the existing device/build identifiers.
+Important trampoline constraint: the instruction at `main+0x408` is `adrp x0, ...`, a PC-relative instruction. It is **not** a safe probe site and must not be used. The old recipe included it by mistake. The safe callback-present site is `main+0x404`, whose original instruction is a normal `mov`.
+
+The 2026-12-06 device log confirms the 868 MiB request and shows `x0=0` at `main+0x68d5d8`. It does not yet establish why the callback was absent: the `x8=0` printed at the `main+0x3f0` entry is stale because the `ldr x8, [x8, #0xe0]` has not executed yet. The revised probe above is needed to distinguish an absent callback from a callback that ran and returned null, and to inspect the setup path. This is diagnostic instrumentation only; it does not fix the startup failure. Capture the full log from one launch with these values and retain the existing device/build identifiers.
 
 ## Additional memory-accounting evidence — 2026-12-05 23:52:10
 

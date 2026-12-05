@@ -2,6 +2,12 @@ name: Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Build signed Peanuts Native release (requires repository signing secrets)"
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -69,19 +75,47 @@ jobs:
       - name: Build native on-device stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
+      - name: Prepare release signing key
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          NX_SIGNING_KEY_BASE64: ${{ secrets.NX_SIGNING_KEY_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$NX_SIGNING_KEY_BASE64" ]; then
+            echo "::error::Missing repository secret NX_SIGNING_KEY_BASE64"
+            exit 1
+          fi
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/peanuts-release.jks"
+          printf '%s' "$NX_SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "NX_SIGN_STORE=$KEYSTORE" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: android/app
         env:
           GRADLE_OPTS: -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000
+          NX_SIGN_ALIAS: ${{ secrets.NX_SIGN_ALIAS }}
+          NX_SIGN_PASS: ${{ secrets.NX_SIGN_PASS }}
+        shell: bash
         run: |
-          # Maven Central can temporarily rate-limit fresh runners (HTTP 429).
-          # Retry transient dependency-resolution failures with bounded backoff.
+          set -euo pipefail
+          RELEASE_ARGS=()
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.release }}" = "true" ]; then
+            RELEASE_ARGS+=("-PnxRelease=true" "-PnxVersion=$(tr -d '[:space:]' < ../../peanuts/VERSION)")
+            if [ -z "$NX_SIGN_ALIAS" ] || [ -z "$NX_SIGN_PASS" ]; then
+              echo "::error::Missing repository secrets NX_SIGN_ALIAS or NX_SIGN_PASS"
+              exit 1
+            fi
+          fi
           for attempt in 1 2 3; do
             echo "Gradle build attempt $attempt/3"
             if ./gradlew --no-daemon --refresh-dependencies \
               -PnxApp=peanuts \
               -PnxGenericHost=true \
               -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
+              "${RELEASE_ARGS[@]}" \
               apk; then
               exit 0
             fi

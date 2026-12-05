@@ -38,12 +38,12 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
     def test_device_pool_fit_signal_sets_the_profile_used_memory(self):
         log = (
             "[dm] [mem] SetHeapSize 0xc9400000 + modules 0x4200000 "
-            "> app pool 0xcd500000 (used memory reported 0x4000000 + bss 0)\\n"
+            "> app pool 0xcd500000 (used memory reported 0x4000000 + bss 0)\n"
         )
         signals = heap_signals(log, {"mem_used": "0x4000000"})
         self.assertEqual(signals["mem_used"][0], "0x4600000")
         profile = (PROFILE / "game.tsv").read_text()
-        self.assertIn("mem_used\\t0x4600000", profile)
+        self.assertIn("mem_used\t0x4600000", profile)
 
     def test_startup_crash_record_does_not_claim_a_root_cause(self):
         text = (PROFILE / "README.md").read_text()

@@ -13,3 +13,7 @@ The complete 522,123,431-byte system archive contains 11,692 IDRK records, inclu
 - Verify runtime memory and depth assumptions, ARM64 rewriting (including the previously reported jump-table failure), launch, rendering, and gameplay on Android. Do not mark playable before device tests.
 
 Only metadata is committed; no game executable, shader binary, or ROM contents are included.
+
+## ARM64 scheduled dispatch
+
+The reported branch at main+0x496f20 was inspected in the supplied NSO. It uses a signed table entry, a 64-bit copy of the table base and a delayed indirect branch; the read-only table contains ten entries. The scheduled offset recognizer now follows that copy only when its reaching definition and original base are proven. Synthetic regression cases cover valid copies and clobbers. Full NSO rewrite and device execution have not been verified.

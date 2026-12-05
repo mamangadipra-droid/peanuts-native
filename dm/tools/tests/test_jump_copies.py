@@ -534,6 +534,31 @@ class ScheduledOffsets(unittest.TestCase):
     def test_distant_compare_and_signed_table(self):
         self.assertEqual(self.resolve(), ([96, 100, 104], 0))
 
+    def test_scheduled_copied_base(self):
+        # Original table base x7 is copied into x12 after the load.
+        # The loaded signed entry and copied base are used before either dies.
+        self.words[7:13] = [
+            0xb8a07800 | 10 << 16 | 7 << 5 | 9,
+            mov(12, 7), NOP, ADDR(18, 9, 12),
+            mov(7, 0, False), mov(12, 0, False),
+        ]
+        self.assertEqual(self.resolve(), ([96, 100, 104], 0))
+        for copy in (0xaa0003e0 | 7 << 16 | 12, ADDI(12, 7, 0)):
+            self.words[8] = copy
+            self.assertEqual(self.resolve(), ([96, 100, 104], 0))
+        self.words[8] = mov(12, 7)
+        for slot, word in ((8, mov(12, 7, False)), (8, mov(12, 6)),
+                           (9, mov(12, 0, False)), (9, mov(9, 0, False)),
+                           (9, B(36, 40)), (9, BLR(0))):
+            with self.subTest(slot=slot, word=hex(word)):
+                original = self.words[slot]
+                self.words[slot] = word
+                self.assertIsNone(self.resolve())
+                self.words[slot] = original
+        # Move the copy after a clobber of the original base.
+        self.words[8:10] = [mov(7, 0, False), mov(12, 7)]
+        self.assertIsNone(self.resolve())
+
     def test_clobbers_and_guard_bypasses_are_refused(self):
         for slot, word in (
             (0, mov(10, 3)),               # no known zero upper half

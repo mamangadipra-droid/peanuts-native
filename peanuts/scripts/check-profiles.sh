@@ -44,12 +44,14 @@ for id in $titles; do
     fi
     # game.tsv is tab-separated: "package\tv<N>" (one line) and one or more "build\tv<N>\t<display>\t<module>=<id>..." lines. awk -F'\t' avoids any need
     # for a tab literal in a shell pattern (grep -P isn't portable, and [[:space:]] in -E would also match a game name containing a space on the wrong column)
-    pkg_ver="$(awk -F'\t' '$1 == "package" { v = $2; sub(/^[vV]/, "", v); print v; exit }' "$tsv")"
-    if [ -z "$pkg_ver" ]; then
+    pkg_vers="$(awk -F'\t' '$1 == "package" { n = split($2, versions, /[[:space:]]+/); for (i = 1; i <= n; i++) { v = versions[i]; sub(/^[vV]/, "", v); if (v != "") print v } }' "$tsv")"
+    if [ -z "$pkg_vers" ]; then
         echo "MISMATCH $id: no package line in $tsv"
         status=1
         continue
     fi
+
+    pkg_highest="$(printf '%s\n' "$pkg_vers" | sort -n | tail -1)"
 
     build_vers="$(awk -F'\t' '$1 == "build" { v = $2; sub(/^[vV]/, "", v); print v }' "$tsv")"
     if [ -z "$build_vers" ]; then
@@ -60,10 +62,10 @@ for id in $titles; do
     highest="$(printf '%s\n' "$build_vers" | sort -n | tail -1)"
 
     checked=$((checked + 1))
-    if [ "$pkg_ver" = "$highest" ]; then
-        echo "OK $id: package v$pkg_ver == highest build v$highest"
+    if [ "$pkg_highest" = "$highest" ]; then
+        echo "OK $id: highest package v$pkg_highest == highest build v$highest"
     else
-        echo "MISMATCH $id: package v$pkg_ver != highest build v$highest"
+        echo "MISMATCH $id: highest package v$pkg_highest != highest build v$highest"
         status=1
     fi
 done

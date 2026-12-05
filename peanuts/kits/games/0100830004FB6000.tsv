@@ -1,0 +1,4 @@
+# kit notes	format 1
+version	1.0.0	2026-12-05	0.1.11
+about	The WAD and VFP shader reader is present. The exact base module set, extracted shader map and on-device shader compilation are not yet verified.
+new	Initial game profile entry. Full game build and on-device play are not yet confirmed.

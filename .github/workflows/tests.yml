@@ -254,6 +254,28 @@ jobs:
           path: logs
           retention-days: 7
 
+
+  # PEANUTS: portable Linux coverage for the FPSLocker path changed by this pull request.
+  # The full host/gfx matrix above still needs the upstream macOS/Xcode runner.
+  fpslock-linux:
+    name: FPSLocker host tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install C toolchain
+        run: sudo apt-get update && sudo apt-get install -y clang build-essential python3
+      - name: Generate game profile header
+        run: make -C dm/host GAME="$GAME" game_profile
+      - name: Build FPSLocker tests
+        run: make -C dm/host/tests GAME="$GAME" build/t_fpslock build/t_fps_pace
+      - name: Run FPSLocker tests
+        run: |
+          dm/host/tests/build/t_fpslock
+          dm/host/tests/build/t_fps_pace
+
   ios-build:
     if: vars.UPSTREAM_CI == 'true'   # PEANUTS: this job needs Banana Native's runner or its lint baseline; the fork's checks are in peanuts.yml
     name: Unsigned iOS app (synthetic modules, Swift and link)

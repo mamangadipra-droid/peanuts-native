@@ -39,9 +39,6 @@ defaults:
 # Time: about 5 minutes: 30 s for LLVM (an 870 MB download, of which clang-tidy and clang's headers are unpacked), 2-3 minutes of clang-tidy over the sources on the
 # runner's 3 cores (65 s on 8 cores of an M2 Max), seconds for the compile database.
 jobs:
-  lint:
-  # PEANUTS: portable static analysis of the FPSLocker test translation unit on Linux.
-  # Full clang-tidy ratchet above still requires the upstream macOS/Xcode SDK.
   fpslock-linux:
     name: C static analysis (FPSLocker)
     runs-on: ubuntu-24.04
@@ -60,6 +57,7 @@ jobs:
             -Idm/host -Idm/host/gen/010015100B514000 -Idm/games/010015100B514000 \
             dm/host/tests/t_fpslock.c
 
+  lint:
     if: vars.UPSTREAM_CI == 'true' # Requires the upstream macOS/Xcode runner and lint baseline
     name: clang-tidy (ratchet)
     runs-on: xcode-27
@@ -75,7 +73,6 @@ jobs:
           echo "$LLVM_SHA256  $RUNNER_TEMP/llvm.tar.zst" | shasum -a 256 -c -
           command -v zstd || brew install zstd
           mkdir -p "$RUNNER_TEMP/llvm"
-          # the archive is compressed with a 1 GB window (--long=30)
           zstd -dc --long=30 "$RUNNER_TEMP/llvm.tar.zst" | tar -x -C "$RUNNER_TEMP/llvm" --strip-components 1 \
             "$name/bin/clang-tidy" "$name/lib/clang/${LLVM_VERSION%%.*}/include"
           rm "$RUNNER_TEMP/llvm.tar.zst"

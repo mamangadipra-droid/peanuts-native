@@ -39,6 +39,9 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("main+0x4c3d40", text)
         self.assertIn("does **not** establish", text)
         self.assertIn("no `SetHeapSize OOM`", text)
+        self.assertIn("0xc9400000 + modules 0x4200000 > app pool 0xcd500000", text)
+        self.assertIn("mem_used=0x4600000", text)
+        self.assertIn("not the host heap-check result", text)
 
     def test_heap_values_must_come_from_the_normal_heap_check(self):
         text = (PROFILE / "README.md").read_text()

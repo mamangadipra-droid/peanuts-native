@@ -19,6 +19,8 @@ module_t *g_mod = test_modules;
 int g_nmod;
 // PEANUTS: Provide the movie-state input for the host pacing test.
 int dm_movie_playing(void) { return 0; }
+// The FPSLocker tick reads the host's monotonic clock; advance one frame per test tick.
+uint64_t now_ns(void) { static uint64_t n; return n += 16666667; }
 static int writes;
 void dm_guest_write_prepare(void *p, size_t n) { (void)p; assert(n == 4 || n == 8); writes++; }
 static void (*g_sead_gate)(uint64_t *, int);

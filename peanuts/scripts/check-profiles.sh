@@ -9,9 +9,9 @@
 # phone for a check that only ever needs to run once, at build time. This script replaces it: no runtime cost, and it catches a mismatch before an APK
 # ships instead of after.
 #
-# For each title given on the command line, or (with none) every profile under dm/games/, compares dm/games/<id>/game.tsv's `package` line against the
-# highest version among its `build` rows. Prints one OK/MISMATCH line per title; exits non-zero if any title mismatches, has no `package` line, or has
-# no `build` rows.
+# For each title given on the command line, or (with none) every profile under dm/games/, compares the highest version in dm/games/<id>/game.tsv's
+# `package` field (which may list multiple supported versions) against the highest version among its `build` rows. Prints one OK/MISMATCH line per
+# title; exits non-zero if any title mismatches, has no `package` version, or has no `build` rows.
 #
 # Found in review (round 4): the default used to be android/app/gradle.properties' `nxGames`, which then held Banana Native's own Switch 2
 # defaults, not the titles the Peanuts APK is actually built with (those come from -PnxGames=... at build time, which this script has no way to read
@@ -42,8 +42,8 @@ for id in $titles; do
         status=1
         continue
     fi
-    # game.tsv is tab-separated: "package\tv<N>" (one line) and one or more "build\tv<N>\t<display>\t<module>=<id>..." lines. awk -F'\t' avoids any need
-    # for a tab literal in a shell pattern (grep -P isn't portable, and [[:space:]] in -E would also match a game name containing a space on the wrong column)
+    # game.tsv is tab-separated: "package\tv<N> [v<N> ...]" (one line; package versions are space-separated) and one or more
+    # "build\tv<N>\t<display>\t<module>=<id>..." lines. Compare the maximum package version with the maximum build version.
     pkg_vers="$(awk -F'\t' '$1 == "package" { n = split($2, versions, /[[:space:]]+/); for (i = 1; i <= n; i++) { v = versions[i]; sub(/^[vV]/, "", v); if (v != "") print v } }' "$tsv")"
     if [ -z "$pkg_vers" ]; then
         echo "MISMATCH $id: no package line in $tsv"

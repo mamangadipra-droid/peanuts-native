@@ -20,6 +20,12 @@ class SpirvWindowValidation(unittest.TestCase):
         self.assertEqual(status, "STRUCTURALLY_VALID_WINDOW")
         self.assertIn("instructions=1", detail)
 
+    def test_valid_module_at_non_word_aligned_file_offset(self):
+        header = struct.pack("<5I", 0x07230203, 0x00010000, 0, 1, 0)
+        status, detail = MODULE.validate_module(header + instruction(0))
+        self.assertEqual(status, "STRUCTURALLY_VALID_WINDOW")
+        self.assertIn("instructions=1", detail)
+
     def test_rejects_bad_magic(self):
         data = struct.pack("<5I", 0x12345678, 0x00010000, 0, 1, 0)
         self.assertEqual(MODULE.validate_module(data)[0], "BAD_MAGIC")

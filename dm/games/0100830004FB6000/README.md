@@ -409,3 +409,26 @@ These are static, provisional guesses emitted by the repository tool. They are n
 5. Run repository tests and CI, then boot L.A. Noire on the target Android device and test gameplay scenes, rendering, audio, controls, saves, and stability.
 
 Until every required stage passes, leave L.A. Noire research-only and absent from release titles / Android `nxGames`. Do not alter working Persona 5 or Persona 5 Strikers entries.
+
+
+## Graphics / GLSLC static import inspection (2026-12-06)
+
+The user ran the repository NSO symbol reader over all six ExeFS NSOs and checked the five graphics/compiler symbols relevant to `profile_guess.shader_sources`. Results:
+
+| Symbol | Imported by `main` |
+|---|---:|
+| `nvnBootstrapLoader` | yes |
+| `glslcCompile` | yes |
+| `eglCreateWindowSurface` | no |
+| `glShaderSource` | no |
+| `vkCreateInstance` | no |
+
+The same inspection found `glslcCompile` defined by `subsdk0` and not by `main`, `rtld`, `sdk`, `subsdk1` or `subsdk2`. Combined with the profile probe's six GLSLC output signatures and 22 embedded GLSL source strings in `main`, this gives a static, source-supported classification:
+
+- Graphics API path: NVN (`main` imports `nvnBootstrapLoader`; it does not indicate Vulkan or OpenGL).
+- GLSLC compiler module: `subsdk0`.
+- GLSLC runtime compilation capture: expected by the repository rules because `main` contains GLSL sources, imports `glslcCompile`, and the loaded module set includes the module that defines it.
+
+This is a **static inference from imports, exports and embedded string/signature counts**. It is not a captured runtime shader set and does not establish that all shader binaries are translated or render correctly on Android. The 6 GLSLC output signatures in the main module are not six independently validated complete game shaders; 22 source strings are not proof of full shader coverage.
+
+The user has stated that only an Android phone is available. Therefore, the supported Mac-host boot/capture step described by the project's build tooling cannot currently be performed by the user. Continue safe static research and code/CI review from Android, but do not fabricate a shader map, prewarm cache, memory measurement, or supported profile. If the project has a dedicated Android runtime diagnostic/capture route, it must be identified in repository code and verified before substituting it for the Mac workflow. Keep this game research-only until shader artifacts, profile validation and actual target-device gameplay tests exist.

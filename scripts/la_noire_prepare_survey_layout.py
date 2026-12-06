@@ -9,11 +9,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
-import sys
-
-TITLE_ID = "0100830004FB6000"
 
 
 def link_dir(source: Path, destination: Path) -> None:
@@ -33,16 +29,26 @@ def link_dir(source: Path, destination: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("title_folder", type=Path, help="folder holding exefs/ and romfs/")
-    ap.add_argument("--output", type=Path, help="layout root (default: <title folder>/survey-input)")
+    ap.add_argument(
+        "--output",
+        type=Path,
+        help="layout root (default: sibling <title folder>-survey-input)",
+    )
     args = ap.parse_args()
 
     title = args.title_folder.expanduser().resolve()
-    out = (args.output.expanduser().resolve() if args.output else title / "survey-input")
+    out = (
+        args.output.expanduser().resolve()
+        if args.output
+        else title.with_name(title.name + "-survey-input")
+    )
     exefs = title / "exefs"
     romfs = title / "romfs"
 
     if out == title or title in out.parents:
         raise SystemExit("[ERROR] output must be outside the original game folder to avoid modifying it")
+    if out == out.parent or out in title.parents:
+        raise SystemExit("[ERROR] output path is unsafe; choose a separate survey folder")
     if out.exists() and not out.is_dir():
         raise SystemExit(f"[ERROR] output path is not a directory: {out}")
 

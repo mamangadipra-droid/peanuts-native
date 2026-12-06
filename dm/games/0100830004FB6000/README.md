@@ -490,3 +490,23 @@ RefTextures `HEAD32` begins `73676573070004000000000010081000...`; `TAIL32` ends
 The RefTextures sidecar is 1,913,365 bytes. Its first rows have the form `offset : intermediate/chunks/.../<name>.chunkpack.nx : textures/.../<name>.chunk.nx`. The row offsets include 0, 110,592, 112,496, 516,016 and 667,616. The corresponding archive exists at `romfs/final/nx/reftextures_populated.big.nx`, has size 404,799,372 bytes, and has an 8-byte marker sidecar. The first bytes of the RefTextures archive are ASCII `sges` followed by binary fields; do not assume the PTM parser or props table parser applies to the entire archive.
 
 A follow-up version of `scripts/la_noire_archive_metadata.py` also prints the full standalone marker contents for marker sidecars when an archive is absent, while continuing not to interpret the trailer. The next work is a read-only field-layout investigation for RefTextures that can correlate its row offsets with the binary header/trailer before defining any extractor.
+
+
+## Full raw archive metadata from Android and marker-probe update (2026-12-07)
+
+The user ran `scripts/la_noire_archive_metadata.py` on the extracted RomFS. The exact reported observations are:
+
+| Archive | Bytes | First 32 bytes | Last 32 bytes end |
+|---|---:|---|---|
+| `reftextures_populated.big.nx` | 404,799,372 | `73676573070004000000000010081000c0151100805112008040130100000000` | `0000000000000000000000000c000000` |
+| `props.big.nx` | 490,363,732 | `74724d2301000000d01f000000700000000000000000000008000000ef552134` | `002000000000000099880a430065d301500f0000004602000000000004b60100` |
+| `populated.bd.big.nx` | 8,472,138,912 | `70744d2307000000c0050000a001020002000400080002008a000c000c000c00` | `00000000000000007230e3e000488f1f30cd02000000000000000000501a0100` |
+
+Final little-endian u32 values: RefTextures `0xC`, props `0x1b604`, populated.bd `0x11a50`.
+
+Reported marker sidecar bytes:
+- RefTextures: `aba6f70a60d11700`
+- props: `56a8e20be7cb1700`
+- populated.bd: `4ed2ff0087d21700`
+
+The RefTextures sidecar has 1,913,365 bytes and its first records map a text-index offset to both an outer `.chunkpack.nx` path and an inner `.chunk.nx` path. The archive begins with ASCII `sges` and has a final u32 value of `0xC`. These observations are raw bytes only. No field meaning or table parser is inferred from them.

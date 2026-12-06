@@ -34,8 +34,6 @@ def extract_module_build_ids(text: str) -> dict[str, str]:
         # Survey Markdown table: | module | build-id | ...
         re.compile(r"(?im)^\s*\|\s*(main|rtld|sdk|subsdk[0-9]+)\s*\|\s*([0-9a-f]{32})\s*\|"),
     )
-        re.compile(r"(?im)^\\s*\\|\\s*(main|rtld|sdk|subsdk[0-9]+)\\s*\\|\\s*([0-9a-f]{32})\\s*\\|"),
-    )
     for pattern in patterns:
         for name, build_id in pattern.findall(text):
             found[name] = build_id.lower()

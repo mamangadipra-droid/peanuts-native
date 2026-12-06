@@ -43,7 +43,7 @@ class IndexOnlyDiagnosticTests(unittest.TestCase):
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 MODULE.diagnose_index_only(root / "reftextures_populated.big.nx")
-            self.assertIn("DIAGNOSE_INDEX\\t", output.getvalue())
+            self.assertIn("DIAGNOSE_INDEX\t", output.getvalue())
             self.assertNotIn("\\\\t", output.getvalue())
 
     def test_summarizes_all_index_rows_without_archive_bytes(self):

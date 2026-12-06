@@ -28,10 +28,26 @@ class ProvisionalProfileTests(unittest.TestCase):
         self.assertNotIn("mem_reserve\\t", text)
 
     def test_rejects_wrong_title_or_main_build(self):
+        complete = {
+            "main": MODULE.MAIN_BUILD,
+            "rtld": "9d59969f4f93db2ffea727e959f69990",
+            "sdk": "69eb4c1f08de11d8f4e9bbfb596b8472",
+            "subsdk0": "c088cd66c9ca894455dbb31cb9ecb92d",
+            "subsdk1": "307c150782376a71627df9307a618005",
+            "subsdk2": "46359884e57ca335974c8c2c3bec549f",
+        }
         with self.assertRaises(ValueError):
-            MODULE.validate_inputs("0100000000000000", MODULE.MAIN_BUILD, {})
+            MODULE.validate_inputs("0100000000000000", MODULE.MAIN_BUILD, complete)
         with self.assertRaises(ValueError):
-            MODULE.validate_inputs(MODULE.TITLE_ID, "0" * 32, {})
+            MODULE.validate_inputs(MODULE.TITLE_ID, "0" * 32, complete)
+
+    def test_rejects_incomplete_module_inventory(self):
+        with self.assertRaisesRegex(ValueError, "missing exact build IDs"):
+            MODULE.validate_inputs(
+                MODULE.TITLE_ID,
+                MODULE.MAIN_BUILD,
+                {"main": MODULE.MAIN_BUILD, "sdk": "69eb4c1f08de11d8f4e9bbfb596b8472"},
+            )
 
     def test_output_cannot_be_registered_game_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

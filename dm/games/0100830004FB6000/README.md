@@ -121,3 +121,25 @@ The LANoireNX README describes `bignx.unpack.py` / `bignx.pack.py` for selected 
 The user-provided evidence supports: (1) the presence of NVN/GLSL-related strings in ExeFS modules; (2) a successfully cross-checked first-eight-member table/index mapping for `props.big.nx`; and (3) visible texture/FX path references in the RefTextures text index. It does **not** yet establish that any shader bytecode was extracted, that the RefTextures binary table was parsed, that the sampled `.chunk.nx` prefix identifies a specific codec, or that L.A. Noire launches or renders correctly in Peanuts Native.
 
 Next required local evidence: inspect the RefTextures index/record format with a dedicated bounds-checked read-only parser; inspect one mapped texture member and identify its real payload/header/codec; locate and preserve actual shader bytes and source paths if present; rerun the repository's structured game survey with base/update metadata; then build and test a profile on the user's Android device. Do not add L.A. Noire to the supported catalog or claim shader support before those steps pass.
+
+
+## Android / Termux RomFS inventory helper
+
+A read-only helper is available at `scripts/la_noire_romfs_inventory.py`. It reads the extracted RomFS tree and prints one consolidated report. It does not extract or modify game files.
+
+From a full repository checkout in Termux, run:
+
+```sh
+python3 scripts/la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs"
+```
+
+If the repository checkout is not complete, download the raw helper directly from this branch and run it:
+
+```sh
+curl -L 'https://raw.githubusercontent.com/mamangadipra-droid/peanuts-native/research/la-noire-shader-inventory/scripts/la_noire_romfs_inventory.py' -o la_noire_romfs_inventory.py
+python3 la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs"
+```
+
+The single output contains the total file count and byte size, top-level directory totals, extension histogram, known top-level header signatures, and candidate paths whose names mention shader/GLSL/SPIR-V. This is a path/header inventory only. It cannot see shader data hidden inside proprietary archives and cannot prove shaders are absent. Keep the output local until you choose to share it; no game data is uploaded by this script.
+
+The official survey tool is separate and expects a structured dump layout such as `base/exefs` and `base/romfs`, with optional `updates/<version>/exefs` and `updates/<version>/romfs`. The currently confirmed phone path has `exefs/` and `romfs/` directly under the title folder; do not run the official survey against that path until the layout is wrapped in a `base/` folder (or the packer is deliberately updated to accept the flat layout). No changes to the official packer are made here.

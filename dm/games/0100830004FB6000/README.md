@@ -241,3 +241,20 @@ Interpretation and limitations:
 - Do not infer RAM limits, module load order, FPS patches, shader groups, or launch compatibility from these asset paths.
 
 This is stronger evidence than the previous screenshot-only inventory: it is a complete, machine-readable path/offset listing for this one archive, with 985 unique entries. It remains only one archive's index, not a complete RomFS manifest or the actual archive payload. L.A. Noire remains research-only and must not be promoted to the supported catalog until the real profile is generated, validated, and device-tested.
+
+### props archives and offset indexes verified (2026-12-06)
+
+The user supplied both binary props archives, their 8-byte marker files and their offset/path indexes. The archive bytes and indexes were checked locally; no binary payload was committed to the repository.
+
+| File | Archive size (bytes) | Marker bytes | Index entries | Offset range |
+|---|---:|---|---:|---:|
+| `props.big.nx` | 490,363,732 | `56a8e20be7cb1700` | 5,606 | 0–490,098,688 |
+| `props.high.big.nx` | 271,604,320 | `791967179fcb1700` | 985 | 0–271,450,112 |
+
+Both indexes use the form decimal byte offset, empty middle column, internal asset path. In each index, offsets are strictly increasing and unique; asset paths are unique; every offset is within the corresponding archive's byte size. The final indexed offset is below the end of its archive (the remaining tail is 265,044 bytes for `props.big.nx` and 154,208 bytes for `props.high.big.nx`).
+
+The names show that these are two separate L.A. Noire prop-asset collections: the normal-LOD index has 5,606 paths and the high-LOD index has 985 paths. Examples in the high-LOD index include clues, inspectable props, bonus film reels/novels, blood effects and telephones; the normal-LOD index includes environmental props, trees, signs, barriers, clues and weapons.
+
+This is a successful structural consistency check of the supplied files and a useful expansion of the RomFS asset-path evidence. It does not decode each chunk, establish the complete RomFS file manifest, inspect executable module imports or NPDM settings, establish shader coverage, or produce runtime/memory/profile measurements. The marker bytes are recorded as supplied; no independent game-build pairing has been established from these two archives alone.
+
+Do not add these indexes or archives as a supported-game profile. Keep the binary archives out of Git history; the README records the reproducible evidence without adding hundreds of megabytes of proprietary game data. L.A. Noire remains research-only pending the complete base/update package manifest, survey report, generated provisional profile and device validation.

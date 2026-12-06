@@ -389,24 +389,23 @@ The helper's regression suite covers a minimal PTM v7 header, wrong magic/versio
 Do not infer a decompressor or apply the PTM member parser to a whole archive. The next valid test is to use a known-good, documented `.big.nx` member-table extractor on a small archive that the Switch-specific scripts explicitly support (for example `props.big.nx`), compare the output member hashes/lengths to known extracted samples, and only then investigate nested PTM/model records. `populated.bd.big.nx` and nested `.chunkpack.nx` records are not listed among the archives tested by the Switch-specific pack/unpack README, so they require separate validation before using that extractor on them.
 
 
+
+
 ## Read-only `.big.nx` trailer-table validation helper (2026-12-07)
 
-The Switch-specific `LANoireNX` README lists `props.big.nx` among the archives tested by its unpack/pack scripts. It describes a trailer-derived record table, 16-byte page alignment for data offsets, packed size plus optional raw size, and sidecar paths used for the output member names. Its Python unpacker writes extracted data and assumes a particular sequence of backwards table reads; the research branch does not run that mutating script on the user's dump.
+The Switch-specific `LANoireNX` README lists `props.big.nx` among the archives tested by its unpack/pack scripts. Its unpacker reads a final little-endian u32 as a distance backward from EOF. For each sidecar row, it seeks to three u32 fields at offsets derived from that distance, multiplies the page offset by `0x10`, and advances the per-record lookup by `0x14` bytes. The sidecar row count supplies the number of member records.
 
-A safer helper, `scripts/la_noire_big_nx_table_validate.py`, was added instead. It:
-- reads only the final 32-bit table pointer and candidate record fields;
-- checks every field read and data extent against the archive size;
-- limits the backwards walk to the derived table boundary;
-- optionally compares computed member byte offsets with a supplied `.offsets.txt` sidecar;
-- prints a small number of rows and never extracts or writes archive members.
+A read-only validator, `scripts/la_noire_big_nx_table_validate.py`, mirrors that address calculation without extracting or writing data. It requires the matching sidecar, validates the trailer distance and full record-table extent, checks every member packed/raw range against EOF, and compares each computed byte offset with the corresponding sidecar offset.
 
-Usage on Android/Termux for the documented comparison archive:
+Run this only against the documented comparison archive `props.big.nx` and its matching sidecar:
 
 ```sh
 D="$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx"
 python3 scripts/la_noire_big_nx_table_validate.py "$D/props.big.nx" --sidecar "$D/props.big.nx.offsets.txt" --show 8
 ```
 
-This is read-only and should be run only after confirming that both `props.big.nx` and its matching offsets sidecar exist in that directory. The parser must report zero sidecar mismatches before any extraction helper is considered. A sidecar row-count mismatch, invalid range, or nonzero mismatch means stop and investigate rather than bypass validation.
-
-This helper's unit tests use synthetic archives only. A passing CI run establishes its synthetic boundary checks, not that the upstream table assumptions have been validated against the user's actual `props.big.nx` bytes. Even a full match on `props.big.nx` would validate only the outer `.big.nx` member index/offset layer; it would not decode nested `.chunkpack.nx` payloads or establish shader data.
+Expected interpretation:
+- `sidecar_mismatches=0` is required before considering any member extraction.
+- A rejection, row-count mismatch, or nonzero offset mismatch means stop and inspect the archive/index pairing; do not bypass validation.
+- The output is only an outer-table check. Even a full sidecar match does not decode a nested `.chunkpack.nx` or establish shader content.
+- The unit tests use synthetic archives; passing CI does not validate the actual user archive bytes.

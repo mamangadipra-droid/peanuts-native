@@ -18,7 +18,9 @@
 # without invoking Gradle; since 2026-11-26 `nxGames` is peanuts/release-titles.txt, Switch 1 only). Checking every dm/games/<id> profile is both simpler and strictly more thorough -- it is what the round-3 run already did
 # by hand (131 OK) -- and never misses a title just because it is not (yet, or ever) one of the ones a particular APK build happens to include.
 #
-# usage: check-profiles.sh [title ID ...]   -- with no arguments, checks every dm/games/<16 hex digit> directory
+# With no arguments, checks every actual profile (a 16-hex-title-ID directory containing game.tsv).
+# Research-only directories may contain README.md evidence without being runnable profiles.
+# Explicit title IDs are still checked even when game.tsv is missing, so callers can test a required profile.
 
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -28,9 +30,50 @@ checked=0
 
 titles="$*"
 if [ -z "$titles" ]; then
-    titles="$(ls dm/games | grep -E '^[0-9A-Fa-f]{16}$')"
+    # A research directory is not a profile until it has game.tsv. Do not fail
+    # the repository-wide profile check merely because a README-only survey exists.
+    titles="$(for id in $(ls dm/games | grep -E '^[0-9A-Fa-f]{16}
+
+for id in $titles; do
+    tsv="dm/games/$id/game.tsv"
+    if [ ! -f "$tsv" ]; then
+        echo "MISMATCH $id: no $tsv"
+        status=1
+        continue
+    fi
+    # game.tsv is tab-separated: "package\tv<N>" (one line) and one or more "build\tv<N>\t<display>\t<module>=<id>..." lines. awk -F'\t' avoids any need
+    # for a tab literal in a shell pattern (grep -P isn't portable, and [[:space:]] in -E would also match a game name containing a space on the wrong column)
+    pkg_ver="$(awk -F'\t' '$1 == "package" { v = $2; sub(/^[vV]/, "", v); print v; exit }' "$tsv")"
+    if [ -z "$pkg_ver" ]; then
+        echo "MISMATCH $id: no package line in $tsv"
+        status=1
+        continue
+    fi
+
+    build_vers="$(awk -F'\t' '$1 == "build" { v = $2; sub(/^[vV]/, "", v); print v }' "$tsv")"
+    if [ -z "$build_vers" ]; then
+        echo "MISMATCH $id: no build rows in $tsv"
+        status=1
+        continue
+    fi
+    highest="$(printf '%s\n' "$build_vers" | sort -n | tail -1)"
+
+    checked=$((checked + 1))
+    if [ "$pkg_ver" = "$highest" ]; then
+        echo "OK $id: package v$pkg_ver == highest build v$highest"
+    else
+        echo "MISMATCH $id: package v$pkg_ver != highest build v$highest"
+        status=1
+    fi
+done
+
+echo "check-profiles.sh: $checked title(s) checked, exit $status"
+exit $status
+); do
+        [ -f "dm/games/$id/game.tsv" ] && printf '%s\\n' "$id"
+    done)"
     if [ -z "$titles" ]; then
-        echo "check-profiles.sh: no dm/games/<16 hex digit> directories found, and no title IDs given on the command line" >&2
+        echo "check-profiles.sh: no dm/games/<title ID>/game.tsv profiles found" >&2
         exit 1
     fi
 fi

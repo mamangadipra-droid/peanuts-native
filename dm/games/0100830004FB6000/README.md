@@ -438,3 +438,20 @@ python3 scripts/la_noire_big_nx_shader_scan.py "$D" --diagnose-index reftextures
 ```
 
 The first command reports aggregate file/extension/header counts and shader-named paths. The second prints the first 20 parsed index rows from `reftextures_populated.big.nx.offsets.txt` even if the archive itself is not present in that exact directory. This output is still text-index evidence only; it must not be used as proof of the binary member layout.
+
+
+## Full `props.big.nx` validation and RefTextures index inspection (2026-12-07)
+
+The user ran `scripts/la_noire_big_nx_table_validate.py` from Termux on the actual `props.big.nx` archive and its matching sidecar. Output reported:
+- Archive size: 490,363,732 bytes.
+- Trailer distance: `0x1b604`.
+- Record count: 5,606.
+- Sidecar offset matches: 5,606.
+- Sidecar offset mismatches: 0.
+- All eight displayed records matched their sidecar offsets and passed the parser's data-range checks.
+
+This validates the outer `.big.nx` table/sidecar offset correspondence for `props.big.nx` only. It does not validate payload decoding, nested `.chunkpack.nx` data, or shader presence.
+
+The user also ran `scripts/la_noire_big_nx_shader_scan.py --diagnose-index reftextures_populated.big.nx`. The sidecar is 1,913,365 bytes and the first 20 displayed rows parse with both an outer container path (for example `intermediate/chunks/graphics/ref/textures/la/...`) and an inner member path (for example `textures/la/...`). The first row has text-index offset 0 and the sixth row has offset 667,616 for `water_simulation.chunkpack.nx`. These are sidecar observations only; the binary RefTextures table has not been decoded.
+
+The RomFS inventory invocation failed with `SyntaxError` because a documentation paragraph was accidentally appended after the script's `if __name__ == "__main__"` block. That paragraph has been removed from the Python file and belongs in this README. After pulling the fix, the inventory command should be rerun; do not interpret the failed invocation as an inventory result.

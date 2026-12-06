@@ -22,7 +22,7 @@ class ProvisionalProfileTests(unittest.TestCase):
         self.assertIn("main=ea92897a5be7ae42838b00eeb7a63415", text)
         self.assertIn("modules\\tmain sdk subsdk0 subsdk1 subsdk2", text)
         self.assertNotIn("shader_map.tsv\\t", text)
-        self.assertIn("SHADER_MAP", MODULE.main.__doc__ or "")
+        self.assertNotIn("shader_map.tsv", text.split("# ---- Shader ----", 1)[1].split("# ----", 1)[0])
 
     def test_rejects_wrong_title_or_main_build(self):
         with self.assertRaises(ValueError):

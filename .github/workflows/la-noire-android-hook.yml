@@ -9,6 +9,8 @@ on:
       - "android/host/CMakeLists.txt"
       - "scripts/la_noire_prepare_survey_layout.py"
       - "dm/tools/tests/test_la_noire_survey_layout.py"
+      - "scripts/la_noire_big_nx_spirv_validate.py"
+      - "dm/tools/tests/test_la_noire_big_nx_spirv_validate.py"
       - "dm/tools/tests/test_la_noire_survey_layout.py"
       - ".github/workflows/la-noire-android-hook.yml"
   workflow_dispatch:
@@ -29,7 +31,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Run GLSLC hook tests
-        run: python -m unittest -v dm/tools/tests/test_android_glslc_hook.py dm/tools/tests/test_la_noire_survey_layout.py
+        run: python -m unittest -v dm/tools/tests/test_android_glslc_hook.py dm/tools/tests/test_la_noire_survey_layout.py dm/tools/tests/test_la_noire_big_nx_spirv_validate.py
       - name: Confirm the L.A. Noire title is not advertised as supported yet
         run: |
           ! grep -qw "0100830004FB6000" peanuts/release-titles.txt

@@ -29,7 +29,7 @@ on:
       - "dm/tools/tests/test_la_noire_romfs_inventory.py"
       - "dm/tools/tests/test_la_noire_archive_metadata.py"
       - "scripts/la_noire_sges_probe.py"
-      - "dm/tools/tests/test_la_noire_sges_probe.py"\n      - "dm/tools/tests/test_la_noire_glslc_symbol_probe.py"
+      - "dm/tools/tests/test_la_noire_sges_probe.py"
       - ".github/workflows/la-noire-android-hook.yml"
   workflow_dispatch:
 

@@ -820,3 +820,11 @@ Remaining requirements before an Android bring-up APK can be built with this tit
 4. Add an explicit, non-release Android bring-up configuration only after the host/runtime profile contract is met, then build and install that APK and test launch/gameplay on the user's Android device.
 
 No L.A. Noire APK was produced by these source checks. Keep PR #20 draft and L.A. Noire excluded from the public supported-title catalogue.
+
+## Survey profile scaffold hardening (2026-12-07)
+
+A follow-up review found that the identity-only provisional scaffold originally accepted an incomplete module-build-ID map and would still print a partial scaffold. That is too permissive for the next profile-derivation gate: every module in the surveyed provisional load set must be identified by its exact build ID before the scaffold is emitted.
+
+The helper now rejects the survey unless it contains exact build IDs for all six required modules: `main`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, and `subsdk2`. A regression test covers missing module IDs. The helper remains intentionally non-buildable, writes only outside `dm/games`, and continues to omit `shader_map.tsv` as requested.
+
+This guard improves input completeness; it does not convert the scaffold into a runnable profile or establish Android compatibility. The original survey notes above remain the source of the known build IDs. Further profile generation still requires running the official classifier against the actual extracted ExeFS and RomFS manifest, then validating rewrite and runtime behavior.

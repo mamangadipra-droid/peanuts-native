@@ -25,8 +25,19 @@ ROW_RE = re.compile(r"^\\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*:\\s*(?P<pa
 
 
 def paired_offsets(archive: pathlib.Path):
-    index = archive.with_name(archive.name + ".offsets.txt")
-    if not index.is_file():
+    # These archives do not all use the same sidecar suffix. Prefer the exact
+    # .offsets.txt name, then known marker/index variants beside the archive.
+    candidates = (
+        archive.with_name(archive.name + ".offsets.txt"),
+        archive.with_name(archive.name + ".marker"),
+        archive.with_name(archive.name + ".index.txt"),
+        archive.with_suffix(".offsets.txt"),
+    )
+    index = next((p for p in candidates if p.is_file() and p.suffixes[-1:] != [".marker"]), None)
+    if index is None:
+        marker = archive.with_name(archive.name + ".marker")
+        if marker.is_file():
+            print(f"MARKER_ONLY\\t{marker.name}\\tbytes={marker.stat().st_size}")
         return None, []
     rows = []
     try:

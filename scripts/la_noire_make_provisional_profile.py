@@ -47,6 +47,9 @@ def validate_inputs(title_id: str, main_build: str, module_ids: dict[str, str]) 
         raise ValueError(f"main build ID does not match the evidenced executable: expected {MAIN_BUILD}")
     if module_ids.get("main") and module_ids["main"] != MAIN_BUILD:
         raise ValueError("survey main build ID conflicts with the supplied ExeFS evidence")
+    missing = [name for name in MODULES if not module_ids.get(name)]
+    if missing:
+        raise ValueError("survey is missing exact build IDs for modules: " + ", ".join(missing))
 
 
 def render_profile(title_id: str, main_build: str, module_ids: dict[str, str]) -> str:

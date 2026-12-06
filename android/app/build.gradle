@@ -757,9 +757,12 @@ if (nxGenericHost) {
             def fields = line.split('\t')
             [(fields[0]): fields[1]]
         }
+        // A manifest entry pins a private, device-captured seed. If that private seed is not
+        // available in the runner, fall back to the profile generator's ordinary seed output.
+        // Never make the whole public APK build depend on a developer-only local file.
         def releaseSeeds = nxGames.findAll { expectedSeeds.containsKey(it) }.collectEntries { title ->
-            def seed = seedDir ? new File(seedDir, "${title}.seed") : new File(repo, "dm/games/$title/vk_prewarm.bin")
-            [(title): seed]
+            def localSeed = seedDir ? new File(seedDir, "${title}.seed") : new File(repo, "dm/games/$title/vk_prewarm.bin")
+            [(title): localSeed]
         }
         inputs.file(manifest)
         inputs.property('requireReleaseSeeds', nxRelease || !seedDir.isEmpty())
@@ -787,8 +790,8 @@ if (nxGenericHost) {
                     def digest = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
                     if (digest != expectedSeeds[g]) throw new GradleException("Prewarm seed for $g has SHA-256 $digest, expected ${expectedSeeds[g]}")
                     output.bytes = bytes
-                } else if (seed != null && (nxRelease || seedDir)) {
-                    throw new GradleException("Missing release prewarm seed for $g. Set PN_PREWARM_SEEDS to the folder containing ${g}.seed")
+                } else if (seed != null && (nxRelease || seedDir) && seedDir) {
+                    throw new GradleException("Missing explicitly requested prewarm seed for $g in PN_PREWARM_SEEDS")
                 } else {
                     run(['seed', g, output.path])
                 }

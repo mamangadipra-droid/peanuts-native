@@ -1,107 +1,154 @@
 #!/usr/bin/env python3
-"""Read-only inventory and shader-marker scan for extracted L.A. Noire archives.
+"""Low-memory read-only inventory and shader-marker scan for L.A. Noire .big.nx archives.
 
-Usage:
-  python3 la_noire_big_nx_shader_scan.py "/path/to/romfs" [--limit 120]
+The offsets files use rows like:
+  0 :  : intermediate/chunks/animation/example.animset.chunk.nx
 
-Accepts a RomFS root, its "final" directory, or the exact directory containing
-.big.nx archives. Finds archive files recursively and pairs them with
-.offsets.txt indexes. This is an inventory/marker scan, not an archive decoder.
+This tool only inventories and checks a small prefix at each indexed member offset.
+It does NOT decompress .chunk.nx members or build shader_map.tsv.
 """
 from __future__ import annotations
+
 import argparse
 import collections
 import pathlib
 import re
+import sys
 
 SIGNATURES = (
     (bytes.fromhex("91688619"), "GLSLC"),
-    (b"BNSH\\0\\0\\0\\0", "BNSH"),
+    (b"BNSH\0\0\0\0", "BNSH"),
     (b"BAHS", "BAHS"),
     (bytes.fromhex("03022307"), "SPIR-V"),
 )
-MAX_WINDOW = 4 << 20
+# Read only a small prefix per member to keep RAM and I/O low on Android.
+READ_SIZE = 256 * 1024
 MAX_REPORT = 500
+ROW_RE = re.compile(
+    r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(?P<path>.+?)\s*$"
+)
+
 
 def paired_offsets(archive: pathlib.Path):
-    # Game extraction tools commonly vary the suffix or whitespace in offset
-    # indexes. Check a small, explicit set of neighboring naming conventions.
-    candidates = (
-        archive.with_name(archive.name + ".offsets.txt"),
-        archive.with_suffix(".offsets.txt"),
-        archive.with_name(archive.name.replace(".big.nx", ".offsets.txt")),
-    )
-    index = next((p for p in candidates if p.is_file()), None)
-    if index is None:
+    index = archive.with_name(archive.name + ".offsets.txt")
+    if not index.is_file():
         return None, []
-
     rows = []
-    # Accept common tabular layouts: offset first, path later; or path first,
-    # offset later. Only keep rows with a recognizable chunk member path.
-    offset_re = re.compile(r"(?<![A-Za-z0-9])(?:0x[0-9a-fA-F]+|\\d+)(?![A-Za-z0-9])")
-    path_re = re.compile(r"(?:nx/|/)[^\\t\\r\\n]+|[^\\t\\r\\n]+\\.chunk(?:pack)?\\.nx", re.IGNORECASE)
-    for line_no, line in enumerate(index.read_text(errors="replace").splitlines(), 1):
-        path_match = path_re.search(line)
-        if not path_match:
-            continue
-        offsets = offset_re.findall(line)
-        if not offsets:
-            continue
-        token = offsets[0]
-        try:
-            offset = int(token, 16) if token.lower().startswith("0x") else int(token, 10)
-        except ValueError:
-            continue
-        rows.append((offset, path_match.group(0).strip(), line_no))
+    try:
+        with index.open("r", encoding="utf-8", errors="replace") as stream:
+            for line_no, line in enumerate(stream, 1):
+                match = ROW_RE.match(line)
+                if not match:
+                    continue
+                token = match.group("offset")
+                offset = int(token, 16) if token.lower().startswith("0x") else int(token)
+                member = match.group("path").strip()
+                if member:
+                    rows.append((offset, member, line_no))
+    except OSError as exc:
+        print(f"INDEX_READ_ERROR\t{index.name}\t{exc}", file=sys.stderr)
+        return index, []
     return index, rows
 
+
+def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None):
+    index, rows = paired_offsets(archive)
+    if index is None:
+        print(f"NO_INDEX\t{archive.relative_to(root)}")
+        return collections.Counter(), []
+    try:
+        size = archive.stat().st_size
+    except OSError as exc:
+        print(f"ARCHIVE_STAT_ERROR\t{archive.name}\t{exc}")
+        return collections.Counter(), []
+
+    valid = [(off, member, line) for off, member, line in rows if 0 <= off < size]
+    selected = valid if max_members is None else valid[:max_members]
+    counts = collections.Counter()
+    hits = []
+    print(
+        f"ARCHIVE\t{archive.relative_to(root)}\tbytes={size}\t"
+        f"index_rows={len(rows)}\tvalid_offsets={len(valid)}\tscanned={len(selected)}",
+        flush=True,
+    )
+
+    try:
+        with archive.open("rb") as stream:
+            for number, (offset, member, line_no) in enumerate(selected, 1):
+                stream.seek(offset)
+                data = stream.read(min(READ_SIZE, size - offset))
+                counts["scanned_members"] += 1
+                for signature, name in SIGNATURES:
+                    pos = data.find(signature)
+                    if pos >= 0:
+                        hits.append((
+                            archive.relative_to(root).as_posix(),
+                            offset, name, pos, member, line_no
+                        ))
+                        counts[name] += 1
+                        break
+                if number % 1000 == 0:
+                    print(
+                        f"PROGRESS\t{archive.name}\t{number}/{len(selected)}",
+                        flush=True,
+                    )
+    except OSError as exc:
+        print(f"ARCHIVE_READ_ERROR\t{archive.name}\t{exc}")
+    counts["indexed_rows"] += len(rows)
+    counts["valid_offsets"] += len(valid)
+    return counts, hits
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("directory", type=pathlib.Path)
-    ap.add_argument("--limit", type=int, default=120)
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=pathlib.Path)
+    parser.add_argument("--archive", help="Scan only the named .big.nx archive")
+    parser.add_argument("--max-members", type=int, default=2000,
+                        help="Maximum members per archive; use 0 for all (default: 2000)")
+    parser.add_argument("--read-size", type=int, default=READ_SIZE,
+                        help="Bytes read at each member offset (default: 262144)")
+    args = parser.parse_args()
+
+    global READ_SIZE
+    if args.read_size < 64 or args.read_size > 4 * 1024 * 1024:
+        parser.error("--read-size must be between 64 and 4194304")
+    READ_SIZE = args.read_size
+
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
-        ap.error(f"not a directory: {root}")
-
+        parser.error(f"not a directory: {root}")
     archives = sorted(p for p in root.rglob("*.big.nx") if p.is_file())
+    if args.archive:
+        archives = [p for p in archives if p.name == args.archive]
+        if not archives:
+            parser.error(f"archive not found: {args.archive}")
     if not archives:
-        ap.error(f"no .big.nx archives found anywhere under {root}")
+        parser.error(f"no .big.nx archives found under {root}")
 
-    print("L.A. NOIRE .BIG.NX INVENTORY + SHADER SIGNATURE SCAN — READ ONLY")
-    print(f"root\\t{root}")
-    print(f"archives\\t{len(archives)}")
+    max_members = None if args.max_members == 0 else args.max_members
+    print("L.A. NOIRE .BIG.NX LOW-MEMORY SHADER MARKER SCAN — READ ONLY")
+    print(f"root\t{root}")
+    print(f"archives\t{len(archives)}")
     totals = collections.Counter()
     reports = []
     for archive in archives:
-        index, rows = paired_offsets(archive)
-        if not index:
-            print(f"NO_INDEX\\t{archive.relative_to(root)}")
-            continue
-        size = archive.stat().st_size
-        valid = [(off, path, ln) for off, path, ln in rows if 0 <= off < size]
-        totals["indexed_rows"] += len(rows)
-        totals["valid_offsets"] += len(valid)
-        with archive.open("rb") as f:
-            for off, member, line_no in valid:
-                f.seek(off)
-                data = f.read(min(MAX_WINDOW, size - off))
-                hit = next(((name, data.find(sig)) for sig, name in SIGNATURES if sig in data), None)
-                if hit:
-                    name, rel = hit
-                    reports.append((archive.relative_to(root).as_posix(), off, name, rel, member, line_no))
-                    totals[name] += 1
-    print("\\nSUMMARY")
+        counts, hits = scan_archive(archive, root, max_members)
+        totals.update(counts)
+        reports.extend(hits)
+
+    print("\nSUMMARY")
     for key, value in sorted(totals.items()):
-        print(f"{key}\\t{value}")
-    print("\\nSIGNATURE_HITS\\tARCHIVE\\tMEMBER_OFFSET\\tFORMAT\\tSIGNATURE_OFFSET\\tINDEX_MEMBER\\tINDEX_LINE")
-    for row in reports[:min(args.limit, MAX_REPORT)]:
-        print("\\t".join(map(str, row)))
-    if len(reports) > min(args.limit, MAX_REPORT):
-        print(f"TRUNCATED\\t{len(reports) - min(args.limit, MAX_REPORT)} additional hits")
-    print("\\nLIMITATIONS\\tA hit is only a candidate; the 4 MiB window can include adjacent packed records.")
-    print("LIMITATIONS\\tThe script does not decode/decompress .chunk.nx members or generate shader_map.tsv.")
-    print("LIMITATIONS\\tNo hit does not prove shaders are absent.")
+        print(f"{key}\t{value}")
+    print("\nSIGNATURE_HITS\tARCHIVE\tMEMBER_OFFSET\tFORMAT\tSIGNATURE_OFFSET\tINDEX_MEMBER\tINDEX_LINE")
+    for row in reports[:MAX_REPORT]:
+        print("\t".join(map(str, row)))
+    if len(reports) > MAX_REPORT:
+        print(f"TRUNCATED\t{len(reports) - MAX_REPORT} additional hits")
+    print("LIMITATIONS\tA marker hit is only a candidate, not proof of a standalone shader.")
+    print("LIMITATIONS\tThis scan does not decompress .chunk.nx or generate shader_map.tsv.")
+    print("LIMITATIONS\tThe default scans at most 2000 indexed members per archive.")
+    print("LIMITATIONS\tNo hit does not prove shaders are absent.")
+
 
 if __name__ == "__main__":
     main()

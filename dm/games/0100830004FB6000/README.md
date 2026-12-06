@@ -343,3 +343,18 @@ python3 scripts/la_noire_big_nx_byte_context.py "$HOME/storage/shared/Download/L
 ```
 
 Keep the output around the markers (`MARKER_BYTES`, `NEXT_20_BYTES`, and their surrounding hex lines). The default offsets are embedded in the tool from the previous read-only scan. Do not attempt decompression or change bytes based only on this dump.
+
+
+## Raw byte-context findings from the user's Termux run (2026-12-07)
+
+The user ran `scripts/la_noire_big_nx_byte_context.py` against the three unique absolute offsets from the bounded SPIR-V probe. Each location contains the same four-byte sequence `03 02 23 07`, but the following four bytes differ and fail the SPIR-V version check:
+
+| Archive | Absolute offset | Bytes at marker | Next four bytes | Validator result |
+| --- | ---: | --- | --- | --- |
+| `characters.big.nx` | 189,868,645 | `03 02 23 07` | `cf e2 cd 62` | `BAD_VERSION` (`0x62cde2cf`) |
+| `populated.bd.big.nx` | 1,665,371,357 | `03 02 23 07` | `8f 4c 45 de` | `BAD_VERSION` (`0xde454c8f`) |
+| `populated.bd.big.nx` | 3,761,581,425 | `03 02 23 07` | `26 05 c1 09` | `BAD_VERSION` (`0x09c10526`) |
+
+The byte-context windows show raw archive bytes only. None of the three occurrences forms a valid SPIR-V header at the candidate position, and the bounded validator reported zero structural passes. These signatures must remain classified as rejected raw candidates; they are not recovered shaders and must not become `shader_map.tsv` rows.
+
+The context around the populated archive locations differs substantially from the previously sampled `ptM#` prefix at indexed chunk starts. This alone does not identify the container format or prove whether these bytes are nested payload markers, compressed bytes, or unrelated data. No codec or decompression algorithm is inferred. The next step is to obtain a reliable format definition or corroborating parser for the relevant `.chunk.nx` / `.chunkpack.nx` records before attempting member extraction. Keep all experiments read-only and preserve the original dump.

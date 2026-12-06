@@ -311,3 +311,12 @@ python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download
 ```
 
 This scans the actual nested archive directory (expected in the observed layout: `final/nx`) and its paired `.offsets.txt` indexes. If the path is still rejected, verify the folder names using `find "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" -type f -name 'characters.big.nx'`.
+
+
+## Interpretation of the user's first SPIR-V structural-probe output (2026-12-07)
+
+The first bounded-probe output reported 11 candidate rows in `characters.big.nx` and 7 in `populated.bd.big.nx`, all marked `MISALIGNED_OR_SHORT`. Recomputing the absolute file positions as `member_offset + signature_offset` reveals that the 11 character rows all point to exactly byte offset `189868645` in `characters.big.nx`. The seven populated rows collapse to only two absolute positions: `1665371357` for the three graphics/scenecell rows and `3761581425` for the four physics rows.
+
+This shows that the old 4 MiB forward scan repeatedly rediscovered the same later signature from many earlier index starts. It does not establish 18 independent SPIR-V modules. Also, `MISALIGNED_OR_SHORT` was too strict: the SPIR-V word alignment is relative to its own magic, not necessarily to the start of the archive or the read window.
+
+The validator has therefore been changed to cap each row's read at the next greater indexed offset (as well as the configured maximum and archive end), and to parse words relative to the found SPIR-V magic. This removes cross-entry window overlap. These next-index extents are a conservative bound only; nested `.chunkpack.nx` members may need an independent container parser before any payload is considered extracted shader code.

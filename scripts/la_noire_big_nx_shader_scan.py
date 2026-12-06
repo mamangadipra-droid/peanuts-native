@@ -101,6 +101,34 @@ def diagnose_sidecars(archive: pathlib.Path):
 
 
 
+
+def diagnose_index_only(archive: pathlib.Path):
+    """Inspect a companion text index even when no matching .big.nx exists."""
+    index = archive.with_name(archive.name + ".offsets.txt")
+    print(f"DIAGNOSE_INDEX\\t{index.name}")
+    if not index.is_file():
+        print(f"SIDECAR_MISSING\\t{index}")
+        return
+    try:
+        size = index.stat().st_size
+        with index.open("rb") as stream:
+            preview = stream.read(4096)
+        print(f"SIDECAR\\t{index.name}\\tbytes={size}\\tpreview_bytes={len(preview)}\\tfirst_hex={preview[:64].hex()}")
+        decoded = preview.decode("utf-8", errors="replace")
+        parsed_count = 0
+        for line_no, line in enumerate(decoded.splitlines()[:20], 1):
+            parsed = parse_index_line(line)
+            if parsed is None:
+                print(f"SIDECAR_LINE\\t{line_no}\\tUNPARSED\\t{line}")
+            else:
+                offset, container, member = parsed
+                parsed_count += 1
+                print(f"SIDECAR_LINE\\t{line_no}\\toffset={offset}\\tcontainer={container}\\tmember={member}")
+        print(f"PREVIEW_PARSED_ROWS\\t{parsed_count}")
+    except OSError as exc:
+        print(f"SIDECAR_READ_ERROR\\t{exc}", file=sys.stderr)
+
+
 def scan_one(archive, root, members, start, read_size):
     index, rows = paired_offsets(archive)
     if index is None:
@@ -142,6 +170,7 @@ def main():
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan one .big.nx by basename")
     parser.add_argument("--diagnose-sidecars", action="store_true")
+    parser.add_argument("--diagnose-index", help="inspect one named .big.nx.offsets.txt even if its archive is elsewhere or absent")
     parser.add_argument("--start-member", type=int, default=0)
     parser.add_argument("--max-members", type=int, default=2000,
                         help="0 scans all remaining indexed members")
@@ -163,6 +192,11 @@ def main():
         if not archives:
             parser.error(f"archive not found: {args.archive}")
 
+    if args.diagnose_index:
+        if not args.diagnose_index.endswith(".big.nx"):
+            parser.error("--diagnose-index expects an archive basename ending in .big.nx")
+        diagnose_index_only(root / args.diagnose_index)
+        return
     if args.diagnose_sidecars:
         for archive in archives:
             diagnose_sidecars(archive)

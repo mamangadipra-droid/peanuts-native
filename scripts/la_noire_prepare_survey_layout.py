@@ -46,8 +46,14 @@ def main() -> int:
         if args.output
         else (Path.home() / "la-noire-survey-input").resolve()
     )
-    exefs = title / "exefs"
-    romfs = title / "romfs"
+    # Accept either the extracted-game folder (exefs/ + romfs/) or the
+    # repository survey layout (base/exefs/ + base/romfs/).
+    if (title / "exefs").is_dir() and (title / "romfs").is_dir():
+        exefs = title / "exefs"
+        romfs = title / "romfs"
+    else:
+        exefs = title / "base" / "exefs"
+        romfs = title / "base" / "romfs"
 
     if out == title or title in out.parents:
         raise SystemExit("[ERROR] output must be outside the original game folder")

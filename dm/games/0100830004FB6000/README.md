@@ -109,3 +109,21 @@ This directory is research documentation only. No runnable game profile is prese
 The repository's actual profile format is `game.tsv` plus the game's shader tables and, when required, `patches.py` (see `dm/games/game.py`). Do not create guessed profile constants by copying another title's memory or shader settings. Keep this title out of the supported/release catalog until a profile generated from the actual game files passes the repository's validation and device testing.
 
 Next work is to obtain machine-readable metadata from the actual extracted ExeFS/RomFS, establish the exact game build, generate a provisional profile using the repository's profile tooling on its supported development host, then validate shader data and runtime behavior. Screenshots and directory inventories are useful evidence but are not enough to produce a reliable profile. Existing working game profiles, including Persona 5, must remain unchanged.
+
+
+## Binary ExeFS verification from uploaded archive (2026-12-06)
+
+The uploaded `exefs.zip` was opened and its ZIP CRC test passed. It contains exactly these seven files under `exefs/`:
+
+| File | Size (bytes) | NSO build ID (first 16 bytes) | SHA-256 |
+|---|---:|---|---|
+| `main` | 14,270,938 | `ea92897a5be7ae42838b00eeb7a63415` | `273098cca28d11e5968706abba55028bb7df5b6c0faec9656113956da9a9d726` |
+| `rtld` | 13,040 | `9d59969f4f93db2ffea727e959f69990` | `fd8af11826930f419f0a38e1b61535ad1d5d9db8cff83ebb2fd895f694734000` |
+| `sdk` | 3,034,895 | `69eb4c1f08de11d8f4e9bbfb596b8472` | `e4035096421b3cf6b370647759e0d37eec12113054273324d682e4008e90153a` |
+| `subsdk0` | 6,068,179 | `c088cd66c9ca894455dbb31cb9ecb92d` | `6a8dd0e3d62aae681f9564497c4d8e9a12b4269d96ef8d7deb7839c7bf54140d` |
+| `subsdk1` | 787,705 | `307c150782376a71627df9307a618005` | `a8b12cabb2922cd9b72b7d0b8600c35b688829cd7b79afe0ac754053ee201211` |
+| `subsdk2` | 67,846 | `46359884e57ca335974c8c2c3bec549f` | `6219a18922035f851e182bcfe4999d9f0f85d0c27fe5ee82220d22ae609f9f0b` |
+
+The extracted `main.npdm` is 1,476 bytes, has `META` and `ACI0` headers, and its ACI0 program ID decodes to `0100830004FB6000`. All six executable modules have `NSO0` headers. The 16-byte `main` build ID matches the previously recorded value; this archive inspection now verifies the binary bytes and module IDs, not just screenshot-reported filenames and sizes.
+
+This verifies the supplied ExeFS set and its internal program ID. It does **not** prove the exact installed package/update version, establish that the available RomFS is from the same build, or produce a working Peanuts Native profile. The ZIP contains no RomFS. Next required input is the corresponding machine-readable RomFS tree/manifest (or the actual extracted RomFS archive set); keep the title research-only until profile generation and device tests pass. The game binaries themselves are not committed to this repository.

@@ -17,12 +17,15 @@ class ProvisionalProfileTests(unittest.TestCase):
             MODULE.MAIN_BUILD,
             {"main": MODULE.MAIN_BUILD, "subsdk0": "c088cd66c9ca894455dbb31cb9ecb92d"},
         )
-        self.assertIn("title_id\\t0100830004FB6000", text)
-        self.assertIn("program_id\\t0100830004FB6000", text)
-        self.assertIn("main=ea92897a5be7ae42838b00eeb7a63415", text)
-        self.assertIn("modules\\tmain sdk subsdk0 subsdk1 subsdk2", text)
-        self.assertNotIn("shader_map.tsv\\t", text)
-        self.assertNotIn("shader_map.tsv", text.split("# ---- Shader ----", 1)[1].split("# ----", 1)[0])
+        self.assertIn("# title_id: 0100830004FB6000", text)
+        self.assertIn("# program_id: 0100830004FB6000", text)
+        self.assertIn("# main_build: ea92897a5be7ae42838b00eeb7a63415", text)
+        self.assertIn("# subsdk0_build: c088cd66c9ca894455dbb31cb9ecb92d", text)
+        self.assertIn("NOT A RUNNABLE GAME PROFILE", text)
+        self.assertIn("Explicitly deferred: shader_map.tsv", text)
+        self.assertNotIn("\\ntitle_id\\t", "\\n" + text)
+        self.assertNotIn("\\nmodules\\t", "\\n" + text)
+        self.assertNotIn("mem_reserve\\t", text)
 
     def test_rejects_wrong_title_or_main_build(self):
         with self.assertRaises(ValueError):

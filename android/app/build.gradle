@@ -7,8 +7,10 @@ plugins {
 // The games this APK runs: -PnxGames=<title ID>,<title ID>,... (default: gradle.properties' nxGames, every game supported on Android). Each has its profile (dm/games/<title ID>) compiled into a host of its
 // own, libnxhost_<title ID>.so with its libnxlaunch_<title ID>.so (src/main/cpp/CMakeLists.txt): the host has its profile compiled in, as dm/host/Makefile's GAME, so a game
 // runs only in an APK built with its profile. The first is the default (the graphics self-test loads its host)
-def nxGames = (providers.gradleProperty('nxGames').getOrElse('') ?: providers.gradleProperty('nxGame').getOrElse('')).split(',').collect { it.trim() }.findAll { it }.unique()
-if (!nxGames) throw new GradleException('nxGames: no game (gradle.properties names every supported one; -PnxGames=<title ID>,... builds fewer)')
+def nxExperimentalGames = providers.gradleProperty('nxExperimentalGames').getOrElse('').split(',').collect { it.trim() }.findAll { it }.unique()
+def nxGames = (nxExperimentalGames ?: (providers.gradleProperty('nxGames').getOrElse('') ?: providers.gradleProperty('nxGame').getOrElse('')).split(',').collect { it.trim() }.findAll { it }).unique()
+def nxExperimental = !nxExperimentalGames.isEmpty()
+if (!nxGames) throw new GradleException('nxGames: no game (gradle.properties names every supported one; -PnxGames=<title ID>,... builds fewer; -PnxExperimentalGames=<title ID> selects a non-release bring-up profile)')
 nxGames.each { g ->
     if (!(g ==~ /[0-9A-F]{16}/)) throw new GradleException("nxGames: each game must be a title ID (16 upper-case hex digits), not $g")
 }
@@ -94,7 +96,13 @@ if (nxKits == 'remote' || nxModKits) {
 // What the on-device job checks a dump against and stamps its outputs with: the profile's builds (game.tsv build rows: version, then module=NSO build ID) and the
 // shader chain versions (a job translated with other versions starts its translation over, ONDEVICE.md "Versions")
 def repo = file('../..')
-nxGames.each { g -> if (!new File(repo, "dm/games/$g/game.tsv").isFile()) throw new GradleException("nxGames: $g has no profile (dm/games/$g/game.tsv)") }
+nxGames.each { g ->
+    def profileDir = new File(repo, "dm/games/$g")
+    if (!new File(profileDir, 'game.tsv').isFile()) throw new GradleException("nxGames: $g has no profile (dm/games/$g/game.tsv)")
+    if (!nxExperimental && !new File(profileDir, 'shader_map.tsv').isFile()) throw new GradleException("nxGames: $g has no shader_map.tsv; use -PnxExperimentalGames=$g only for an isolated experimental build")
+    if (nxExperimental && g == '0100830004FB6000' && !new File(profileDir, 'game.tsv').getText('UTF-8').contains('NOT RELEASE-READY'))
+        throw new GradleException("nxExperimentalGames: $g must retain its explicit non-release marker")
+}
 def tsvRows = { String game, String key -> def t = new File(repo, "dm/games/$game/game.tsv"); t.isFile() ? t.readLines().findAll { it.startsWith(key + '\t') }.collect { it.split('\t') } : [] }
 // PEANUTS begin: game.tsv android_builds <version> ...: the builds of the profile this app builds and plays, when not all of them (Super Mario Bros. Wonder: 1.2.1 only).
 // The launcher then reads the others as any build the profile does not name ("Not one of this build's versions", Build anyway asks first). Without the key: every build row

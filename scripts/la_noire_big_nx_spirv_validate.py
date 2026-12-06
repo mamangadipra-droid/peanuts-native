@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Validate candidate SPIR-V signatures at indexed offsets in .big.nx files.
+"""Validate indexed SPIR-V candidates without scanning into the next indexed entry.
 
-This is a read-only structural probe. It checks a SPIR-V header and walks
-instruction word counts inside a bounded window. It does not unpack archive
-containers or establish true compressed-member boundaries, so every pass
-remains a candidate until its containing member extent is independently known.
+Each index row is read only up to the next greater indexed offset in the same
+archive (or --read-size / EOF, whichever comes first). This prevents the same
+later signature being rediscovered in many overlapping 4 MiB windows.
+The index boundary is a conservative bound, not proof of a decoded container
+member boundary. No archive data is modified or decompressed.
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import pathlib
 import re
 import struct
-import sys
 
+SPIRV_MAGIC_BYTES = bytes.fromhex("03022307")
 SPIRV_MAGIC = 0x07230203
-MAX_MODULE_BYTES = 4 * 1024 * 1024
+MAX_READ_SIZE = 4 * 1024 * 1024
 ROW_PATTERNS = (
     re.compile(r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(?P<member>.+?)\s*$"),
     re.compile(r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*(?P<container>[^:]+?)\s*:\s*(?P<member>.+?)\s*$"),
@@ -33,7 +35,7 @@ def parse_index_line(line: str):
 
 
 def validate_module(data: bytes):
-    """Return (status, summary); input must begin at the SPIR-V magic."""
+    """Validate one SPIR-V-aligned byte sequence; return (status, summary)."""
     if len(data) < 20:
         return "TRUNCATED_HEADER", f"bytes={len(data)}"
     magic, version, generator, bound, schema = struct.unpack_from("<5I", data, 0)
@@ -48,10 +50,6 @@ def validate_module(data: bytes):
     if schema != 0:
         return "BAD_SCHEMA", f"schema={schema}"
 
-    # A signature can be embedded at a non-word-aligned file offset.
-    # SPIR-V words are still decoded on 4-byte boundaries relative to the
-    # magic itself, so do not reject a candidate merely because its file
-    # offset is not divisible by four.
     complete_words = len(data) // 4
     cursor_words = 5
     instructions = 0
@@ -77,77 +75,111 @@ def validate_module(data: bytes):
     )
 
 
+def read_index_rows(index: pathlib.Path, file_size: int):
+    rows = []
+    with index.open("r", encoding="utf-8", errors="replace") as stream:
+        for line_no, line in enumerate(stream, 1):
+            parsed = parse_index_line(line)
+            if parsed is None:
+                continue
+            offset, container, member = parsed
+            if 0 <= offset < file_size:
+                rows.append((offset, container, member, line_no))
+    boundaries = sorted({row[0] for row in rows})
+    next_offset = {}
+    for i, offset in enumerate(boundaries):
+        next_offset[offset] = boundaries[i + 1] if i + 1 < len(boundaries) else file_size
+    return rows, next_offset
+
+
+def scan_archive(archive: pathlib.Path, root: pathlib.Path, read_size: int, max_hits: int):
+    index = archive.with_name(archive.name + ".offsets.txt")
+    if not index.is_file():
+        print(f"NO_TEXT_INDEX\t{archive.name}")
+        return collections.Counter(), set()
+
+    archive_size = archive.stat().st_size
+    rows, next_offset = read_index_rows(index, archive_size)
+    counts = collections.Counter()
+    signature_locations = set()
+    print(
+        f"ARCHIVE\t{archive.relative_to(root).as_posix()}\tbytes={archive_size}"
+        f"\tindexed_rows={len(rows)}\tvalid_offsets={len(rows)}",
+        flush=True,
+    )
+
+    with archive.open("rb") as data:
+        for number, (offset, container, member, line_no) in enumerate(rows, 1):
+            boundary = next_offset[offset]
+            member_window_size = min(read_size, boundary - offset, archive_size - offset)
+            if member_window_size <= 0:
+                continue
+            data.seek(offset)
+            window = data.read(member_window_size)
+            pos = window.find(SPIRV_MAGIC_BYTES)
+            if pos < 0:
+                continue
+
+            absolute_signature_offset = offset + pos
+            signature_locations.add(absolute_signature_offset)
+            candidate = window[pos:]
+            status, detail = validate_module(candidate)
+            counts["spirv_candidate_rows"] += 1
+            if status == "STRUCTURALLY_VALID_WINDOW":
+                counts["structural_window_passes"] += 1
+            print(
+                f"CANDIDATE\t{archive.relative_to(root).as_posix()}\t"
+                f"member_offset={offset}\tsignature_offset={pos}"
+                f"\tabs_signature_offset={absolute_signature_offset}"
+                f"\tindexed_extent={member_window_size}\tstatus={status}"
+                f"\tcontainer={container}\tmember={member}\tindex_line={line_no}\t{detail}"
+            )
+            if counts["spirv_candidate_rows"] >= max_hits:
+                print(f"TRUNCATED\tmax_hits={max_hits}")
+                break
+
+            if number % 2000 == 0:
+                print(f"PROGRESS\t{archive.name}\t{number}/{len(rows)}", flush=True)
+
+    counts["indexed_rows_examined"] = len(rows)
+    counts["unique_signature_locations"] = len(signature_locations)
+    return counts, signature_locations
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=pathlib.Path)
+    parser.add_argument("directory", type=pathlib.Path,
+                        help="RomFS root or directory containing .big.nx archives")
     parser.add_argument("--archive", help="scan one .big.nx archive basename")
-    parser.add_argument("--read-size", type=int, default=MAX_MODULE_BYTES)
+    parser.add_argument("--read-size", type=int, default=MAX_READ_SIZE)
     parser.add_argument("--max-hits", type=int, default=1000)
     args = parser.parse_args()
-    if args.read_size < 20 or args.read_size > MAX_MODULE_BYTES or args.read_size % 4:
-        parser.error(f"--read-size must be a multiple of 4 between 20 and {MAX_MODULE_BYTES}")
+    if args.read_size < 20 or args.read_size > MAX_READ_SIZE:
+        parser.error(f"--read-size must be between 20 and {MAX_READ_SIZE}")
     if args.max_hits < 1:
         parser.error("--max-hits must be positive")
 
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
         parser.error(f"not a directory: {root}")
-    # Accept either the nx archive directory or the RomFS root; the latter
-    # is useful on Android where the archive tree may be nested under final/nx.
     archives = sorted(path for path in root.rglob("*.big.nx") if path.is_file())
     if args.archive:
         archives = [path for path in archives if path.name == args.archive]
         if not archives:
             parser.error(f"archive not found: {args.archive}")
 
-    print("L.A. NOIRE INDEXED SPIR-V STRUCTURAL PROBE — READ ONLY")
+    print("L.A. NOIRE INDEXED SPIR-V BOUNDED PROBE — READ ONLY")
     print(f"root\t{root}")
-    passes = 0
-    candidates = 0
-    examined = 0
+    total = collections.Counter()
     for archive in archives:
-        index = archive.with_name(archive.name + ".offsets.txt")
-        if not index.is_file():
-            continue
-        size = archive.stat().st_size
-        with index.open("r", encoding="utf-8", errors="replace") as rows, archive.open("rb") as data:
-            for line_no, line in enumerate(rows, 1):
-                parsed = parse_index_line(line)
-                if not parsed:
-                    continue
-                offset, container, member = parsed
-                if offset < 0 or offset >= size:
-                    continue
-                examined += 1
-                data.seek(offset)
-                # The scanner tests for little-endian SPIR-V magic at any offset.
-                # Probe the first 4 MiB from the member start; report the exact
-                # signature position and validate only the aligned suffix window.
-                window = data.read(min(args.read_size, size - offset))
-                pos = window.find(bytes.fromhex("03022307"))
-                if pos < 0:
-                    continue
-                candidates += 1
-                if len(window) - pos < 20:
-                    status, detail = "TRUNCATED_HEADER", f"signature_offset={pos};window_bytes={len(window)}"
-                else:
-                    module_window = window[pos:]
-                    status, detail = validate_module(module_window)
-                if status == "STRUCTURALLY_VALID_WINDOW":
-                    passes += 1
-                print(
-                    f"CANDIDATE\t{archive.relative_to(root).as_posix()}\t"
-                    f"member_offset={offset}\tsignature_offset={pos}\tstatus={status}\t"
-                    f"container={container}\tmember={member}\tindex_line={line_no}\t{detail}"
-                )
-                if candidates >= args.max_hits:
-                    print(f"TRUNCATED\tmax_hits={args.max_hits}")
-                    print(f"SUMMARY\tindexed_rows_examined={examined}\tspirv_candidates={candidates}\tstructural_window_passes={passes}")
-                    print("LIMITATION\tA valid window is not proof of member boundary or shader-map suitability.")
-                    return 0
-    print(f"SUMMARY\tindexed_rows_examined={examined}\tspirv_candidates={candidates}\tstructural_window_passes={passes}")
-    print("LIMITATION\tA valid window is not proof of member boundary or shader-map suitability.")
-    print("LIMITATION\tThe probe does not decompress chunkpack/container formats.")
+        counts, unique_locations = scan_archive(archive, root, args.read_size, args.max_hits)
+        total.update(counts)
+    print("\nSUMMARY")
+    for key in ("indexed_rows_examined", "spirv_candidate_rows", "unique_signature_locations", "structural_window_passes"):
+        print(f"{key}\t{total[key]}")
+    print("LIMITATION\tEach read is capped at the next greater indexed offset, but index entries may describe nested containers.")
+    print("LIMITATION\tA structurally valid window is not proof of a decoded member or a shader-map row.")
+    print("LIMITATION\tThis probe does not decompress chunkpack/container formats.")
     return 0
 
 

@@ -187,7 +187,6 @@ One row per profile; the notes are each profile's `README.md`.
 | [Patrick's Parabox](0100E44016C22000/README.md) | `0100E44016C22000` | 1.0.1 | 13.3.7 | Unity 2020.3.30f1 IL2CPP | NVN |
 | [Pepper Grinder](0100B98019068000/README.md) | `0100B98019068000` | 1.0.4 | 16.2.4 | Construct 2 game on MP2 Games' runtime (Chowdren) | NVN <!-- PEANUTS: a Peanuts profile, run on Android only --> |
 | [Persona 4 Golden](010062B01525C000/README.md) | `010062B01525C000` | 1.0.2 | 14.3.0 | Atlus in-house (CRI middleware) | NVN |
-| [Persona 5 Royal](01005CA01580E000/README.md) | `01005CA01580E000` | 1.0.2 | 13.3.2 | Atlus GFD / Needle (CRI middleware) | NVN |
 | [PICROSS S](0100BA0003EEA000/README.md) | `0100BA0003EEA000` | 1.6.2 | 13.3.2 | Unity 2019.4.35f1 IL2CPP | NVN <!-- PEANUTS: Peanuts-only profile, provisional --> |
 | [PICROSS S GENESIS & Master System edition](010089701567A000/README.md) | `010089701567A000` | 1.1.0 | 10.4.1 | Unity 2019.4.8f1 IL2CPP | NVN <!-- PEANUTS: Peanuts-only profile, provisional --> |
 | [PICROSS S2](0100C9600A88E000/README.md) | `0100C9600A88E000` | 1.5.3 | 13.3.2 | Unity 2019.4.35f1 IL2CPP | NVN <!-- PEANUTS: Peanuts-only profile, provisional --> |
@@ -512,3 +511,4 @@ inner screen). `GameActivity` reads the window's size at the start (`ScreenShape
 Settings › Screen rotation is Landscape on a phone; none of it passed when the window is within 4 % of 16:9) and passes `DM_VK_PICTURE_ASPECT=<w>:<h>` like a fixed shape. The host's camera code accepts
 shapes from 0.4 to 4.0 (a narrower window is clamped to 4:5, a wider one to 3.99, so a portrait phone gets a mild shape with bars above and below), so 2.17:1 (13:6) works. The shape is read once: a fold or a turn afterwards leaves the picture at the old shape (fitted, with bars)
 until the next start. Display › Stretch with Screen shape changes nothing visible (the picture already fills the window).
+

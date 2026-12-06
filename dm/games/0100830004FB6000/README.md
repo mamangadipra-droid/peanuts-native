@@ -250,19 +250,21 @@ Next validation: build the project through its real build pipeline, confirm the 
 
 ## Survey input preparation on Android / Termux
 
-The official survey tool expects a dump root with `base/exefs` and `base/romfs`. The user's extracted folder is flat (`exefs/` and `romfs/` directly under the title folder). The helper creates a separate sibling folder named `<title folder>-survey-input` and places directory symlinks under `base/`; it does not copy, move, or modify the original game files.
+The official survey tool expects `base/exefs` and `base/romfs`. The extracted dump is on Android shared storage, where Termux may not have permission to create symbolic links. The helper therefore copies ExeFS and RomFS into a private Termux folder (default `$HOME/la-noire-survey-input`). The original extracted dump is read-only from this helper's point of view and is never modified.
 
-From Termux, after updating this branch:
+Run in Termux:
 
 ```sh
 python3 scripts/la_noire_prepare_survey_layout.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]"
-python3 scripts/build_ipa_from_nsp.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]-survey-input" --survey-only
+python3 scripts/build_ipa_from_nsp.py "$HOME/la-noire-survey-input" --survey-only
 ```
 
-The survey-only path stops after writing the metadata report. It does not build an APK, create a repository profile, or perform the Mac host boot / runtime shader capture. The survey input contains only the base dump because no update/DLC folder has yet been added to this layout.
+The copy can require free storage roughly equal to the extracted ExeFS plus RomFS size. The helper refuses to replace an existing output unless `--force` is supplied; use that only when you intend to discard and recreate the survey copy.
+
+The survey-only path stops after writing the metadata report. It does not build an APK, create a repository profile, or perform runtime shader capture. The input currently contains only the base dump; add update/DLC content separately only after its version and title identity are confirmed.
 
 When the survey completes, inspect:
 
-`$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]-survey-input/0100830004FB6000_survey/survey.md`
+`$HOME/la-noire-survey-input/0100830004FB6000_survey/survey.md`
 
-Share the generated survey report text (or its non-sensitive sections) for profile work. It should establish the main/module build IDs, SDK/engine markers, RomFS file inventory and profile-key guesses from the actual dump. Keep the original ExeFS/RomFS tree untouched.
+Share the generated survey report text (or its non-sensitive sections) for profile work. Keep the original ExeFS/RomFS tree intact.

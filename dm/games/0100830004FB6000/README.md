@@ -387,3 +387,26 @@ The helper's regression suite covers a minimal PTM v7 header, wrong magic/versio
 - No shader extraction, `shader_map.tsv`, runnable L.A. Noire profile, or device test is established by this investigation.
 
 Do not infer a decompressor or apply the PTM member parser to a whole archive. The next valid test is to use a known-good, documented `.big.nx` member-table extractor on a small archive that the Switch-specific scripts explicitly support (for example `props.big.nx`), compare the output member hashes/lengths to known extracted samples, and only then investigate nested PTM/model records. `populated.bd.big.nx` and nested `.chunkpack.nx` records are not listed among the archives tested by the Switch-specific pack/unpack README, so they require separate validation before using that extractor on them.
+
+
+## Read-only `.big.nx` trailer-table validation helper (2026-12-07)
+
+The Switch-specific `LANoireNX` README lists `props.big.nx` among the archives tested by its unpack/pack scripts. It describes a trailer-derived record table, 16-byte page alignment for data offsets, packed size plus optional raw size, and sidecar paths used for the output member names. Its Python unpacker writes extracted data and assumes a particular sequence of backwards table reads; the research branch does not run that mutating script on the user's dump.
+
+A safer helper, `scripts/la_noire_big_nx_table_validate.py`, was added instead. It:
+- reads only the final 32-bit table pointer and candidate record fields;
+- checks every field read and data extent against the archive size;
+- limits the backwards walk to the derived table boundary;
+- optionally compares computed member byte offsets with a supplied `.offsets.txt` sidecar;
+- prints a small number of rows and never extracts or writes archive members.
+
+Usage on Android/Termux for the documented comparison archive:
+
+```sh
+D="$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx"
+python3 scripts/la_noire_big_nx_table_validate.py "$D/props.big.nx" --sidecar "$D/props.big.nx.offsets.txt" --show 8
+```
+
+This is read-only and should be run only after confirming that both `props.big.nx` and its matching offsets sidecar exist in that directory. The parser must report zero sidecar mismatches before any extraction helper is considered. A sidecar row-count mismatch, invalid range, or nonzero mismatch means stop and investigate rather than bypass validation.
+
+This helper's unit tests use synthetic archives only. A passing CI run establishes its synthetic boundary checks, not that the upstream table assumptions have been validated against the user's actual `props.big.nx` bytes. Even a full match on `props.big.nx` would validate only the outer `.big.nx` member index/offset layer; it would not decode nested `.chunkpack.nx` payloads or establish shader data.

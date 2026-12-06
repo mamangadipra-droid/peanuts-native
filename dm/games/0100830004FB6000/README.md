@@ -233,3 +233,11 @@ This closes the dynamic-symbol question: L.A. Noire `main` imports the exact `gl
 
 Before enabling automatic Build-time capture, still determine how the current profile's shader map represents runtime capture and ensure the APK includes the Build/RuntimeShaders integration. Do not fabricate map rows. The dynamic-symbol result proves the host hook can intercept the import, not that the APK is already wired or a capture has run.
 
+## Runtime GLSLC capture hook staged in research branch (2026-12-07)
+
+The exact dynamic-symbol probe against the user's ExeFS returned `main imports glslcCompile = YES` and `subsdk0 defines glslcCompile = YES`. The existing research branch already contained `dm/host/hle_glslc.c`; it wraps the exact `glslcCompile` symbol and, when `DM_GLSLC_CAPTURE` is set, writes successful GLSLC output records (magic `0x19866891`, length at +0x44).
+
+The hook source has been annotated with the L.A. Noire symbol evidence. The `dm/host/Makefile` includes `$(wildcard hle_*.c)`, so `hle_glslc.c` is included without changing the source list. This is a host-side hook only. It does not establish that a generated APK contains it, that the user has installed such an APK, or that a capture has been performed. The automatic Build-time capture flow and a valid shader map remain separate requirements; do not create fake runtime shader-map rows.
+
+Next validation: build the project through its real build pipeline, confirm the host hook is compiled into the APK, run L.A. Noire in a controlled session, and verify both the log line indicating saved runtime GLSLC output and actual valid `.glslc` files before passing them to `shader_split.py`.
+

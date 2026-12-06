@@ -103,6 +103,8 @@ nxGames.each { g ->
     if (nxExperimental && g == '0100830004FB6000' && !new File(profileDir, 'game.tsv').getText('UTF-8').contains('NOT RELEASE-READY'))
         throw new GradleException("nxExperimentalGames: $g must retain its explicit non-release marker")
 }
+if (nxExperimental && nxGames.any { it != '0100830004FB6000' })
+    throw new GradleException('-PnxExperimentalGames currently accepts only 0100830004FB6000')
 def tsvRows = { String game, String key -> def t = new File(repo, "dm/games/$game/game.tsv"); t.isFile() ? t.readLines().findAll { it.startsWith(key + '\t') }.collect { it.split('\t') } : [] }
 // PEANUTS begin: game.tsv android_builds <version> ...: the builds of the profile this app builds and plays, when not all of them (Super Mario Bros. Wonder: 1.2.1 only).
 // The launcher then reads the others as any build the profile does not name ("Not one of this build's versions", Build anyway asks first). Without the key: every build row

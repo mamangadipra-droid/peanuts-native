@@ -45,7 +45,7 @@ class Games(unittest.TestCase):
         profile = REPO / 'dm/games' / title
         rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
         self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
-        self.assertTrue(any(row.startswith('build\\t') for row in rows))
+        self.assertTrue(any(row.startswith('build\t') for row in rows))
         self.assertFalse((profile / 'shader_map.tsv').exists())
         self.assertIn('NOT RELEASE-READY', rows[1])
 

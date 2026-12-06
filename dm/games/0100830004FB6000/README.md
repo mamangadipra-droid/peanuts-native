@@ -322,18 +322,40 @@ The RomFS evidence already on hand consists of the base game's `version.txt`, si
 Until the survey, provisional profile, shader generation, CI validation, and target-device launch/gameplay tests pass, keep L.A. Noire out of the release titles and Android `nxGames`. Do not fabricate `game.tsv` values or shader entries. Preserve Persona 5 and Persona 5 Strikers unchanged. Keep proprietary game archive payloads out of Git history.
 
 
-## Full RomFS manifest generated on Android (2026-12-06)
+## Full RomFS manifest generated and validated on Android (2026-12-06)
 
-The user generated and supplied `romfs_manifest.tsv` from the extracted base RomFS on Android using the repository helper `scripts/romfs_manifest.py`. The Termux run reported:
+The user generated and supplied `romfs_manifest.tsv` from the extracted base RomFS on Android using the repository helper `scripts/romfs_manifest.py`. Termux reported:
 
 - 80 regular files scanned.
-- 15,317,863,212 total file bytes (about 14.26 GiB).
+- 15,317,863,212 total file bytes.
 - Output path on the user's device: `/storage/emulated/0/Download/romfs_manifest.tsv`.
 
-The submitted TSV has the expected header `# path\tsize\tfirst_32_bytes_hex` and uses the repository's three-column format. It contains one `final/version.txt` record and 79 records under `final/nx/`. The version metadata entry is 71 bytes and begins with the bytes for `Date=20170916\r\nBranch=LAN_NX_Sta...`, consistent with the separately supplied `version.txt`. The listed filesystem includes the archive payloads, 8-byte `.marker` files and corresponding `.offsets.txt` files for the visible archive families.
+The submitted TSV is 7,316 bytes, has the exact header `# path\tsize\tfirst_32_bytes_hex`, and contains 80 data rows. A local validation of the submitted file found:
 
-This is the first complete machine-generated filesystem manifest for the extracted RomFS tree, rather than only screenshots and archive offset indexes. It records each file path, exact size and first 32 bytes, and is suitable as the RomFS manifest input to `dm/games/profile_guess.py`. It is still metadata only: no archive payload was uploaded to Git, and the TSV does not decode the proprietary archive contents.
+- 80 rows; 80 unique relative paths; no duplicate paths.
+- All rows have exactly three tab-separated fields.
+- All size fields are non-negative decimal integers.
+- Every header field is valid hexadecimal and contains exactly the number of bytes the helper can read: `min(file_size, 32)`.
+- 26 `.marker` files are 8 bytes each, so their header fields correctly contain 8 bytes (16 hex characters), not 32 bytes.
+- File-type counts: 27 `.nx` files, 26 `.marker` files, and 27 `.txt` files (26 offset indexes plus `version.txt`).
+- Total of the 80 recorded sizes is exactly 15,317,863,212 bytes, matching the Termux output.
 
-The terminal reported 80 records and 15,317,863,212 bytes. The TSV attachment is 7,316 bytes. Its contents were readable and its rows follow the expected schema. The manifest has not yet been paired with a local copy of the verified ExeFS modules inside the supported Mac survey environment, nor has the full `scripts/build_ipa_from_nsp.py --survey-only` report been generated. Therefore module imports/exports, provisional profile guesses, shader extraction, memory/heap behavior and runtime compatibility remain unvalidated.
+All paths begin with `final/`: one `final/version.txt` entry and 79 entries below `final/nx/`. The first 32 bytes of `version.txt` match the separately supplied build metadata prefix. This is a complete filesystem listing for the user's currently extracted RomFS tree, not merely the earlier screenshot and archive-index inventory.
 
-**Next step:** run the repository's survey using the user's actual extracted `base/exefs` and `base/romfs` in the supported development Mac environment. Preserve the confirmed base-only state; do not invent an update. Keep L.A. Noire research-only and excluded from release titles / Android `nxGames` until the survey, profile generation, checks and device launch/gameplay validation pass. Preserve the working Persona 5 and Persona 5 Strikers profiles. Do not commit the proprietary archive payloads or the user manifest unless a future repository task explicitly requires a small, non-sensitive derived report.
+### What this proves and what it does not
+
+The manifest is valid input for `dm/games/profile_guess.py`'s RomFS reader. It provides path, exact size and file-header bytes for all 80 files. It also establishes that the extracted tree the user scanned contains 15,317,863,212 bytes, including the large proprietary archive payloads.
+
+It does **not** decode the proprietary `.big.nx` payloads. The 26 marker files and 26 offset-index files are metadata companions, not shader binaries or decoded asset contents. The manifest alone cannot establish shader coverage, module load behavior, memory/heap values, patch offsets, successful launch or runtime compatibility. The file is not committed to Git; only the derived validation results are recorded here.
+
+### Next static profile analysis
+
+The repository's `dm/games/profile_guess.py` accepts exactly an ExeFS directory and a RomFS manifest as its two inputs. Its usage is:
+
+```sh
+python3 dm/games/profile_guess.py "<path-to-exefs>" "<path-to-romfs_manifest.tsv>"
+```
+
+This static probe reads the actual NSO modules and NPDM, extracts dynamic imports/exports and SDK/engine/API markers, then prints provisional module/memory/shader-related profile-key guesses. It requires the repository source tree (including `dm/tools`, `dm/host`, and relevant `dm/gfx` sources) and the Python `lz4` dependency. The user's phone now has Python 3.14 and the extracted `exefs/` and manifest in shared storage; the exact static probe can therefore be attempted on-device after obtaining the source subset and dependency. This probe is distinct from `scripts/build_ipa_from_nsp.py --survey-only`, whose complete survey/build workflow requires the repository's supported Mac development environment and additional dependencies.
+
+Do not turn the static guesses into a supported `game.tsv` until the complete survey, module rewriting, heap/address-region checks where needed, shader extraction/build, repository tests, and actual Android launch/gameplay validation have passed. Keep L.A. Noire out of release titles and Android `nxGames` meanwhile. Preserve working Persona 5 and Persona 5 Strikers unchanged.

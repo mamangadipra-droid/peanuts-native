@@ -473,3 +473,20 @@ The RefTextures sidecar diagnostic reported a 1,913,365-byte `reftextures_popula
 A new read-only helper `scripts/la_noire_archive_metadata.py` was added. It locates selected archives recursively and prints archive presence, size, first/last 32 bytes, final little-endian u32, and whether matching `.offsets.txt` / `.marker` sidecars exist with the first 128 bytes. It does not interpret the trailer, parse the table, extract members, or write to the dump. Its two synthetic tests passed as part of the 26-test L.A. Noire source regression workflow.
 
 Next test: use this helper on `reftextures_populated.big.nx`, `props.big.nx`, and `populated.bd.big.nx` to establish which binary files and marker files are actually present in the user's RomFS tree and record their raw trailer observations. Do not use the props parser on RefTextures/populated archives until an independently supported layout is identified.
+
+
+## RefTextures and archive-trailer observations (2026-12-07)
+
+The user's Android metadata probe returned these raw observations:
+
+| Archive | Size | Final little-endian u32 | Marker |
+| --- | ---: | ---: | --- |
+| `reftextures_populated.big.nx` | 404,799,372 bytes | `0xC` | `aba6f70a60d11700` |
+| `props.big.nx` | 490,363,732 bytes | `0x1b604` | `56a8e20be7cb1700` |
+| `populated.bd.big.nx` | 8,472,138,912 bytes | `0x11a50` | `4ed2ff0087d21700` |
+
+RefTextures `HEAD32` begins `73676573070004000000000010081000...`; `TAIL32` ends with the final four bytes `0c000000`. The `populated.bd.big.nx` header begins `ptM# 07 00 00 00...`; its tail has a final u32 of `0x11a50`. The different trailer values alone do not prove that the archives use different formats, but they are enough to prohibit reusing the props table parser without validation.
+
+The RefTextures sidecar is 1,913,365 bytes. Its first rows have the form `offset : intermediate/chunks/.../<name>.chunkpack.nx : textures/.../<name>.chunk.nx`. The row offsets include 0, 110,592, 112,496, 516,016 and 667,616. The corresponding archive exists at `romfs/final/nx/reftextures_populated.big.nx`, has size 404,799,372 bytes, and has an 8-byte marker sidecar. The first bytes of the RefTextures archive are ASCII `sges` followed by binary fields; do not assume the PTM parser or props table parser applies to the entire archive.
+
+A follow-up version of `scripts/la_noire_archive_metadata.py` also prints the full standalone marker contents for marker sidecars when an archive is absent, while continuing not to interpret the trailer. The next work is a read-only field-layout investigation for RefTextures that can correlate its row offsets with the binary header/trailer before defining any extractor.

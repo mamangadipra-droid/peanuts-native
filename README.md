@@ -36,7 +36,7 @@ too.
 
 <!-- PEANUTS begin: the Supported games table, written by peanuts/scripts/games_catalog.py from peanuts/games.tsv, peanuts/release-titles.txt and the profiles. Edit peanuts/games.tsv, not this table -->
 
-Peanuts Native 0.1.11 includes 153 games. The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
+Peanuts Native 0.1.11 includes 153 games, and 1 more is coming in 0.1.12 (marked in the table). The Companion column shows whether a game appears in the Eden Duo Companions catalog, and Brought by the community members who brought a game to Peanuts Native. Updates are shown as version numbers or numeric update IDs.
 
 | Game | Title ID | Game update | Companion | Brought by |
 |---|---|---|---|---|
@@ -131,6 +131,7 @@ Peanuts Native 0.1.11 includes 153 games. The Companion column shows whether a g
 | Paper Mario: The Thousand-Year Door | `0100ECD018EBE000` | 1.0.1 | No | <a href="https://github.com/Filip722"><img src="https://img.shields.io/badge/Filip722-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="Filip722"></a> |
 | Pepper Grinder | `0100B98019068000` | 1.0.4 | No | <a href="https://github.com/rossmessing"><img src="https://img.shields.io/badge/rossmessing-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="rossmessing"></a> |
 | Persona 5 Royal | `01005CA01580E000` | 1.0.2 | Yes |  |
+| Persona 5 Strikers (coming in 0.1.12) | `0100801011C3E000` | 1.0.0 | No |  |
 | PICROSS S | `0100BA0003EEA000` | 1.6.2 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |
 | PICROSS S GENESIS & Master System edition | `010089701567A000` | 1.1.0 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |
 | PICROSS S2 | `0100C9600A88E000` | 1.5.3 | No | <a href="https://github.com/zeedif"><img src="https://img.shields.io/badge/zeedif-181717?style=flat-square&logo=github&logoColor=white" style="vertical-align: middle;" alt="zeedif"></a> |

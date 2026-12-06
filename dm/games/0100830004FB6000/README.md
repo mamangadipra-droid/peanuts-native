@@ -722,3 +722,17 @@ The user successfully ran the survey-only step and shared the generated `0100830
 - Keep PR #20 draft and keep L.A. Noire out of the supported release catalogue until these gates pass.
 
 Next research gate: compare all six exact module build IDs and SDK 1_3_1 against the existing profile/build-ID registry; inspect the exact `glslcCompile` import/definition and how runtime capture is consumed by the Android host/build pipeline; then determine whether static shader outputs in `main` can be structurally delimited and validated. Do not manufacture shader-map rows from raw magic hits.
+
+
+## Profile-classifier source audit (2026-12-07)
+
+The survey's underlying facts were compared with the exact rules in `dm/games/profile_guess.py` and `scripts/build_ipa_from_nsp.py`:
+
+- The graphics classifier chooses NVN when the main module imports `nvnBootstrapLoader`, unless the main module qualifies as Vulkan or OpenGL. The survey's engine/API markers and report identify this title as NVN.
+- The runtime GLSLC rule requires all of: complete GLSL source(s) in main or source files in RomFS, `glslcCompile` imported by main, and a loaded module defining `glslcCompile`. The survey reports 22 GLSL sources in main and import/definition evidence in `subsdk0`.
+- The survey function computes this decision from the extracted module symbols and manifest, and emits a note that those shaders are compiled at runtime. The final build recomputes shader sources from its extraction, then runs the NVN split/build path and the GLSLC capture step when classified.
+- Therefore the source-level expected path is NVN + runtime GLSLC capture, with `subsdk0` retained as the compiler module if the import/export relationship survives the full loader analysis. This is a source audit against the repository classifier and the user's survey output; it is not a local execution of the classifier against the 14.27 GB user dump, nor proof of capture output validity.
+- The capture hook calls the original guest `glslcCompile` first and saves only successful outputs with expected GLSLC magic and a bounded length when `DM_GLSLC_CAPTURE` is set.
+- The Android `RuntimeShaders` implementation is in the codebase, but its automatic job path derives expected missing runtime shader counts and capture keys from a game's profile and shader map. Since L.A. Noire still has neither, the existing app flow is not yet available for this title without completing validated profile/map plumbing.
+
+This audit intentionally creates no `game.tsv`, no shader map, no runtime capture files, and no supported-title catalogue entry.

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Create the official survey tool's base/exefs + base/romfs layout using symlinks.
+"""Prepare a base/exefs + base/romfs survey layout for Android / Termux.
 
-The extracted dump stays untouched; no game files are copied or modified.
+Android shared storage does not reliably allow symlink creation. This helper
+copies the extracted ExeFS and RomFS trees into a private Termux work folder;
+the original dump is never modified.
+
 Usage:
   python3 scripts/la_noire_prepare_survey_layout.py "<title folder>"
   python3 scripts/la_noire_prepare_survey_layout.py "<title folder>" --output "$HOME/la-noire-survey"
@@ -9,21 +12,17 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import shutil
 from pathlib import Path
 
 
-def link_dir(source: Path, destination: Path) -> None:
+def copy_dir(source: Path, destination: Path) -> None:
     if not source.is_dir():
         raise SystemExit(f"[ERROR] source folder is missing: {source}")
-    destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() or destination.is_symlink():
-        try:
-            if destination.is_symlink() and destination.resolve() == source.resolve():
-                return
-        except OSError:
-            pass
-        raise SystemExit(f"[ERROR] destination already exists and is not our link: {destination}")
-    destination.symlink_to(source.resolve(), target_is_directory=True)
+        raise SystemExit(f"[ERROR] destination already exists; remove it or choose another output: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, destination, symlinks=False)
 
 
 def main() -> int:
@@ -32,7 +31,12 @@ def main() -> int:
     ap.add_argument(
         "--output",
         type=Path,
-        help="layout root (default: sibling <title folder>-survey-input)",
+        help="layout root (default: $HOME/la-noire-survey-input)",
+    )
+    ap.add_argument(
+        "--force",
+        action="store_true",
+        help="replace an existing output folder (only the output folder is removed)",
     )
     args = ap.parse_args()
 
@@ -40,28 +44,37 @@ def main() -> int:
     out = (
         args.output.expanduser().resolve()
         if args.output
-        else title.with_name(title.name + "-survey-input")
+        else (Path.home() / "la-noire-survey-input").resolve()
     )
     exefs = title / "exefs"
     romfs = title / "romfs"
 
     if out == title or title in out.parents:
-        raise SystemExit("[ERROR] output must be outside the original game folder to avoid modifying it")
+        raise SystemExit("[ERROR] output must be outside the original game folder")
     if out == out.parent or out in title.parents:
         raise SystemExit("[ERROR] output path is unsafe; choose a separate survey folder")
-    if out.exists() and not out.is_dir():
-        raise SystemExit(f"[ERROR] output path is not a directory: {out}")
+    if out.exists() and not args.force:
+        raise SystemExit(f"[ERROR] output already exists; use --force to replace the survey copy: {out}")
+    if out.exists() and args.force:
+        if out.is_symlink() or not out.is_dir():
+            raise SystemExit(f"[ERROR] refusing to replace non-directory output: {out}")
+        shutil.rmtree(out)
 
-    link_dir(exefs, out / "base" / "exefs")
-    link_dir(romfs, out / "base" / "romfs")
+    try:
+        copy_dir(exefs, out / "base" / "exefs")
+        copy_dir(romfs, out / "base" / "romfs")
+    except Exception:
+        if out.exists() and out.is_dir() and not out.is_symlink():
+            shutil.rmtree(out)
+        raise
 
     print("Survey input layout ready:")
-    print(f"  dump:   {title}")
-    print(f"  input:  {out}")
-    print(f"  exefs:  {(out / 'base' / 'exefs').resolve()}")
-    print(f"  romfs:  {(out / 'base' / 'romfs').resolve()}")
+    print(f"  original dump: {title}")
+    print(f"  survey copy:   {out}")
+    print(f"  ExeFS copy:    {out / 'base' / 'exefs'}")
+    print(f"  RomFS copy:    {out / 'base' / 'romfs'}")
     print()
-    print("No update or DLC was added. The survey will describe only this base dump.")
+    print("The original game dump was not modified. No update or DLC was added.")
     print("Next:")
     print(f"  python3 scripts/build_ipa_from_nsp.py '{out}' --survey-only")
     return 0

@@ -49,6 +49,19 @@ def inspect_ptm(data: bytes) -> dict:
             f"(file size 0x{len(data):x})"
         )
 
+    # A main-block offset equal to the first table byte means there are no
+    # pointer-list blocks in this member.
+    if main_block == HEADER_SIZE:
+        return {
+            "file_size": len(data),
+            "version": version,
+            "main_block_offset": main_block,
+            "pointer_block_count": 0,
+            "pointer_entries": 0,
+            "blocks": [],
+            "data_bytes_after_main_block": len(data) - main_block,
+        }
+
     cursor = HEADER_SIZE
     pointer_count = 0
     blocks = []

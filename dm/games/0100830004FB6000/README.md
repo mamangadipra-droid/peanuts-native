@@ -828,3 +828,10 @@ A follow-up review found that the identity-only provisional scaffold originally 
 The helper now rejects the survey unless it contains exact build IDs for all six required modules: `main`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, and `subsdk2`. A regression test covers missing module IDs. The helper remains intentionally non-buildable, writes only outside `dm/games`, and continues to omit `shader_map.tsv` as requested.
 
 This guard improves input completeness; it does not convert the scaffold into a runnable profile or establish Android compatibility. The original survey notes above remain the source of the known build IDs. Further profile generation still requires running the official classifier against the actual extracted ExeFS and RomFS manifest, then validating rewrite and runtime behavior.
+
+
+## Experimental Android profile scaffold (2026-12-07)
+
+A separate `game.tsv` is now present for a first packaging/loader experiment. Its known inputs are the surveyed main/module Build IDs, module set, `version.txt` RomFS marker, and classifier-derived memory values. The displayed build version is intentionally `UNVERIFIED`; the `v0` token is a provisional pack identifier only, not a claim that the dump is application version 1.0.0.
+
+`device_api` is intentionally omitted because the exact main-binary NVN API requirement has not been proven. No SDK patch rows, title-specific code patches, shader map, or shader binaries are fabricated. The profile is not release-ready and does not imply that the game will render. The next test should determine whether Gradle can compile the host and whether the on-device packer accepts the surveyed dump; any failures must be logged rather than hidden.

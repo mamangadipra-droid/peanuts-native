@@ -610,3 +610,41 @@ Conclusions:
 - These results do not identify the `sges` record payload, compression scheme, or shader representation.
 
 The regression test now checks that a synthetic pair of 32-byte `sges` records reports the next-index gap and signature, labels EOF separately, and leaves the archive bytes unchanged. The L.A. Noire workflow path filters now include the game-specific test directory, all `scripts/la_noire_*.py` helpers, the Android host source/config, and the title catalog files so follow-up parser/profile edits trigger the dedicated CI job.
+
+
+## Bring-up status and Android build gates (2026-12-07)
+
+This section separates the next deliverable from actual game support.
+
+### What can be run from the Android-only environment
+
+The user's Termux environment can run the read-only Python inventory/probe scripts, provided the repository checkout and extracted game dump remain on the phone. The documented survey helper copies `exefs/` and `romfs/` into a private folder with the flattened survey layout `base/exefs` and `base/romfs`. The original dump is left untouched. The repository's survey-only entry point is:
+
+```sh
+python3 scripts/build_ipa_from_nsp.py "$HOME/la-noire-survey-input" --survey-only
+```
+
+This path is not an APK build and does not prove compatibility. The main survey implementation reads the selected game's modules and RomFS manifest and writes a report in `<title ID>_survey/survey.md`. It may still require Python dependencies such as `lz4.block` and `capstone`; any missing dependency should be reported instead of bypassing survey checks.
+
+### Why the current app catalogue cannot be edited to add L.A. Noire yet
+
+`android/app/gradle.properties` defines `nxGames` as the release-supported title list. The Android Gradle build compiles hosts/runtime assets for those titles and requires each selected title's profile. This PR deliberately keeps `0100830004FB6000` out of `peanuts/release-titles.txt` and `nxGames` until its profile is real. Adding the ID alone would not make a working game build and can stop Gradle configuration/profile generation.
+
+### Android dev APK feasibility from CI
+
+The repository's phone-testing guide documents the APK's native on-device packer stage as `android/ondevice/build.sh`, then Gradle with `-PnxPackStage=<stage>`. That shell script is explicitly a zsh/Mac build script and requires an Android NDK plus several native tool outputs. The current GitHub Actions workflow `peanuts.yml` runs Linux tests and profile checks but does not build an Android APK or upload an APK artifact. No successful APK artifact was found in its current workflow run. Therefore a downloadable development APK has not been produced by this PR.
+
+A future CI APK job would need to be deliberately implemented on a Linux runner with the Android NDK, JDK/Gradle, and a Linux-compatible replacement for the zsh stage build; it must build only an already-supported test title or a generic host that has valid runtime profile data. It must not quietly add the L.A. Noire title ID to the public catalogue.
+
+### Technical completion gates for L.A. Noire
+
+1. Run survey-only on the structured dump and inspect its complete report.
+2. Identify the actual RefTextures `sges` v7 record schema from an authoritative parser/spec or corroborating binary examples. Current seven samples prove only that sidecar offsets land on `sges` magic/version 7; they do not establish field meaning.
+3. Safely extract representative indexed `.chunkpack.nx` / `.chunk.nx` members with validated boundaries and hashes.
+4. Identify shader source/container format and recover source files or valid runtime GLSLC captures. The three previously observed raw SPIR-V-magic hits were rejected by structural header checks.
+5. Confirm each source/build ID and derive complete `game.tsv` and shader tables with repository tools.
+6. Build a development APK through a validated Linux Android toolchain or a supported Mac build path, without publishing the title as supported.
+7. Install that APK on the user's Android phone, record logs, and test launch/menu/gameplay plus graphics and stability.
+8. Only after all gates pass: review the profile, add the title to supported/release lists, run all CI, and publish/merge through the normal project process.
+
+Current state remains research-only. No supported profile, decoded RefTextures payload, verified shader map, Android APK, or L.A. Noire runtime test has been produced by this investigation.

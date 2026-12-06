@@ -782,3 +782,8 @@ Repository-only validation currently completed on the latest tested commit `045c
 - The general `peanuts` workflow has not yet completed at the time of this checkpoint; its `peanuts/tests` step was still running. It must not be described as passed.
 
 Technical status remains incomplete by design: no title `game.tsv`, shader map, validated GLSLC capture outputs, Android APK for this title, or device gameplay test exists. The current universal APK workflow only builds the release catalogue and cannot validly include this title while its profile is missing. Keep this PR draft and the title excluded until the remaining technical gates are satisfied.
+
+
+## Follow-up diagnostic output correction (2026-12-07)
+
+A further review found the GLSLC probe still had escaped-tab literals in its `MODULE_DEFINE` and `MODULE_SKIP` diagnostic rows, while its main import/export summary used actual tab separators. Those remaining rows have been corrected to actual tab characters. This is a presentation-only correction; the previously captured symbol evidence remains unchanged. The latest regression workflow must be checked again before treating this script revision as validated.

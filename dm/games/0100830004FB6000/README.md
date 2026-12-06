@@ -432,3 +432,14 @@ The same inspection found `glslcCompile` defined by `subsdk0` and not by `main`,
 This is a **static inference from imports, exports and embedded string/signature counts**. It is not a captured runtime shader set and does not establish that all shader binaries are translated or render correctly on Android. The 6 GLSLC output signatures in the main module are not six independently validated complete game shaders; 22 source strings are not proof of full shader coverage.
 
 The user has stated that only an Android phone is available. Therefore, the supported Mac-host boot/capture step described by the project's build tooling cannot currently be performed by the user. Continue safe static research and code/CI review from Android, but do not fabricate a shader map, prewarm cache, memory measurement, or supported profile. If the project has a dedicated Android runtime diagnostic/capture route, it must be identified in repository code and verified before substituting it for the Mac workflow. Keep this game research-only until shader artifacts, profile validation and actual target-device gameplay tests exist.
+
+
+## Android-only development constraint and next safe milestone (2026-12-06)
+
+The user confirmed they have an Android phone only and no Mac. The static ExeFS/manifest analyses above were performed locally in Termux and are valid evidence, but they do not replace the repository's Mac-host shader capture and runtime survey.
+
+The symbol test establishes that the game's main module imports `nvnBootstrapLoader` and `glslcCompile`; `subsdk0` exports `glslcCompile`. The source-side `profile_guess.build_sources()` path requires scanning the actual RomFS and additional modules/archives, and its shader decision marks GLSLC runtime compilation for capture by booting the game in the Mac host. Merely importing `shader_sources()` or printing its function source on Android does not perform that capture.
+
+Do not falsely report a supported phone-only end-to-end build path. While remaining on Android, suitable next steps are static diagnostics only: save the complete NSO import/export report, list embedded GLSL source strings and GLSLC signatures from `main`, inspect the GLSLC module's exported entry points, and review whether the existing Android host has a verified runtime capture or diagnostic mechanism. Any new Android capture implementation would need an explicit design, code review and tests; do not assume the Mac-host capture can be substituted.
+
+Until those diagnostics lead to a tested shader pipeline, and the game is launched and exercised on the target phone, keep L.A. Noire out of `dm/games/<id>/game.tsv`, `peanuts/release-titles.txt`, and Android `nxGames`. Preserve Persona 5 and Persona 5 Strikers as-is.

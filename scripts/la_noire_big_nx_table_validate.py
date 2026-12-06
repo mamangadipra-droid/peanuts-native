@@ -65,15 +65,21 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path | None = None,
         # The upstream script reads three trailer-adjacent fields:
         # table start = trailer_value - 0xC; first record offset = trailer_value - 0xC;
         # first size fields begin 0x10 before trailer and records step back 0x14.
-        first_table_offset = table_offset - 0x0C
-        first_data_offset_field = first_table_offset - 0x04
-        first_raw_size_field = first_table_offset - 0x08
-        first_packed_size_field = first_table_offset - 0x0C
+        # Upstream offsets count down from the table pointer: the record
+        # fields are packed-size, raw-size, and page-offset at -0x10/-0x0C/-0x08,
+        # with the record start at table_pointer - 0x14.
+        first_table_offset = table_offset - RECORD_SIZE
+        first_packed_size_field = first_table_offset
+        first_raw_size_field = first_table_offset + 0x04
+        first_data_offset_field = first_table_offset + 0x08
 
-        if table_offset < 0x20 or table_offset >= size:
+        if table_offset < RECORD_SIZE or table_offset > size - TRAILER_SIZE:
             raise FormatError(f"trailer table pointer out of bounds: 0x{table_offset:x}")
-        if first_packed_size_field < 0:
-            raise FormatError("derived first record fields underflow")
+        table_start = table_offset - 0x0C
+        if table_start < 0 or table_start > size - 4:
+            raise FormatError("derived table start is outside archive")
+        if first_packed_size_field < 0 or first_data_offset_field + 4 > size:
+            raise FormatError("derived first record fields are outside archive")
 
         side_offsets = parse_sidecar(sidecar) if sidecar else None
         records: list[Record] = []
@@ -82,7 +88,11 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path | None = None,
         data_field = first_data_offset_field
         record_index = 0
 
-        while packed_field >= 0 and data_field + 4 <= size:
+        while packed_field >= 0 and packed_field >= table_start:
+            if raw_field + 4 > size or data_field + 4 > size:
+                raise FormatError(f"record #{record_index} fields run past EOF")
+            if packed_field + 0x0C > size:
+                raise FormatError(f"record #{record_index} fields are not fully present")
             if record_index >= max_records:
                 raise FormatError(f"record count exceeds safety cap ({max_records})")
 

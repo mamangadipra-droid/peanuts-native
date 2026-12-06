@@ -17,3 +17,27 @@ Status: research only; not yet a supported or launch-tested Peanuts Native profi
 - Generate and validate the profile package using the repository's normal profile tooling.
 
 ExeFS alone identifies the executable build and modules; it does not establish RomFS paths, shader coverage, memory requirements, or successful runtime compatibility. Do not add this title to `peanuts/release-titles.txt` or the public supported-games catalog until a complete profile is available and tested.
+
+## RomFS inventory observed from the supplied dump
+
+The user supplied screenshots of the RomFS root and `nx` directory. The root contains `nx` (79 items) and `version.txt` (71 bytes). The visible `version.txt` contents are:
+
+```
+Date=20170916
+Branch=LAN_NX_Stable
+Code=ac981736
+Data=13819
+Patch=0
+```
+
+Observed archive families in `nx` include `animationsets.big.nx`, `audio.big.nx`, `cases.big.nx`, `cases_1_1.big.nx`, `characters.big.nx`, `da.big.nx`, `dlc.*.big.nx`, `moviesfirstchunk.big.nx`, `out.wad.nx`, `populated.bd.big.nx`, `populated.lowlodenv.big.nx`, `populated.metasection.bd.big.nx`, `populated.navmesh.dev.big.nx`, `populated.roads.uber.dev.big.nx`, `props.big.nx`, `props.high.big.nx`, `reftextures_*.big.nx`, `shopfronts.big.nx`, `ui_streamed_textures.big.nx`, and `vehicles.big.nx`.
+
+The supplied `audio.big.nx.marker` was 8 bytes (`0bd5c42e43ca1700`); its offsets text was approximately 573 KB and contained audio chunk paths. The supplied `populated.bd.big.nx.marker` was 8 bytes (`4ed2ff0087d21700`); its offsets text was approximately 1.02 MiB and contained thousands of graphics2, physics, and scenecell entries. This confirms the presence of offset/marker metadata for these archives, not shader-cache coverage or successful execution.
+
+## Remaining validation
+
+- Confirm base-game and update version from installed application metadata; the PR's `1.0.0`/build identity must not be inferred from the RomFS date string alone.
+- Confirm the RomFS and ExeFS belong to the same title/update build.
+- Run on the target Peanuts Native build and record launch/menu/gameplay behavior and logs.
+- Determine memory/runtime settings empirically.
+- Generate and validate a real profile only after build identity and runtime results are established.

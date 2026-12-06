@@ -771,3 +771,14 @@ The user subsequently ran the repository's dynamic-symbol probe against the extr
 This closes the dynamic symbol cross-check gate: the game's main module imports the compiler function and the ExeFS module `subsdk0` supplies its definition. The evidence supports the existing source-level expectation that the NVN path uses runtime GLSLC compilation. It does not validate the binary capture hook on this title, prove a successful runtime shader output, or establish game compatibility.
 
 The probe was adjusted for its Termux execution path and now emits actual tab-separated diagnostic rows. The title remains research-only and excluded from release catalogues. The remaining gates are still the exact NVN SDK 1.3.1 ABI/API checks, shader payload/capture validation, a real game profile and shader map, an Android development build, and device launch/gameplay testing.
+
+
+## Completion checkpoint (2026-12-07)
+
+Repository-only validation currently completed on the latest tested commit `045cbe07ab9e1e71277e524532974a96299630b3`:
+- The dedicated L.A. Noire Android GLSLC workflow completed successfully and ran 39 tests, including all four dynamic-symbol probe unit tests.
+- The `protected-files` workflow completed successfully.
+- The workflow verifies the title remains excluded from `peanuts/release-titles.txt` and `android/app/gradle.properties`.
+- The general `peanuts` workflow has not yet completed at the time of this checkpoint; its `peanuts/tests` step was still running. It must not be described as passed.
+
+Technical status remains incomplete by design: no title `game.tsv`, shader map, validated GLSLC capture outputs, Android APK for this title, or device gameplay test exists. The current universal APK workflow only builds the release catalogue and cannot validly include this title while its profile is missing. Keep this PR draft and the title excluded until the remaining technical gates are satisfied.

@@ -61,3 +61,23 @@ The dump structure expected by the tool is a versioned folder with `base/` and o
 ## Next reproducible step
 
 Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Then preserve the 23 shader source files and their mapping to the original RomFS/archive locations. Do not add this title to the public game list or create a runnable profile until the survey, shader extraction, profile validation, and device launch tests all pass.
+
+## ExeFS inventory confirmed from user screenshot (2026-12-06)
+
+The user supplied a screenshot of the extracted `exefs` directory for title ID `0100830004FB6000`. The visible entries and displayed sizes were:
+
+| File | Displayed size |
+| --- | ---: |
+| `main` | 13.60 MB |
+| `main.npdm` | 1.44 KB |
+| `rtld` | 12.73 KB |
+| `sdk` | 2.89 MB |
+| `subsdk0` | 5.78 MB |
+| `subsdk1` | 769.24 KB |
+| `subsdk2` | 66.25 KB |
+
+This matches the previously recorded ExeFS filename inventory. The screenshot verifies the visible filenames and approximate file-manager sizes only; it does not provide the module bytes, hashes, SDK/API classification, shader source code, or build identity for every module. No shader extraction or runtime compatibility is established by this screenshot.
+
+## Current user-provided RomFS and ExeFS evidence boundary
+
+Screenshots show the user's extracted path ending in `romfs/final/nx` with archive families and companion `.marker` / `.offsets.txt` files, and the ExeFS directory listed above. The screenshots are directory listings, not archive contents. They do not establish which archive, if any, contains the 23 shader entries in the supplied TSV. Do not infer shader locations from archive names or sizes. The next reproducible step is to run the repository's survey/extraction tooling against the complete structured dump and inspect actual archive contents and module data; preserve the original files unchanged.

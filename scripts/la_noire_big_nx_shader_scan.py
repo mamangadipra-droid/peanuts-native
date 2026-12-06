@@ -24,91 +24,41 @@ SIGNATURES = (
 )
 DEFAULT_READ_SIZE = 256 * 1024
 MAX_READ_SIZE = 4 * 1024 * 1024
-ROW_RE = re.compile(
-    r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(?P<path>.+?)\s*$"
+ROW_PATTERNS = (
+    # Simple archive index: OFFSET :  : member path
+    re.compile(r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(?P<member>.+?)\s*$"),
+    # Packed archive index: OFFSET : outer container : inner member
+    re.compile(r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*(?P<container>[^:]+?)\s*:\s*(?P<member>.+?)\s*$"),
 )
 
 
-def sidecar_candidates(archive: pathlib.Path):
-    return (
-        archive.with_name(archive.name + ".offsets.txt"),
-        archive.with_name(archive.name + ".offsets"),
-        archive.with_name(archive.name + ".index.txt"),
-        archive.with_name(archive.name + ".marker"),
-        archive.with_suffix(".offsets.txt"),
-        archive.with_suffix(".offsets"),
-    )
-
-
-def diagnose_sidecars(archive: pathlib.Path):
-    print(f"ARCHIVE_FILE\t{archive.name}\tbytes={archive.stat().st_size}")
-    found = False
-    for candidate in sidecar_candidates(archive):
-        if not candidate.is_file():
+def parse_index_line(line):
+    for pattern in ROW_PATTERNS:
+        match = pattern.match(line)
+        if not match:
             continue
-        found = True
-        try:
-            size = candidate.stat().st_size
-            with candidate.open("rb") as fh:
-                head = fh.read(256)
-            print(
-                f"SIDECAR\t{candidate.name}\tbytes={size}\t"
-                f"first256_hex={head[:64].hex()}"
-            )
-            if candidate.name.endswith((".txt", ".offsets")):
-                preview = head.decode("utf-8", errors="replace").splitlines()
-                for line in preview[:5]:
-                    print(f"SIDECAR_LINE\t{line}")
-        except OSError as exc:
-            print(f"SIDECAR_ERROR\t{candidate.name}\t{exc}")
-    if not found:
-        print(f"NO_SIDECAR_MATCH\t{archive.name}")
-        parent = archive.parent
-        prefixes = (archive.name, archive.stem, archive.stem.replace(".big", ""))
-        try:
-            nearby = sorted(
-                p.name for p in parent.iterdir()
-                if any(prefix in p.name for prefix in prefixes)
-            )
-        except OSError as exc:
-            print(f"DIR_LIST_ERROR\t{exc}")
-        else:
-            for name in nearby[:80]:
-                print(f"NEARBY\t{name}")
+        raw_offset = match.group("offset")
+        offset = int(raw_offset, 16) if raw_offset.lower().startswith("0x") else int(raw_offset)
+        container = (match.groupdict().get("container") or "").strip()
+        member = match.group("member").strip()
+        return offset, container, member
+    return None
 
 
 def paired_offsets(archive: pathlib.Path):
-    candidates = sidecar_candidates(archive)
-    index = next(
-        (p for p in candidates if p.is_file() and not p.name.endswith(".marker")),
-        None,
-    )
-    if index is None:
-        marker = archive.with_name(archive.name + ".marker")
-        if marker.is_file():
-            try:
-                marker_data = marker.read_bytes()
-                print(
-                    f"MARKER_ONLY\t{marker.name}\tbytes={len(marker_data)}"
-                    f"\thex={marker_data[:32].hex()}"
-                )
-            except OSError as exc:
-                print(f"MARKER_READ_ERROR\t{marker.name}\t{exc}")
+    index = archive.with_name(archive.name + ".offsets.txt")
+    if not index.is_file():
         print(f"NO_TEXT_INDEX\t{archive.name}")
         return None, []
-
     rows = []
     try:
         with index.open("r", encoding="utf-8", errors="replace") as stream:
             for line_no, line in enumerate(stream, 1):
-                match = ROW_RE.match(line)
-                if not match:
+                parsed = parse_index_line(line)
+                if parsed is None:
                     continue
-                token = match.group("offset")
-                offset = int(token, 16) if token.lower().startswith("0x") else int(token)
-                member = match.group("path").strip()
-                if member:
-                    rows.append((offset, member, line_no))
+                offset, container, member = parsed
+                rows.append((offset, container, member, line_no))
     except OSError as exc:
         print(f"INDEX_READ_ERROR\t{index.name}\t{exc}", file=sys.stderr)
         return index, []
@@ -120,7 +70,7 @@ def scan_one(archive, root, members, start, read_size):
     if index is None:
         return collections.Counter(), []
     size = archive.stat().st_size
-    valid = [(off, name, line) for off, name, line in rows if 0 <= off < size]
+    valid = [(off, container, member, line) for off, container, member, line in rows if 0 <= off < size]
     selected = valid[start:] if members == 0 else valid[start:start + members]
     counts = collections.Counter()
     hits = []
@@ -131,7 +81,7 @@ def scan_one(archive, root, members, start, read_size):
         flush=True,
     )
     with archive.open("rb") as stream:
-        for number, (offset, member, line_no) in enumerate(selected, 1):
+        for number, (offset, container, member, line_no) in enumerate(selected, 1):
             stream.seek(offset)
             data = stream.read(min(read_size, size - offset))
             counts["scanned_members"] += 1

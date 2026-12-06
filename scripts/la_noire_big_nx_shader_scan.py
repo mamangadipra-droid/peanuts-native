@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Low-memory read-only inventory and shader-marker scan for L.A. Noire .big.nx archives.
+"""Low-memory, read-only inventory and candidate shader marker scan.
 
-The offsets files use rows like:
-  0 :  : intermediate/chunks/animation/example.animset.chunk.nx
+Reads index rows in the observed format:
+  OFFSET :  : member/path.chunk.nx
 
-This tool only inventories and checks a small prefix at each indexed member offset.
-It does NOT decompress .chunk.nx members or build shader_map.tsv.
+Scans a bounded number of entries and a bounded prefix at each offset.
+This is not a .chunk.nx decompressor and does not generate shader_map.tsv.
 """
 from __future__ import annotations
 
@@ -21,11 +21,12 @@ SIGNATURES = (
     (b"BAHS", "BAHS"),
     (bytes.fromhex("03022307"), "SPIR-V"),
 )
-# Read only a small prefix per member to keep RAM and I/O low on Android.
-READ_SIZE = 256 * 1024
+DEFAULT_READ_SIZE = 256 * 1024
+MAX_READ_SIZE = 4 * 1024 * 1024
 MAX_REPORT = 500
+
 ROW_RE = re.compile(
-    r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(?P<path>.+?)\s*$"
+    r"^\\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*:\\s*(?P<path>.+?)\\s*$"
 )
 
 
@@ -46,7 +47,7 @@ def paired_offsets(archive: pathlib.Path):
                 if member:
                     rows.append((offset, member, line_no))
     except OSError as exc:
-        print(f"INDEX_READ_ERROR\t{index.name}\t{exc}", file=sys.stderr)
+        print(f"INDEX_READ_ERROR\\t{index.name}\\t{exc}", file=sys.stderr)
         return index, []
     return index, rows
 
@@ -109,25 +110,36 @@ def scan_archive(
     counts["valid_offsets"] += len(valid)
     return counts, hits
 
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan only the named .big.nx archive")
-    parser.add_argument("--start-member", type=int, default=0,
-                        help="Zero-based starting row within each archive")
-    parser.add_argument("--max-members", type=int, default=2000,
-                        help="Maximum members per archive; use 0 for all (default: 2000)")
-    parser.add_argument("--read-size", type=int, default=READ_SIZE,
-                        help="Bytes read at each member offset (default: 262144)")
+    parser.add_argument(
+        "--start-member", type=int, default=0,
+        help="Zero-based starting row within each archive"
+    )
+    parser.add_argument(
+        "--max-members", type=int, default=2000,
+        help="Maximum members per archive; use 0 for all (default: 2000)"
+    )
+    parser.add_argument(
+        "--read-size", type=int, default=DEFAULT_READ_SIZE,
+        help="Bytes read at each member offset"
+    )
     args = parser.parse_args()
 
-    if args.read_size < 64 or args.read_size > 4 * 1024 * 1024:
-        parser.error("--read-size must be between 64 and 4194304")
-    global_read_size = args.read_size
+    if args.read_size < 64 or args.read_size > MAX_READ_SIZE:
+        parser.error(f"--read-size must be between 64 and {MAX_READ_SIZE}")
+    if args.start_member < 0:
+        parser.error("--start-member cannot be negative")
+    if args.max_members < 0:
+        parser.error("--max-members cannot be negative")
 
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
         parser.error(f"not a directory: {root}")
+
     archives = sorted(p for p in root.rglob("*.big.nx") if p.is_file())
     if args.archive:
         archives = [p for p in archives if p.name == args.archive]
@@ -138,8 +150,9 @@ def main():
 
     max_members = None if args.max_members == 0 else args.max_members
     print("L.A. NOIRE .BIG.NX LOW-MEMORY SHADER MARKER SCAN — READ ONLY")
-    print(f"root\t{root}")
-    print(f"archives\t{len(archives)}")
+    print(f"root\\t{root}")
+    print(f"archives\\t{len(archives)}")
+
     totals = collections.Counter()
     reports = []
     for archive in archives:
@@ -149,18 +162,18 @@ def main():
         totals.update(counts)
         reports.extend(hits)
 
-    print("\nSUMMARY")
+    print("\\nSUMMARY")
     for key, value in sorted(totals.items()):
-        print(f"{key}\t{value}")
-    print("\nSIGNATURE_HITS\tARCHIVE\tMEMBER_OFFSET\tFORMAT\tSIGNATURE_OFFSET\tINDEX_MEMBER\tINDEX_LINE")
+        print(f"{key}\\t{value}")
+    print("\\nSIGNATURE_HITS\\tARCHIVE\\tMEMBER_OFFSET\\tFORMAT\\tSIGNATURE_OFFSET\\tINDEX_MEMBER\\tINDEX_LINE")
     for row in reports[:MAX_REPORT]:
-        print("\t".join(map(str, row)))
+        print("\\t".join(map(str, row)))
     if len(reports) > MAX_REPORT:
-        print(f"TRUNCATED\t{len(reports) - MAX_REPORT} additional hits")
-    print("LIMITATIONS\tA marker hit is only a candidate, not proof of a standalone shader.")
-    print("LIMITATIONS\tThis scan does not decompress .chunk.nx or generate shader_map.tsv.")
-    print("LIMITATIONS\tThe default scans at most 2000 indexed members per archive.")
-    print("LIMITATIONS\tNo hit does not prove shaders are absent.")
+        print(f"TRUNCATED\\t{len(reports) - MAX_REPORT} additional hits")
+    print("LIMITATIONS\\tA marker hit is only a candidate, not proof of a standalone shader.")
+    print("LIMITATIONS\\tThis scan does not decompress .chunk.nx or generate shader_map.tsv.")
+    print("LIMITATIONS\\tThe default scans at most 2000 indexed members per archive.")
+    print("LIMITATIONS\\tNo hit does not prove shaders are absent.")
 
 
 if __name__ == "__main__":

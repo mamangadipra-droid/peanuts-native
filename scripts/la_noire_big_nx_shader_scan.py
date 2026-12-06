@@ -51,24 +51,34 @@ def paired_offsets(archive: pathlib.Path):
     return index, rows
 
 
-def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None, read_size: int, start_member: int):
+def scan_archive(
+    archive: pathlib.Path,
+    root: pathlib.Path,
+    max_members: int | None,
+    read_size: int,
+    start_member: int,
+):
     index, rows = paired_offsets(archive)
     if index is None:
-        print(f"NO_INDEX\t{archive.relative_to(root)}")
+        print(f"NO_INDEX\\t{archive.relative_to(root)}")
         return collections.Counter(), []
+
     try:
         size = archive.stat().st_size
     except OSError as exc:
-        print(f"ARCHIVE_STAT_ERROR\t{archive.name}\t{exc}")
+        print(f"ARCHIVE_STAT_ERROR\\t{archive.name}\\t{exc}")
         return collections.Counter(), []
 
     valid = [(off, member, line) for off, member, line in rows if 0 <= off < size]
-    start_member = max(0, start_member)\n    selected = valid[start_member:] if max_members is None else valid[start_member:start_member + max_members]
+    start_at = max(0, start_member)
+    selected = valid[start_at:] if max_members is None else valid[start_at:start_at + max_members]
     counts = collections.Counter()
     hits = []
+
     print(
-        f"ARCHIVE\t{archive.relative_to(root)}\tbytes={size}\t"
-        f"index_rows={len(rows)}\tvalid_offsets={len(valid)}\tscanned={len(selected)}",
+        f"ARCHIVE\\t{archive.relative_to(root)}\\tbytes={size}\\t"
+        f"index_rows={len(rows)}\\tvalid_offsets={len(valid)}\\t"
+        f"start_member={start_at}\\tscanned={len(selected)}",
         flush=True,
     )
 
@@ -79,31 +89,33 @@ def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | N
                 data = stream.read(min(read_size, size - offset))
                 counts["scanned_members"] += 1
                 for signature, name in SIGNATURES:
-                    pos = data.find(signature)
-                    if pos >= 0:
+                    position = data.find(signature)
+                    if position >= 0:
                         hits.append((
                             archive.relative_to(root).as_posix(),
-                            offset, name, pos, member, line_no
+                            offset, name, position, member, line_no
                         ))
                         counts[name] += 1
                         break
                 if number % 1000 == 0:
                     print(
-                        f"PROGRESS\t{archive.name}\t{number}/{len(selected)}",
+                        f"PROGRESS\\t{archive.name}\\t{number}/{len(selected)}",
                         flush=True,
                     )
     except OSError as exc:
-        print(f"ARCHIVE_READ_ERROR\t{archive.name}\t{exc}")
+        print(f"ARCHIVE_READ_ERROR\\t{archive.name}\\t{exc}")
+
     counts["indexed_rows"] += len(rows)
     counts["valid_offsets"] += len(valid)
     return counts, hits
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan only the named .big.nx archive")
-    parser.add_argument("--start-member", type=int, default=0,\n                        help="Zero-based starting row within each archive")\n    parser.add_argument("--max-members", type=int, default=2000,
+    parser.add_argument("--start-member", type=int, default=0,\n                        help="Zero-based starting row within each archive")\n    parser.add_argument("--start-member", type=int, default=0,
+                        help="Zero-based starting row within each archive")
+    parser.add_argument("--max-members", type=int, default=2000,
                         help="Maximum members per archive; use 0 for all (default: 2000)")
     parser.add_argument("--read-size", type=int, default=READ_SIZE,
                         help="Bytes read at each member offset (default: 262144)")

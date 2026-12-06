@@ -51,3 +51,47 @@ The dump structure expected by the tool is a versioned folder with `base/` and o
 ## Next reproducible step
 
 Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Do not infer shader tables, memory constants, fixed patch addresses, or supported status from the partial inventory. Continue to profile bring-up and actual device testing only after the survey report is available.
+
+## Survey-only results supplied on 2026-12-07
+
+A fresh `scripts/build_ipa_from_nsp.py <dump> --survey-only` run completed successfully on the user's Termux device. The survey wrote a report at `0100830004FB6000_survey/survey.md` (8.7 KB). No game files were written by this survey-only pass.
+
+### Confirmed executable and SDK facts
+
+- Main NSO build ID: `ea92897a5be7ae42838b00eeb7a63415`.
+- Other module build IDs:
+  - `rtld`: `9d59969f4f93db2ffea727e959f69990`
+  - `sdk`: `69eb4c1f08de11d8f4e9bbfb596b8472`
+  - `subsdk0` (GLSLC): `c088cd66c9ca894455dbb31cb9ecb92d`
+  - `subsdk1` (NintendoSDK_NVN): `307c150782376a71627df9307a618005`
+  - `subsdk2` (nn::sf): `46359884e57ca335974c8c2c3bec549f`
+- SDK is `1_3_1`; components are `NintendoSDK_NVN-1_3_1` and `NintendoSdk_nnSdk-1_3_1`.
+- Main markers include NVN and Havok; FMOD is also present.
+- RomFS inventory: 80 files, 14.27 GB, under `final/nx` (79 files) and `final` (1 file). Reported extensions: 27 `.txt`, 27 `.nx`, and 26 `.marker` files.
+- The game uses NVN (main and subsdk1), and the report confirms 22 GLSL sources in main with `glslcCompile` called from `subsdk0`. This indicates runtime GLSL compilation and requires shader capture/validation in the Mac host; the existence of GLSL sources is not proof that all runtime shader variants have been captured.
+- Main contains six GLSLC output magics (`0x19866891`); whether each is a complete compiler output must be determined by the shader split tooling rather than assumed.
+
+### Runtime / host compatibility risks indicated by the survey
+
+- The report's provisional load set is `main subsdk0 subsdk1 subsdk2 sdk`, in that order after main. This is a provisional guess, not a tested loader configuration.
+- Main imports 356 symbols not imported by the comparison title used by the survey. Large areas include `nn::audio` (46), `nn::socket` (28), `nn::fs` (26), `nn::hid` (20), `nn::ssl` (19), `nn::oe` (14), `nn::account` (12), `nn::friends` (10), and `nn::sf` (10). These counts identify areas to investigate; they do not mean all 356 need new host hooks. Determine which calls reach unsupported services from runtime logs/backtraces, then implement only required public entry-point hooks.
+- The SDK census reports SVC #1–#0x2b (with gaps), #0x2f–#0x33, #0x3c, #0x40–#0x45, and #0x4d–#0x7f among the SDK module's SVC sites. Confirm actual rewrite coverage and the semantics of any unhandled SVC before considering boot compatibility.
+- The instruction census recorded x18 use in all modules, plus SDK accesses to `TPIDRRO_EL0`, `TPIDR_EL0`, and `CNTPCT_EL0`. Run the actual NSO rewriter and compare its output counts with the census before host bring-up.
+- The survey estimates `mem_reserve=0x100000000`, `mem_alias=0x10000000`, `mem_stack=0x10000000`, and `app_pool=0xCD500000`. These are provisional profile guesses. Validate the heap and memory behavior through the documented Mac bring-up loop; do not treat these values as measured device requirements.
+- The NPDM reports 0 MB system resource. The survey interprets this as virtual address memory disabled; keep this distinction when evaluating memory layout.
+
+### Important SDK-specific caution
+
+This game uses Nintendo SDK 1.3.1, not SDK 16. Do not copy modern NVN object sizes, service layouts, or API assumptions from newer games. Follow `docs/reference/nvn-objects.md` and verify each relevant guest/host object layout against this SDK's headers or disassembly. Also inspect the actual NVN API version queried by the game and whether the host's reported version passes its check.
+
+### Next validation steps (not yet performed)
+
+1. Confirm the exact base game and update identity, and verify the supplied ExeFS and RomFS belong to the same build. The survey correctly reports the display version as unknown because a dump folder alone has no control metadata.
+2. Run `patch_nso.py` on every provisional module and compare the rewrite results with `insn_census.py`; resolve any unsupported system-register or SVC sites before attempting boot.
+3. Inspect the NVN loader and the functions the game actually calls. Compare the requested NVN entry points and API version against the host, with SDK 1.3.1 layouts checked individually.
+4. Complete a Mac host bring-up first. Capture runtime GLSLC shaders, inspect `[RED]` / `UNIMPL` messages and crash backtraces, and test the title menu and gameplay. Use the symptoms/reference docs for each failure.
+5. Measure memory, module loading, audio, input, file-system and service behavior from runtime logs. Do not infer success from the static import list.
+6. Only after those checks, create and validate `game.tsv` and the normal game profile. Keep the title out of the public supported-games catalog until a complete profile is launch-tested.
+
+This section records the supplied survey output only. It does not establish that L.A. Noire boots, renders correctly, plays audio, or is supported by Peanuts Native.
+

@@ -188,3 +188,17 @@ The sampled offsets are from rows labelled as graphics `.pvscell.chunk.nx` membe
 
 A repository code search for the ASCII marker `ptM#`, its hex form `74744d23`, and the path terms `graphics.pvscell.chunk.nx` / `pvscell` returned no matches on the indexed code search. Thus the magic is not currently documented in this repository branch. Next work should inspect additional controlled header fields and locate a reliable format definition or corroborating parser before implementing a decoder. Avoid guessing LZ4/zstd/zlib or writing decompression based only on these bytes.
 
+## Additional ExeFS GLSLC / NVN string observations (2026-12-07)
+
+The user ran the following read-only string searches on the supplied extracted ExeFS files:
+
+- `main`: `strings | grep -Ei 'glslc|shader|nvn|spir.?v'` returned multiple GLSLC/NVN-related entries, including a build-path string ending in `/glslc.nss`, `_Z13GLSLCAllocatemms`, and several NVN-related strings.
+- `subsdk0`: returned `glslc`, `glslcCompilePreSpecialize`, `shaderType: vertex`, `SPIR-V`, `GLSLC build version`, and related compiler messages.
+- `subsdk1`: returned NVN-related strings including `nvnBootstrapLoad`, `ShaderCacheInitSize`, and `SDK_NVN-1_3_1-Release`.
+- `subsdk2`: no matching lines were shown in the user's output.
+- A narrower earlier `grep -a -o 'glslcCompile' main` returned 0, while `subsdk0` returned `glslc` and `glslcCompilePreSpecialize`. These results are compatible: the exact literal `glslcCompile` was not printed from `main`, while broader strings do show a GLSLC/NVN implementation and an allocation symbol.
+
+Interpretation boundary: the evidence confirms GLSLC/NVN-related strings and compiler implementation markers in the supplied ExeFS. It does **not** by itself prove the game calls the host hook symbol `glslcCompile`, identify a usable call site, establish any shader output was captured, or establish a shader map. `glslcCompilePreSpecialize` is a distinct symbol and must not be renamed or assumed equivalent to `glslcCompile`.
+
+The Android runtime-capture path found in the feature branch `feature/la-noire-glslc-capture-android` only attempts capture when the packaged profile `shader_map.tsv` contains rows whose source column begins `/glslc_capture/`. This research branch still has no validated L.A. Noire `game.tsv` / `shader_map.tsv` profile. Do not switch on runtime capture by inventing such rows. The next technical step is to locate the call path or import/relocation relationship for `glslcCompilePreSpecialize` / GLSLC interface in `main` and `subsdk0`, then determine the actual host HLE interface and validate it in a controlled build.
+

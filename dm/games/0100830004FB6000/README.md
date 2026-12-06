@@ -802,3 +802,21 @@ The latest repository head is `5ef07257117441734a6250e778adb0522e065c99`.
 - The separate `tests` workflow and Python lint workflow were skipped by their configured conditions for this research-branch PR. Mac/iOS-specific jobs were also skipped; this repository validation did not produce an Android APK.
 
 The PR remains research-only and draft. No validated title profile, shader map, runtime capture, Android installation, or device gameplay result has been produced. The title must remain excluded from release catalogues until those technical and device-validation gates are complete.
+
+## Updated requested scope: Android APK bring-up and game.tsv (2026-12-07)
+
+The user explicitly chose to defer `shader_map.tsv` creation and asked to add L.A. Noire to the Android Peanuts APK for a device trial. This is recorded as the target, but it does not waive the Android host/profile contract.
+
+- The Android Gradle build checks that every title ID supplied via `nxGames` has a registered `dm/games/<title ID>/game.tsv`. A title ID alone is insufficient: the host is compiled with the selected game's profile, and the on-device packer also reads the profile's builds and runtime tables.
+- Do not add `0100830004FB6000` to `peanuts/release-titles.txt`, the default `nxGames` property, or a release build until a buildable game profile exists.
+- The repository has no uploaded `survey.md`, `romfs_manifest.tsv`, or raw ExeFS files for this title. The survey and module findings are presently in user-provided outputs/screenshots and this README only. Thus the repository's official `profile_guess.py` cannot yet be run against the complete actual data from the repository.
+- A conservative helper `scripts/la_noire_make_provisional_profile.py` and unit tests have been added. It writes an identity-only provisional scaffold outside `dm/games`; it does not emit a runnable `game.tsv`, shader map, or build-ready profile, and intentionally reports `BUILD_READY=NO`.
+- The dedicated L.A. Noire workflow passed on commit `02f5efea43fec66399eac01481589ad4bc416d3f`, including the new scaffold regression tests and the guard that keeps the title out of the supported catalogue. This is source/test validation only, not an APK build.
+
+Remaining requirements before an Android bring-up APK can be built with this title:
+1. Bring the complete survey/extraction into a reproducible folder and run `profile_guess.py` using the actual ExeFS and RomFS manifest.
+2. Verify the exact NVN API/ABI and any required SDK compatibility changes; SDK 1.3.1 alone does not determine `device_api`.
+3. Complete the minimum runtime profile keys and confirm the module list. Defer shader-map generation as requested, but do not invent any map rows or falsely label the profile ready.
+4. Add an explicit, non-release Android bring-up configuration only after the host/runtime profile contract is met, then build and install that APK and test launch/gameplay on the user's Android device.
+
+No L.A. Noire APK was produced by these source checks. Keep PR #20 draft and L.A. Noire excluded from the public supported-title catalogue.

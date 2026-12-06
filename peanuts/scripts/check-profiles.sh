@@ -9,16 +9,17 @@
 # phone for a check that only ever needs to run once, at build time. This script replaces it: no runtime cost, and it catches a mismatch before an APK
 # ships instead of after.
 #
-# For each title given on the command line, or (with none) every profile under dm/games/, compares dm/games/<id>/game.tsv's `package` line against the
-# highest version among its `build` rows. Prints one OK/MISMATCH line per title; exits non-zero if any title mismatches, has no `package` line, or has
-# no `build` rows.
+# For each title given on the command line, or (with none) each registered release profile in peanuts/release-titles.txt, compares
+# dm/games/<id>/game.tsv's `package` line against the highest version among its `build` rows. Research-only folders (which have a README
+# but no game.tsv) are not profiles and are not checked. An explicitly requested title is still checked and fails if its game.tsv is missing.
+# Prints one OK/MISMATCH line per checked title; exits non-zero if any release profile mismatches or lacks required version rows.
 #
 # Found in review (round 4): the default used to be android/app/gradle.properties' `nxGames`, which then held Banana Native's own Switch 2
 # defaults, not the titles the Peanuts APK is actually built with (those come from -PnxGames=... at build time, which this script has no way to read
 # without invoking Gradle; since 2026-11-26 `nxGames` is peanuts/release-titles.txt, Switch 1 only). Checking every dm/games/<id> profile is both simpler and strictly more thorough -- it is what the round-3 run already did
 # by hand (131 OK) -- and never misses a title just because it is not (yet, or ever) one of the ones a particular APK build happens to include.
 #
-# usage: check-profiles.sh [title ID ...]   -- with no arguments, checks every dm/games/<16 hex digit> directory
+# usage: check-profiles.sh [title ID ...]   -- with no arguments, checks every title in peanuts/release-titles.txt
 
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -28,9 +29,9 @@ checked=0
 
 titles="$*"
 if [ -z "$titles" ]; then
-    titles="$(ls dm/games | grep -E '^[0-9A-Fa-f]{16}$')"
+    titles="$(cat peanuts/release-titles.txt)"
     if [ -z "$titles" ]; then
-        echo "check-profiles.sh: no dm/games/<16 hex digit> directories found, and no title IDs given on the command line" >&2
+        echo "check-profiles.sh: no release titles in peanuts/release-titles.txt" >&2
         exit 1
     fi
 fi

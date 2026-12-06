@@ -206,3 +206,38 @@ This gives us useful evidence about the archive layout and candidate asset conta
 The user supplied `props.high.big.nx.offsets.txt`, a text index containing byte offsets and internal asset paths for `intermediate/chunks/props/...` entries. The visible beginning includes burnt props, animated props, blood effects, case props, clues, bonus novels/badges/film reels, and other prop assets. It is an offsets/path index for the high-detail props archive, not the `props.high.big.nx` archive payload itself.
 
 This file is useful as a machine-readable asset-path inventory and can help map asset names to archive positions. It does not expose the asset bytes, shader binaries/cache, executable module imports, NPDM settings, or application profile parameters. Therefore it is additional RomFS metadata evidence, but it does not complete the RomFS survey or justify creating `game.tsv`, shader tables, memory values, or a supported-game entry. Keep L.A. Noire research-only. Continue by collecting the remaining complete archive indexes/markers or, preferably, a full RomFS manifest and selected actual archive payloads for format-aware inspection.
+
+
+
+### Detailed analysis: supplied props.high.big.nx.offsets.txt (2026-12-06)
+
+The supplied file is 93,860 bytes and contains 985 non-empty lines. All 985 lines match the observed three-column text format (decimal offset, empty middle field, internal asset path). The parsed offsets are unique and the paths are unique; no malformed lines or duplicate offsets were found in this file.
+
+Observed range:
+- First record: offset 0 — `intermediate/chunks/props/arson/inspectable/torch_01_burnt.high_lod.chunk.nx`
+- Last record: offset 271,450,112 — `intermediate/chunks/props/telephones/residential_wall_phone.high_lod.chunk.nx`
+- The highest recorded offset is 271,450,112 bytes (approximately 258.7 MiB). This is a record position, not a measured archive size or a verified asset length.
+
+Entries by top-level category under `intermediate/chunks/props/`:
+| Category | Entries |
+|---|---:|
+| `clues` | 538 |
+| `inspectable_props` | 301 |
+| `bonus_film_reels` | 51 |
+| `blood` | 37 |
+| `arson` | 20 |
+| `telephones` | 9 |
+| `bonus_novels` | 8 |
+| `case_props` | 6 |
+| Other named categories | 15 |
+| **Total** | **985** |
+
+The index therefore contains 839 clue/inspectable-prop paths combined, plus bonus media, blood effects, arson evidence, telephones, and other props. Examples include case clues and documents, film reels, medical/office/kitchen objects, tools, phones, and environmental props. These are path/name classifications only; the file does not decode or verify the referenced assets.
+
+Interpretation and limitations:
+- The offset values provide positions associated with entries in the `props.high.big.nx` archive index. Because this text file has no asset lengths or payload bytes, the offsets alone cannot reconstruct or validate the archive contents.
+- This is not a shader cache, GPU pipeline database, executable module table, or `game.tsv` profile.
+- The listing does not prove that the archive belongs to the exact same application build as the supplied ExeFS; package/build pairing still needs verification.
+- Do not infer RAM limits, module load order, FPS patches, shader groups, or launch compatibility from these asset paths.
+
+This is stronger evidence than the previous screenshot-only inventory: it is a complete, machine-readable path/offset listing for this one archive, with 985 unique entries. It remains only one archive's index, not a complete RomFS manifest or the actual archive payload. L.A. Noire remains research-only and must not be promoted to the supported catalog until the real profile is generated, validated, and device-tested.

@@ -1,0 +1,33 @@
+# Experimental L.A. Noire profile scaffold for Android bring-up.
+# NOT RELEASE-READY. Build identity and module set use the surveyed ExeFS data.
+# The user's classifier output supplied memory guesses; device_api is unverified.
+# No shader_map.tsv is supplied. This profile is only to let the build/loader path be tested.
+# Do not add this title to the public release catalogue until profile, shaders and gameplay are validated.
+
+# ---- Identity ----
+title_id	0100830004FB6000
+program_id	0100830004FB6000
+name	L.A. Noire
+ipa	LANoire-Experimental
+
+# ---- Versions ----
+# Version label is provisional; RomFS version.txt alone is not an application version.
+# Main NSO build ID is verified from the user's ExeFS survey.
+build	v0	UNVERIFIED	main=ea92897a5be7ae42838b00eeb7a63415	rtld=9d59969f4f93db2ffea727e959f69990	sdk=69eb4c1f08de11d8f4e9bbfb596b8472	subsdk0=c088cd66c9ca894455dbb31cb9ecb92d	subsdk1=307c150782376a71627df9307a618005	subsdk2=46359884e57ca335974c8c2c3bec549f
+package	v0
+
+# ---- Files ----
+modules	main subsdk0 subsdk1 subsdk2 sdk
+romfs_marker	version.txt
+
+# ---- Memory: classifier guesses; not device-tested ----
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+
+# ---- NVN / shader status ----
+# device_api intentionally omitted: actual main-binary NVN API requirement is not proven.
+# Shader map intentionally absent; runtime GLSLC capture still requires development capture integration.
+shader_note	Runtime GLSLC expected; no validated shader map/capture yet

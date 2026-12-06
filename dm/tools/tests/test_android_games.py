@@ -38,6 +38,18 @@ class Games(unittest.TestCase):
         self.assertNotIn('\nnxGame=', '\n' + PROPS.read_text(encoding='utf-8'))
 
 
+    def test_l_a_noire_experimental_profile_is_not_in_release_default(self):
+        title = '0100830004FB6000'
+        self.assertNotIn(title, default_games())
+        self.assertNotIn(title, release_titles())
+        profile = REPO / 'dm/games' / title
+        rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
+        self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
+        self.assertTrue(any(row.startswith('build\\t') for row in rows))
+        self.assertFalse((profile / 'shader_map.tsv').exists())
+        self.assertIn('NOT RELEASE-READY', rows[1])
+
+
 if __name__ == '__main__':
     unittest.main()
 

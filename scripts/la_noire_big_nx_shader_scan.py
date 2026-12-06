@@ -51,7 +51,7 @@ def paired_offsets(archive: pathlib.Path):
     return index, rows
 
 
-def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None):
+def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None, read_size: int):
     index, rows = paired_offsets(archive)
     if index is None:
         print(f"NO_INDEX\t{archive.relative_to(root)}")
@@ -76,7 +76,7 @@ def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | N
         with archive.open("rb") as stream:
             for number, (offset, member, line_no) in enumerate(selected, 1):
                 stream.seek(offset)
-                data = stream.read(min(READ_SIZE, size - offset))
+                data = stream.read(min(read_size, size - offset))
                 counts["scanned_members"] += 1
                 for signature, name in SIGNATURES:
                     pos = data.find(signature)
@@ -131,7 +131,9 @@ def main():
     totals = collections.Counter()
     reports = []
     for archive in archives:
-        global READ_SIZE\n        READ_SIZE = global_read_size\n        counts, hits = scan_archive(archive, root, max_members)
+        counts, hits = scan_archive(
+            archive, root, max_members, args.read_size
+        )
         totals.update(counts)
         reports.extend(hits)
 

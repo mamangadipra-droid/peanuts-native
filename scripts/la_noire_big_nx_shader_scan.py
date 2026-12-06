@@ -51,7 +51,7 @@ def paired_offsets(archive: pathlib.Path):
     return index, rows
 
 
-def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None, read_size: int):
+def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | None, read_size: int, start_member: int):
     index, rows = paired_offsets(archive)
     if index is None:
         print(f"NO_INDEX\t{archive.relative_to(root)}")
@@ -63,7 +63,7 @@ def scan_archive(archive: pathlib.Path, root: pathlib.Path, max_members: int | N
         return collections.Counter(), []
 
     valid = [(off, member, line) for off, member, line in rows if 0 <= off < size]
-    selected = valid if max_members is None else valid[:max_members]
+    start_member = max(0, start_member)\n    selected = valid[start_member:] if max_members is None else valid[start_member:start_member + max_members]
     counts = collections.Counter()
     hits = []
     print(
@@ -103,7 +103,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan only the named .big.nx archive")
-    parser.add_argument("--max-members", type=int, default=2000,
+    parser.add_argument("--start-member", type=int, default=0,\n                        help="Zero-based starting row within each archive")\n    parser.add_argument("--max-members", type=int, default=2000,
                         help="Maximum members per archive; use 0 for all (default: 2000)")
     parser.add_argument("--read-size", type=int, default=READ_SIZE,
                         help="Bytes read at each member offset (default: 262144)")
@@ -132,7 +132,7 @@ def main():
     reports = []
     for archive in archives:
         counts, hits = scan_archive(
-            archive, root, max_members, args.read_size
+            archive, root, max_members, args.read_size, args.start_member
         )
         totals.update(counts)
         reports.extend(hits)

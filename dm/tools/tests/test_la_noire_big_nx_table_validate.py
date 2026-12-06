@@ -11,15 +11,14 @@ SPEC.loader.exec_module(MODULE)
 
 
 def make_archive(path, data=b"ABCDEFGH"):
-    # Model the backward table layout expected by the documented upstream parser.
-    # data region [0..8); trailer table pointer set to 0x24.
+    # The upstream reader derives table_pointer from the final u32 and reads
+    # each record at -0x14, -0x10, -0x0c, respectively: page offset is first.
     raw = bytearray(0x40)
     raw[0:len(data)] = data
-    # One record at fields: packed @ 0x14, raw @ 0x18, page offset @ 0x1c
-    struct.pack_into("<I", raw, 0x14, len(data))
-    struct.pack_into("<I", raw, 0x18, 0)
-    struct.pack_into("<I", raw, 0x1c, 0)
-    struct.pack_into("<I", raw, 0x3c, 0x28)
+    struct.pack_into("<I", raw, 0x14, 0)  # page offset
+    struct.pack_into("<I", raw, 0x18, len(data))  # packed size
+    struct.pack_into("<I", raw, 0x1c, 0)  # raw size
+    struct.pack_into("<I", raw, 0x3c, 0x28)  # table pointer at 0x28
     path.write_bytes(raw)
 
 
@@ -46,14 +45,23 @@ class BigNxTableTests(unittest.TestCase):
 
     def test_rejects_out_of_bounds_member_range(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            archive = root / "bad.big.nx"
+            with tempfile.TemporaryDirectory() as tmp2:
+                root = pathlib.Path(tmp)
+                archive = root / "bad.big.nx"
+                make_archive(archive)
+                raw = bytearray(archive.read_bytes())
+                struct.pack_into("<I", raw, 0x14, 0x100000)
+                archive.write_bytes(raw)
+                with self.assertRaises(MODULE.FormatError):
+                    MODULE.inspect_archive(archive)
+
+    def test_record_walk_stops_at_table_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = pathlib.Path(tmp) / "one.big.nx"
             make_archive(archive)
-            raw = bytearray(archive.read_bytes())
-            struct.pack_into("<I", raw, 0x14, 0x1000)
-            archive.write_bytes(raw)
-            with self.assertRaises(MODULE.FormatError):
-                MODULE.inspect_archive(archive)
+            report, records = MODULE.inspect_archive(archive)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0].table_record_offset, 0x14)
 
 
 if __name__ == "__main__":

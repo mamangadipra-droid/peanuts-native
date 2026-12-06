@@ -90,7 +90,7 @@ def scan_one(archive, root, members, start, read_size):
                 if position >= 0:
                     hits.append((
                         archive.relative_to(root).as_posix(),
-                        offset, name, position, member, line_no
+                        offset, name, position, container, member, line_no
                     ))
                     counts[name] += 1
                     break

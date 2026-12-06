@@ -331,3 +331,15 @@ The user's run with the indexed-extent validator returned:
 - No candidate passed SPIR-V header validation (`structural_window_passes=0`).
 
 These are raw four-byte magic matches in indexed byte windows, not validated SPIR-V modules. The first little-endian word after the magic does not have a plausible supported SPIR-V version encoding, so the matches should be treated as false positives or as markers inside an outer payload until proven otherwise. No `.glslc`, SPIR-V module, shader stage, or shader-map row has been recovered from these locations. The next useful work is to examine raw bytes around the three absolute offsets, correlate the byte neighbourhood with the `ptM#` chunk header samples, and identify a validated chunk/container format before attempting extraction or decompression. Do not label these as shaders or add them to `shader_map.tsv`.
+
+
+## Raw byte-context helper
+
+A read-only helper `scripts/la_noire_big_nx_byte_context.py` prints small hexadecimal windows around the three absolute signature locations found by the bounded probe. It does not write to or decode the archive.
+
+```sh
+python3 scripts/la_noire_big_nx_byte_context.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" --archive characters.big.nx
+python3 scripts/la_noire_big_nx_byte_context.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" --archive populated.bd.big.nx
+```
+
+Keep the output around the markers (`MARKER_BYTES`, `NEXT_20_BYTES`, and their surrounding hex lines). The default offsets are embedded in the tool from the previous read-only scan. Do not attempt decompression or change bytes based only on this dump.

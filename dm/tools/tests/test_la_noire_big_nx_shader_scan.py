@@ -32,6 +32,20 @@ class IndexOnlyDiagnosticTests(unittest.TestCase):
             MODULE.diagnose_index_only(root / "missing.big.nx")
 
 
+
+    def test_index_diagnostics_use_real_tab_separators(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            index = root / "reftextures_populated.big.nx.offsets.txt"
+            index.write_text("1 :  : folder/a.chunk.nx\\n", encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                MODULE.diagnose_index_only(root / "reftextures_populated.big.nx")
+            self.assertIn("DIAGNOSE_INDEX\\t", output.getvalue())
+            self.assertNotIn("\\\\t", output.getvalue())
+
     def test_summarizes_all_index_rows_without_archive_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

@@ -101,3 +101,11 @@ python3 scripts/build_ipa_from_nsp.py "<DUMP_ROOT>/0100830004FB6000" --survey-on
 The expected output is `<DUMP_ROOT>/0100830004FB6000_survey/survey.md`. The current phone screenshots are useful evidence for the README, but cannot replace the full module and file survey. The survey requires access to the actual extracted files in the supported development environment; it cannot be run from screenshots alone.
 
 Do not infer shader tables, memory constants, fixed patch addresses, update versions, or supported status from the partial inventory. Continue to profile bring-up and actual device testing only after the survey report and package identity are available.
+
+## Profile status and next work (2026-12-06)
+
+This directory is research documentation only. No runnable game profile is present yet: this directory currently contains this README, not `game.tsv`, shader tables, or a validated `vk_prewarm.bin`.
+
+The repository's actual profile format is `game.tsv` plus the game's shader tables and, when required, `patches.py` (see `dm/games/game.py`). Do not create guessed profile constants by copying another title's memory or shader settings. Keep this title out of the supported/release catalog until a profile generated from the actual game files passes the repository's validation and device testing.
+
+Next work is to obtain machine-readable metadata from the actual extracted ExeFS/RomFS, establish the exact game build, generate a provisional profile using the repository's profile tooling on its supported development host, then validate shader data and runtime behavior. Screenshots and directory inventories are useful evidence but are not enough to produce a reliable profile. Existing working game profiles, including Persona 5, must remain unchanged.

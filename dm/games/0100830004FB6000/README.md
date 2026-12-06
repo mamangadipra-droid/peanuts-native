@@ -350,12 +350,32 @@ It does **not** decode the proprietary `.big.nx` payloads. The 26 marker files a
 
 ### Next static profile analysis
 
-The repository's `dm/games/profile_guess.py` accepts exactly an ExeFS directory and a RomFS manifest as its two inputs. Its usage is:
+The repository's `dm/games/profile_guess.py` accepts exactly an ExeFS directory and a RomFS manifest as its two inputs. This is a static probe: it reads the actual NSO modules and NPDM, extracts dynamic imports/exports and SDK/engine/API markers, and prints provisional module/memory/shader-related profile-key guesses. It is distinct from the complete `scripts/build_ipa_from_nsp.py --survey-only` workflow, which requires the supported Mac development environment and additional dependencies.
+
+The user has Python 3.14 on Android and the extracted `exefs/` and `romfs_manifest.tsv` in shared storage. The static probe can be attempted on-device by fetching only the source files it needs (rather than cloning the full 190 MB repository):
 
 ```sh
-python3 dm/games/profile_guess.py "<path-to-exefs>" "<path-to-romfs_manifest.tsv>"
+pkg install git clang make pkg-config -y
+python -m pip install lz4
+git clone --depth 1 --filter=blob:none --sparse --branch fix/catalog-sync-0.1.12 https://github.com/mamangadipra-droid/peanuts-native.git "$HOME/peanuts-native-probe"
+cd "$HOME/peanuts-native-probe"
+git sparse-checkout set --no-cone \
+  /dm/games/profile_guess.py \
+  /dm/tools/nso.py \
+  /dm/tools/nso_syms.py \
+  /dm/tools/romfs.py \
+  /dm/tools/nup.py \
+  '/dm/host/*.c' \
+  '/dm/gfx/*.c' \
+  '/dm/gfx/nvn/*.c' \
+  '/dm/gfx/vk/*.m'
+python dm/games/profile_guess.py \
+  "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/exefs" \
+  "$HOME/storage/shared/Download/romfs_manifest.tsv"
 ```
 
-This static probe reads the actual NSO modules and NPDM, extracts dynamic imports/exports and SDK/engine/API markers, then prints provisional module/memory/shader-related profile-key guesses. It requires the repository source tree (including `dm/tools`, `dm/host`, and relevant `dm/gfx` sources) and the Python `lz4` dependency. The user's phone now has Python 3.14 and the extracted `exefs/` and manifest in shared storage; the exact static probe can therefore be attempted on-device after obtaining the source subset and dependency. This probe is distinct from `scripts/build_ipa_from_nsp.py --survey-only`, whose complete survey/build workflow requires the repository's supported Mac development environment and additional dependencies.
+The source subset supplies the exact host-hook names used by the repository's guesser. `lz4` is needed to decompress the retail NSO segments. If its pip build fails, stop and share the build error rather than using an alternate or unverified NSO parser. The command above only computes static guesses; it does not create a supported profile or validate launchability.
+
+The complete survey/build still needs the supported Mac development environment. It gathers additional instruction/module data and supports profile rewriting, heap/address-region checks, shader extraction/build, and runtime validation. Do not turn static guesses into a supported `game.tsv` until those stages and actual Android launch/gameplay validation pass.
 
 Do not turn the static guesses into a supported `game.tsv` until the complete survey, module rewriting, heap/address-region checks where needed, shader extraction/build, repository tests, and actual Android launch/gameplay validation have passed. Keep L.A. Noire out of release titles and Android `nxGames` meanwhile. Preserve working Persona 5 and Persona 5 Strikers unchanged.

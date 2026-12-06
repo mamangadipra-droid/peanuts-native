@@ -65,6 +65,32 @@ def paired_offsets(archive: pathlib.Path):
     return index, rows
 
 
+def diagnose_sidecars(archive: pathlib.Path):
+    """Print a small, bounded preview of adjacent sidecars for format inspection."""
+    candidates = (
+        archive.with_name(archive.name + ".offsets.txt"),
+        archive.with_name(archive.name + ".marker"),
+    )
+    print(f"DIAGNOSE_ARCHIVE\\t{archive.name}\\tbytes={archive.stat().st_size}")
+    for candidate in candidates:
+        if not candidate.is_file():
+            print(f"SIDECAR_MISSING\\t{candidate.name}")
+            continue
+        try:
+            with candidate.open("rb") as stream:
+                preview = stream.read(256)
+            print(
+                f"SIDECAR\\t{candidate.name}\\tbytes={candidate.stat().st_size}"
+                f"\\tfirst256_hex={preview.hex()}"
+            )
+            if candidate.name.endswith(".offsets.txt"):
+                text_preview = preview.decode("utf-8", errors="replace")
+                for line_no, line in enumerate(text_preview.splitlines()[:5], 1):
+                    print(f"SIDECAR_LINE\\t{line_no}\\t{line}")
+        except OSError as exc:
+            print(f"SIDECAR_READ_ERROR\\t{candidate.name}\\t{exc}", file=sys.stderr)
+
+
 def scan_one(archive, root, members, start, read_size):
     index, rows = paired_offsets(archive)
     if index is None:

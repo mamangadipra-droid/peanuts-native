@@ -83,8 +83,8 @@ jobs:
           except Exception as exc:
               print(f"::error::NX_SIGN_KEYSTORE_BASE64 is not valid Base64 after whitespace cleanup (input chars={len(raw)}, cleaned chars={len(compact)}): {exc}")
               sys.exit(1)
-          if not data.startswith(bytes.fromhex("feedfeed")) and not data.startswith(b"\\xfe\\xed\\xfe\\xed"):
-              print("::error::Decoded secret does not look like a Java keystore. Re-copy the entire Base64 file.")
+          if not data.startswith(bytes.fromhex("feedfeed")) and not data.startswith(bytes.fromhex("cececece")):
+              print("::error::Decoded secret does not have a recognized JKS/PKCS12 header. Re-copy the complete Base64 keystore.")
               sys.exit(1)
           with open(os.environ["RUNNER_TEMP"] + "/peanuts-release.jks", "wb") as f:
               f.write(data)

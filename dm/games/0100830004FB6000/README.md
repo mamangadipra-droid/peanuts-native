@@ -34,10 +34,20 @@ Observed archive families in `nx` include `animationsets.big.nx`, `audio.big.nx`
 
 The supplied `audio.big.nx.marker` was 8 bytes (`0bd5c42e43ca1700`); its offsets text was approximately 573 KB and contained audio chunk paths. The supplied `populated.bd.big.nx.marker` was 8 bytes (`4ed2ff0087d21700`); its offsets text was approximately 1.02 MiB and contained thousands of graphics2, physics, and scenecell entries. This confirms the presence of offset/marker metadata for these archives, not shader-cache coverage or successful execution.
 
+## Supplied GLSL inventory (2026-12-06)
+
+File received: `la_noire_glsl_inventory.tsv`.
+
+The file contains 23 rows with columns `index`, `bytes`, `sha256`, and `stage_hint`. Exactly 4 entries are labelled `vertex` (indices 12, 14, 22, 23); the remaining 19 are `unknown`. The inventory contains no source paths and no shader source bytes.
+
+No original shader files were supplied with this inventory, so the hashes cannot yet be independently recomputed or matched to the game's RomFS. Do not infer that the 19 unknown entries are fragment shaders, and do not fabricate shader source or `shader_map.tsv` rows from hashes alone.
+
 ## Remaining validation
 
 - Confirm base-game and update version from installed application metadata; the PR's `1.0.0`/build identity must not be inferred from the RomFS date string alone.
 - Confirm the RomFS and ExeFS belong to the same title/update build.
+- Obtain the original 23 shader source files or the source archive/path mapping, preserving file names and bytes; recompute each size and SHA-256 and classify all stages.
+- Determine the shader format/API and generate the profile's shader tables using repository tooling, not by hand from the inventory.
 - Run on the target Peanuts Native build and record launch/menu/gameplay behavior and logs.
 - Determine memory/runtime settings empirically.
 - Generate and validate a real profile only after build identity and runtime results are established.
@@ -50,4 +60,4 @@ The dump structure expected by the tool is a versioned folder with `base/` and o
 
 ## Next reproducible step
 
-Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Do not infer shader tables, memory constants, fixed patch addresses, or supported status from the partial inventory. Continue to profile bring-up and actual device testing only after the survey report is available.
+Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Then preserve the 23 shader source files and their mapping to the original RomFS/archive locations. Do not add this title to the public game list or create a runnable profile until the survey, shader extraction, profile validation, and device launch tests all pass.

@@ -109,10 +109,9 @@ def main():
                         help="Bytes read at each member offset (default: 262144)")
     args = parser.parse_args()
 
-    global READ_SIZE
     if args.read_size < 64 or args.read_size > 4 * 1024 * 1024:
         parser.error("--read-size must be between 64 and 4194304")
-    READ_SIZE = args.read_size
+    global_read_size = args.read_size
 
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
@@ -132,7 +131,7 @@ def main():
     totals = collections.Counter()
     reports = []
     for archive in archives:
-        counts, hits = scan_archive(archive, root, max_members)
+        global READ_SIZE\n        READ_SIZE = global_read_size\n        counts, hits = scan_archive(archive, root, max_members)
         totals.update(counts)
         reports.extend(hits)
 

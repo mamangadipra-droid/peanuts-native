@@ -510,3 +510,28 @@ Reported marker sidecar bytes:
 - populated.bd: `4ed2ff0087d21700`
 
 The RefTextures sidecar has 1,913,365 bytes and its first records map a text-index offset to both an outer `.chunkpack.nx` path and an inner `.chunk.nx` path. The archive begins with ASCII `sges` and has a final u32 value of `0xC`. These observations are raw bytes only. No field meaning or table parser is inferred from them.
+
+
+## RefTextures raw-offset byte windows (2026-12-07)
+
+The user ran a read-only 64-byte hex/ASCII probe at seven offsets taken from the full `reftextures_populated.big.nx.offsets.txt` index: 0, 110592, 112496, 516016, 638976, 667616, and 404695744. All seven windows begin with the same four ASCII bytes `sges` followed by little-endian version bytes `07 00`. The third 16-bit field varies across records (observed values include `01 00`, `03 00`, `04 00`, and `07 00`); the following 32-bit field is zero in these samples. Subsequent words vary and may be offsets or sizes, but their semantics are not established.
+
+The sample at offset 667616 contains a short-looking `sges` record followed by another `sges` prefix within the same 64-byte window (at byte +32). This demonstrates that these offsets can point to adjacent/packed records rather than a uniform fixed-size member payload. All tested index offsets are aligned to 16 bytes except 110592, 112496, etc. (which are also multiples of 16); the observed data supports a repeated record framing hypothesis, not a proven full schema.
+
+| Index offset | First bytes | Observation |
+|---:|---|---|
+| 0 | `73 67 65 73 07 00 04 00...` | `sges`, v7, field value 4 |
+| 110592 | `73 67 65 73 07 00 03 00...` | `sges`, v7, field value 3 |
+| 112496 | `73 67 65 73 07 00 07 00...` | `sges`, v7, field value 7 |
+| 516016 | `73 67 65 73 07 00 04 00...` | `sges`, v7, field value 4 |
+| 638976 | `73 67 65 73 07 00 04 00...` | `sges`, v7, field value 4 |
+| 667616 | `73 67 65 73 07 00 01 00...` | another `sges` prefix begins at byte +32 |
+| 404695744 | `73 67 65 73 07 00 04 00...` | `sges`, v7, field value 4 |
+
+Interpretation limits:
+- The observed index offsets land on `sges` records in all seven samples, which is strong evidence that the RefTextures sidecar offsets address `sges` record starts.
+- The exact meaning and widths of the variable fields after the magic/version are unknown. Do not label them as payload size, codec, or shader type without a format definition.
+- `sges` has not been identified as a shader signature. No compression codec, record length, payload boundary, or member extraction method has been established.
+- Do not feed these records to the `ptM#` parser or the `props.big.nx` table parser. No bytes have been changed and no extraction was attempted.
+
+Next investigation: inspect all existing project/upstream code and known format references for the literal `sges` magic. If no authoritative definition exists, create a small read-only record-boundary hypothesis tool that prints candidate field values and checks the next indexed offset, without extracting or decoding payloads.

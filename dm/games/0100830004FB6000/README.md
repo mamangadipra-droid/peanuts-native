@@ -299,3 +299,15 @@ python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download
 ```
 
 Report rows marked `STRUCTURALLY_VALID_WINDOW` as candidates only. Rows marked `INSTRUCTION_OVERRUN`, `BAD_*`, `TRUNCATED_*`, or `MISALIGNED_OR_SHORT` did not pass the structural check. Keep all output local until reviewing it; do not add these candidates to `shader_map.tsv` before member boundaries and shader stage/use are known.
+
+
+## Android Termux archive root note
+
+The extracted dump's archive path shown by the prior inventory output is under `romfs/final/nx`, not directly under `romfs/nx`. The SPIR-V validation helper searches recursively beneath its directory argument, so pass the existing `romfs` directory as the root:
+
+```sh
+python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" --archive characters.big.nx
+python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" --archive populated.bd.big.nx
+```
+
+This scans the actual nested archive directory (expected in the observed layout: `final/nx`) and its paired `.offsets.txt` indexes. If the path is still rejected, verify the folder names using `find "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" -type f -name 'characters.big.nx'`.

@@ -87,7 +87,7 @@ def main() -> int:
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
         parser.error(f"not a directory: {root}")
-    archives = sorted(path for path in root.rglob("*.big.nx") if path.is_file())
+    # Accept either the nx archive directory or the RomFS root; the latter\n    # is useful on Android where the archive tree may be nested under final/nx.\n    archives = sorted(path for path in root.rglob("*.big.nx") if path.is_file())
     if args.archive:
         archives = [path for path in archives if path.name == args.archive]
         if not archives:

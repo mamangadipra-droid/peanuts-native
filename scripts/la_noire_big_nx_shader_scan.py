@@ -15,7 +15,7 @@ import pathlib
 import re
 
 SIGNATURES = (
-    (b"\\x91\\x68\\x86\\x19", "GLSLC"),
+    (bytes.fromhex("91688619"), "GLSLC"),
     (b"BNSH\\0\\0\\0\\0", "BNSH"),
     (b"BAHS", "BAHS"),
     (bytes.fromhex("03022307"), "SPIR-V"),
@@ -28,7 +28,7 @@ def paired_offsets(archive: pathlib.Path):
     if not index.is_file():
         return None, []
     rows = []
-    pattern = re.compile(r"(?P<offset>\\d+)\\s+.*?(?P<path>(?:nx/|/)[^\\t\\r\\n]+|[^\\t\\r\\n]+\\.chunk(?:pack)?\\.nx)")
+    pattern = re.compile(r"(?P<offset>\d+)\s+.*?(?P<path>(?:nx/|/)[^\t\r\n]+|[^\t\r\n]+\.chunk(?:pack)?\.nx)")
     for line_no, line in enumerate(index.read_text(errors="replace").splitlines(), 1):
         m = pattern.search(line)
         if m:

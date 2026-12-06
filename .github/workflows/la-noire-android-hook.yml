@@ -1,0 +1,35 @@
+name: L.A. Noire Android GLSLC hook
+
+on:
+  pull_request:
+    branches:
+      - research/la-noire-shader-inventory
+    paths:
+      - "dm/host/hle_glslc.c"
+      - "dm/games/0100830004FB6000/README.md"
+      - "dm/tools/tests/test_android_glslc_hook.py"
+      - "android/host/CMakeLists.txt"
+      - ".github/workflows/la-noire-android-hook.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-hook-source-check:
+    name: Android GLSLC hook source regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Run GLSLC hook tests
+        run: python -m unittest -v dm/tools/tests/test_android_glslc_hook.py
+      - name: Confirm the L.A. Noire title is not advertised as supported yet
+        run: |
+          ! grep -qw "0100830004FB6000" peanuts/release-titles.txt
+          ! grep -q "^nxGames=.*0100830004FB6000" android/app/gradle.properties

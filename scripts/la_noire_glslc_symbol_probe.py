@@ -28,7 +28,7 @@ main_definitions = {name for name, defined, _ in main_symbols if defined}
 
 print("MAIN_DYNAMIC_SYMBOLS")
 for name in sorted(main_imports | main_definitions):
-    if "glslc" in name.lower() or "shader" in name.lower():
+    if is_shader_symbol(name):
         print(("IMPORT" if name in main_imports else "DEFINE") + "\\t" + name)
 print("MAIN_IMPORTS_glslcCompile", "YES" if "glslcCompile" in main_imports else "NO")
 print("MAIN_IMPORTS_glslcCompilePreSpecialize", "YES" if "glslcCompilePreSpecialize" in main_imports else "NO")
@@ -55,3 +55,28 @@ print("MODULE_DEFINES_glslcCompile", ",".join(found_compile) if found_compile el
 print("MODULE_DEFINES_glslcCompilePreSpecialize", ",".join(found_pre) if found_pre else "NONE")
 print("HOST_HOOK_glslcCompile", "YES" if "glslcCompile" in nso_syms.host_hooks(host) else "NO")
 print("HOST_HOOK_glslcCompile_FORCED", "YES" if "glslcCompile" in nso_syms.host_hooks(host, forced=False) else "NO")
+
+
+
+def classify_symbols(rows):
+    """Return dynamic import and definition sets from nso_syms.dynsyms rows."""
+    imports = {name for name, defined, _ in rows if not defined}
+    definitions = {name for name, defined, _ in rows if defined}
+    return imports, definitions
+
+
+def is_shader_symbol(name):
+    lower = name.lower()
+    return "glslc" in lower or "shader" in lower
+
+
+def summarize(data):
+    imports = set(data["main_imports"])
+    definitions = data["module_definitions"]
+    compile_modules = sorted(name for name, symbols in definitions.items() if "glslcCompile" in symbols)
+    return {
+        "graphics_marker": "NVN" if "nvnBootstrapLoader" in imports else "NOT_CONFIRMED",
+        "glslc_compile_import": "glslcCompile" in imports,
+        "glslc_compile_definitions": compile_modules,
+        "host_glslc_force_wrapper": "glslcCompile" in data["host_hooks"],
+    }

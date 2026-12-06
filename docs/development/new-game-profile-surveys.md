@@ -128,3 +128,17 @@ It must run on the repository's supported development Mac environment (see scrip
 - Do not add L.A. Noire to `peanuts/release-titles.txt` or Android `nxGames` until the game has a valid `game.tsv`, build rows, `shader_map.tsv`, all profile checks and actual device launch/gameplay validation.
 - Keep proprietary game archive payloads out of Git history.
 - Preserve the verified working Persona 5 and Persona 5 Strikers profiles/catalog entries.
+
+## L.A. Noire: generate a compact RomFS manifest on Android
+
+When the extracted RomFS tree is already on an Android device, the user need not upload the multi-GB archives. The standard-library-only helper `scripts/romfs_manifest.py` reads each regular file's relative path, exact size and first 32 bytes, and writes the same three-column TSV consumed by `dm/games/profile_guess.py`. It does not copy the game assets or upload anything.
+
+In Termux, after granting storage access and replacing the example path with the actual extracted `romfs` folder (the folder containing `final/`), run:
+
+```sh
+python scripts/romfs_manifest.py "/path/to/0100830004FB6000/base/romfs" "/path/to/romfs_manifest.tsv"
+```
+
+The output is a small text file. Keep the original RomFS tree unchanged. The report should print the number of files and total bytes scanned. Do not point the script at the `nx/` subfolder alone: the manifest root must include the entire extracted RomFS tree, including `final/version.txt` and `final/nx/`.
+
+This manifest is one input to the survey, not a game profile. The complete survey still needs the actual ExeFS files for module/import analysis and the supported development-host steps for instruction census, provisional profile generation, shader work and runtime checks. Do not add L.A. Noire to the release catalog based on the manifest alone.

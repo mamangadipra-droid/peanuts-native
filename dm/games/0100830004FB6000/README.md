@@ -358,3 +358,32 @@ The user ran `scripts/la_noire_big_nx_byte_context.py` against the three unique 
 The byte-context windows show raw archive bytes only. None of the three occurrences forms a valid SPIR-V header at the candidate position, and the bounded validator reported zero structural passes. These signatures must remain classified as rejected raw candidates; they are not recovered shaders and must not become `shader_map.tsv` rows.
 
 The context around the populated archive locations differs substantially from the previously sampled `ptM#` prefix at indexed chunk starts. This alone does not identify the container format or prove whether these bytes are nested payload markers, compressed bytes, or unrelated data. No codec or decompression algorithm is inferred. The next step is to obtain a reliable format definition or corroborating parser for the relevant `.chunk.nx` / `.chunkpack.nx` records before attempting member extraction. Keep all experiments read-only and preserve the original dump.
+
+
+## PTM (#ptM) header format cross-check and safe inspector (2026-12-07)
+
+A community parser in `Baromir19/LANoireTools/newscripts/uber_unpack.py` identifies the `ptM#` family as a pointer-oriented model/uber structure. Its parser reads a little-endian 32-bit main-block offset at `0x08`, begins 16-bit pointer-list counts at `0x0C`, and processes 16-bit delta entries or four-byte extended entries. The associated project README describes `uber_unpack.py` as an unpacker for `.uber` files with `ptM#` headers and pointer data used for model-related resources. This is corroborating evidence for the previously observed 12-byte header prefix `ptM#`, version `7`, and main-block offset field. It is **not** a format definition for the complete `.chunkpack.nx` container or for shader data.
+
+Repository references:
+- `https://github.com/Baromir19/LANoireTools` — `newscripts/uber_unpack.py`, `newscripts/vram_unpack.py`, README.
+- `https://github.com/SirMallard/LANExtractor` — PTM overview documents a `ptM#` header with version, data offset and pointer block.
+
+A new read-only helper `scripts/la_noire_ptm_inspect.py` was added. It accepts one already-extracted PTM member, validates magic/version/main-block bounds, walks the documented pointer-table framing with bounds checks, and reports pointer-block counts and byte offsets. It does not follow pointer targets, extract payloads, decompress data, or modify its input. It must not be pointed at an entire `.big.nx` archive or an assumed compressed `.chunkpack.nx` file unless that input is first independently identified as a standalone PTM member.
+
+Run it against a PTM member only after that member has been safely extracted by a format-aware process:
+
+```sh
+python3 scripts/la_noire_ptm_inspect.py /path/to/extracted/member.ptm
+```
+
+The helper's regression suite covers a minimal PTM v7 header, wrong magic/version, truncated header, and out-of-bounds main-block offsets. Passing this unit test verifies parser bounds behavior on synthetic inputs only; it does not validate any user's archive member.
+
+### Current format conclusion
+
+- `ptM#` is a PTM pointer/model header family, not a compression signature and not a shader signature.
+- The separate `.big.nx` index/table logic is documented by the Switch-specific `LANoireNX` scripts; those scripts extract member ranges using the archive trailer table and sidecar paths.
+- The three raw SPIR-V-magic candidates remain rejected because their next header words are invalid SPIR-V versions.
+- The complete `.chunkpack.nx` container/wrapper and the contents of the two graphics/physics candidate members have not yet been decoded or validated.
+- No shader extraction, `shader_map.tsv`, runnable L.A. Noire profile, or device test is established by this investigation.
+
+Do not infer a decompressor or apply the PTM member parser to a whole archive. The next valid test is to use a known-good, documented `.big.nx` member-table extractor on a small archive that the Switch-specific scripts explicitly support (for example `props.big.nx`), compare the output member hashes/lengths to known extracted samples, and only then investigate nested PTM/model records. `populated.bd.big.nx` and nested `.chunkpack.nx` records are not listed among the archives tested by the Switch-specific pack/unpack README, so they require separate validation before using that extractor on them.

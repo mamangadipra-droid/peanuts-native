@@ -648,3 +648,27 @@ A future CI APK job would need to be deliberately implemented on a Linux runner 
 8. Only after all gates pass: review the profile, add the title to supported/release lists, run all CI, and publish/merge through the normal project process.
 
 Current state remains research-only. No supported profile, decoded RefTextures payload, verified shader map, Android APK, or L.A. Noire runtime test has been produced by this investigation.
+
+
+## Survey helper accepts the existing survey layout (2026-12-07)
+
+The user already has the relevant flattened directory shape at `romfs/` and `exefs/`. The survey preparation helper now accepts both:
+- extracted title folder with `exefs/` and `romfs/`;
+- an existing survey-layout folder with `base/exefs/` and `base/romfs/`.
+
+For the second case it copies the existing base folders into a separate output folder's `base/` subdirectories; it does not recursively create `base/base`. The original input is not modified. Regression tests cover both input layouts and existing output safety.
+
+For the user's current Termux paths, the direct source folder is expected to be the title folder containing the sibling `exefs` and `romfs` directories. Do not pass the `romfs/final/nx` folder as the title folder.
+
+Suggested run, using a separate output folder to preserve the original:
+```sh
+cd "$HOME/peanuts-native"
+TITLE="$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]"
+OUT="$HOME/la-noire-survey-input"
+python3 scripts/la_noire_prepare_survey_layout.py "$TITLE" --output "$OUT"
+```
+Then the repository survey-only command can inspect the prepared layout:
+```sh
+python3 scripts/build_ipa_from_nsp.py "$OUT" --survey-only
+```
+The survey may stop with a clear dependency/tool error if Termux lacks the required `lz4` or `capstone` packages. Do not silently skip the survey's module checks. No APK is produced by `--survey-only`.

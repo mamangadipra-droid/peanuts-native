@@ -199,3 +199,10 @@ The screenshots also show companion `.marker` files (displayed as 8.00 B) and `.
 The folder label in the screenshots ends in `FB6000] (2)/romfs/final`, consistent with the earlier L.A. Noire extraction folder; the screenshots alone do not cryptographically establish the folder's title ID or its pairing with the verified ExeFS.
 
 This gives us useful evidence about the archive layout and candidate asset containers, but not the contents needed for shader/module analysis. Next input should be the actual RomFS archive files or an app-generated text manifest including every path, size and archive marker/offset data. Do not upload all multi-gigabyte archives at once; start with a complete machine-readable listing/manifest and selected small metadata files, then choose archives for deeper inspection. Do not generate or ship a profile from screenshot filenames alone.
+
+
+### props.high.big.nx offsets inventory supplied (2026-12-06)
+
+The user supplied `props.high.big.nx.offsets.txt`, a text index containing byte offsets and internal asset paths for `intermediate/chunks/props/...` entries. The visible beginning includes burnt props, animated props, blood effects, case props, clues, bonus novels/badges/film reels, and other prop assets. It is an offsets/path index for the high-detail props archive, not the `props.high.big.nx` archive payload itself.
+
+This file is useful as a machine-readable asset-path inventory and can help map asset names to archive positions. It does not expose the asset bytes, shader binaries/cache, executable module imports, NPDM settings, or application profile parameters. Therefore it is additional RomFS metadata evidence, but it does not complete the RomFS survey or justify creating `game.tsv`, shader tables, memory values, or a supported-game entry. Keep L.A. Noire research-only. Continue by collecting the remaining complete archive indexes/markers or, preferably, a full RomFS manifest and selected actual archive payloads for format-aware inspection.

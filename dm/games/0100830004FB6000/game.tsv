@@ -1,7 +1,0 @@
-# L.A. Noire (Switch) — EXPERIMENTAL IDENTITY STUB ONLY
-# Not a runnable profile. Do not add to Android nxGames or release-titles.txt.
-# No build, module, memory, shader, or runtime values have been fabricated.
-# Complete survey + shader generation + device tests are still required.
-title_id	0100830004FB6000
-program_id	0100830004FB6000
-name	L.A. Noire (experimental; not yet supported)

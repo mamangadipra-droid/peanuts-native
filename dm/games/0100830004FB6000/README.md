@@ -241,3 +241,8 @@ The hook source has been annotated with the L.A. Noire symbol evidence. The `dm/
 
 Next validation: build the project through its real build pipeline, confirm the host hook is compiled into the APK, run L.A. Noire in a controlled session, and verify both the log line indicating saved runtime GLSLC output and actual valid `.glslc` files before passing them to `shader_split.py`.
 
+
+
+## Android CMake inclusion check
+
+`android/host/CMakeLists.txt` collects all `dm/host/*.c` files into `HOST_C` and uses that list for both per-title and generic Android host libraries. Therefore `dm/host/hle_glslc.c` is included in the Android source list. `dm/tools/tests/test_android_glslc_hook.py` guards that source-discovery contract and the exact symbol hook. This test does not replace compiling with the Android NDK or testing a capture on device.

@@ -202,3 +202,16 @@ Interpretation boundary: the evidence confirms GLSLC/NVN-related strings and com
 
 The Android runtime-capture path found in the feature branch `feature/la-noire-glslc-capture-android` only attempts capture when the packaged profile `shader_map.tsv` contains rows whose source column begins `/glslc_capture/`. This research branch still has no validated L.A. Noire `game.tsv` / `shader_map.tsv` profile. Do not switch on runtime capture by inventing such rows. The next technical step is to locate the call path or import/relocation relationship for `glslcCompilePreSpecialize` / GLSLC interface in `main` and `subsdk0`, then determine the actual host HLE interface and validate it in a controlled build.
 
+## GLSLC dynamic-symbol analysis requirement (2026-12-07)
+
+The shader splitter's runtime capture detection is stricter than a string search. In `shader_split.py`, `glslc_module(exefs)` scans dynamic symbols in the profile's listed ExeFS modules and requires a module that **defines** the exact symbol `glslcCompile`; its runtime source handling also requires that `main` **imports** `glslcCompile`. It does not accept `glslcCompilePreSpecialize` as an alias. The capture hook in `dm/host/hle_glslc.c` is an HLE override for exact `glslcCompile` relocations.
+
+The user's `strings` output shows GLSLC compiler markers in `main` and `subsdk0`, including `_Z13GLSLCAllocatemms` in `main` and `glslcCompilePreSpecialize` in `subsdk0`. However, strings are not the dynamic-symbol table. The exact-symbol grep in `main` returned zero, which is also not a sufficient dynamic-symbol test.
+
+**Next verification must be based on NSO dynamic symbols/relocations**, using the repository's `dm/tools/nso_syms.py` or the shader splitter's own `main_imports()` / `glslc_module()` logic on the user's actual `main` and ExeFS module files. The required evidence is:
+1. Does `main` have an undefined/imported dynamic symbol exactly named `glslcCompile`?
+2. Does any loaded ExeFS module define that exact symbol?
+3. If not, identify whether the game's GLSLC route is through another exported entry point (for example `glslcCompilePreSpecialize`) and only add a separate HLE capture hook after the ABI and output object layout are confirmed from symbol/relocation or disassembly evidence.
+
+Until those answers are known, do not mark L.A. Noire as a runtime-capture profile, do not add `/glslc_capture/` rows, and do not alter `hle_glslc.c` to intercept a similarly named function speculatively.
+

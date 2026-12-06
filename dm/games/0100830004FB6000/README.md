@@ -215,3 +215,21 @@ The user's `strings` output shows GLSLC compiler markers in `main` and `subsdk0`
 
 Until those answers are known, do not mark L.A. Noire as a runtime-capture profile, do not add `/glslc_capture/` rows, and do not alter `hle_glslc.c` to intercept a similarly named function speculatively.
 
+## Dynamic-symbol probe result from the user's Termux run (2026-12-07)
+
+The user ran `scripts/la_noire_glslc_symbol_probe.py` on the actual extracted ExeFS. Output established:
+
+- `MAIN_IMPORTS_glslcCompile YES`
+- `MODULE_DEFINE	subsdk0	glslcCompile	bind=1`
+- `MODULE_DEFINES_glslcCompile subsdk0`
+- `MAIN_IMPORTS_glslcCompilePreSpecialize NO`
+- `MODULE_DEFINES_glslcCompilePreSpecialize NONE`
+
+The `main.npdm` entry was correctly skipped as non-NSO metadata (`META`), not a failure for the game module checks.
+
+This closes the dynamic-symbol question: L.A. Noire `main` imports the exact `glslcCompile` symbol and `subsdk0` defines it. Therefore the GLSLC runtime-capture route used by the host is technically applicable to this executable build. The earlier raw `strings` output was inconclusive, and `glslcCompilePreSpecialize` is not needed for this route.
+
+**Host hook status:** the user's probe printed `HOST_HOOK_glslcCompile NO` and `HOST_HOOK_glslcCompile_FORCED NO`. The research branch does not currently contain `dm/host/hle_glslc.c`; the Android feature branch does. The next implementation step is to port the exact `HLE_FORCE("glslcCompile", ...)` wrapper and capture writer from `feature/la-noire-glslc-capture-android` into the active build branch that produces the APK, then verify the actual APK includes it. Do not infer that the user's installed APK already contains the hook.
+
+Before enabling automatic Build-time capture, still determine how the current profile's shader map represents runtime capture and ensure the APK includes the Build/RuntimeShaders integration. Do not fabricate map rows. The dynamic-symbol result proves the host hook can intercept the import, not that the APK is already wired or a capture has run.
+

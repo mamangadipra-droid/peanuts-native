@@ -24,15 +24,35 @@ MAX_WINDOW = 4 << 20
 MAX_REPORT = 500
 
 def paired_offsets(archive: pathlib.Path):
-    index = archive.with_name(archive.name + ".offsets.txt")
-    if not index.is_file():
+    # Game extraction tools commonly vary the suffix or whitespace in offset
+    # indexes. Check a small, explicit set of neighboring naming conventions.
+    candidates = (
+        archive.with_name(archive.name + ".offsets.txt"),
+        archive.with_suffix(".offsets.txt"),
+        archive.with_name(archive.name.replace(".big.nx", ".offsets.txt")),
+    )
+    index = next((p for p in candidates if p.is_file()), None)
+    if index is None:
         return None, []
+
     rows = []
-    pattern = re.compile(r"(?P<offset>\d+)\s+.*?(?P<path>(?:nx/|/)[^\t\r\n]+|[^\t\r\n]+\.chunk(?:pack)?\.nx)")
+    # Accept common tabular layouts: offset first, path later; or path first,
+    # offset later. Only keep rows with a recognizable chunk member path.
+    offset_re = re.compile(r"(?<![A-Za-z0-9])(?:0x[0-9a-fA-F]+|\\d+)(?![A-Za-z0-9])")
+    path_re = re.compile(r"(?:nx/|/)[^\\t\\r\\n]+|[^\\t\\r\\n]+\\.chunk(?:pack)?\\.nx", re.IGNORECASE)
     for line_no, line in enumerate(index.read_text(errors="replace").splitlines(), 1):
-        m = pattern.search(line)
-        if m:
-            rows.append((int(m.group("offset")), m.group("path").strip(), line_no))
+        path_match = path_re.search(line)
+        if not path_match:
+            continue
+        offsets = offset_re.findall(line)
+        if not offsets:
+            continue
+        token = offsets[0]
+        try:
+            offset = int(token, 16) if token.lower().startswith("0x") else int(token, 10)
+        except ValueError:
+            continue
+        rows.append((offset, path_match.group(0).strip(), line_no))
     return index, rows
 
 def main():

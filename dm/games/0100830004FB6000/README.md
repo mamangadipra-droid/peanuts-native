@@ -169,3 +169,22 @@ The scanner is intentionally conservative. It reads up to 4 MiB from each indexe
 - Confirmed in supplied RomFS index observations: `props.big.nx` has an offsets text file whose first eight sampled entries were matched to binary offsets; some RefTextures paths refer to environmental FX texture chunkpacks.
 - Not confirmed: any shader bytecode or GLSLC output in a `.big.nx` archive, any BNSH/BAHS shader package, or the proprietary chunk payload codec.
 - Next interpretation: if the scan finds GLSLC signatures, validate each output with repository `glslc_layout` / `glslc_shaders` checks and preserve exact archive/member offset. If it finds none, runtime `glslcCompile` capture remains the primary hypothesis; runtime capture outputs will still be needed for shaders compiled during gameplay.
+
+## Populated archive chunk-header observations (2026-12-07)
+
+The user ran a bounded read-only Termux probe against five indexed offsets in `final/nx/populated.bd.big.nx`:
+
+| Offset | First four bytes | Next little-endian u32 |
+| ---: | --- | ---: |
+| 0 | `70 74 4d 23` (`ptM#`) | 7 |
+| 2,490,368 | `70 74 4d 23` (`ptM#`) | 7 |
+| 2,559,840 | `70 74 4d 23` (`ptM#`) | 7 |
+| 3,047,424 | `70 74 4d 23` (`ptM#`) | 7 |
+| 3,965,920 | `70 74 4d 23` (`ptM#`) | 7 |
+
+Each sample's byte 8 onward differs, but all five start with the same four-byte prefix and little-endian value 7 at offset +4. This is a repeatable chunk-level header observation, not an identified standard compression magic or shader signature. No format name, field meanings, compression algorithm, or decompressed length should be inferred from these samples alone.
+
+The sampled offsets are from rows labelled as graphics `.pvscell.chunk.nx` members in `populated.bd.big.nx.offsets.txt`; several rows also name an outer `.env.chunkpack.nx` container. The 64-byte samples are at the member offsets only; they do not establish whether the bytes are uncompressed data or a nested packed record.
+
+A repository code search for the ASCII marker `ptM#`, its hex form `74744d23`, and the path terms `graphics.pvscell.chunk.nx` / `pvscell` returned no matches on the indexed code search. Thus the magic is not currently documented in this repository branch. Next work should inspect additional controlled header fields and locate a reliable format definition or corroborating parser before implementing a decoder. Avoid guessing LZ4/zstd/zlib or writing decompression based only on these bytes.
+

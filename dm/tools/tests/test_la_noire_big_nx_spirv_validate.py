@@ -28,6 +28,29 @@ class SpirvWindowValidation(unittest.TestCase):
         data = struct.pack("<5I", 0x07230203, 0x00010000, 0, 1, 0) + struct.pack("<I", 0)
         self.assertEqual(MODULE.validate_module(data)[0], "ZERO_WORD_COUNT")
 
+    def test_cli_archive_filter_discovers_nested_romfs_archive(self):
+        import subprocess
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "romfs"
+            nx = root / "final" / "nx"
+            nx.mkdir(parents=True)
+            archive = nx / "characters.big.nx"
+            archive.write_bytes(b"\x00" * 64)
+            (nx / "characters.big.nx.offsets.txt").write_text(
+                "0 : : sample.chunk.nx\n", encoding="utf-8"
+            )
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(root), "--archive", "characters.big.nx"],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("indexed_rows_examined=1", result.stdout)
+
     def test_rejects_instruction_overrun(self):
         data = struct.pack("<5I", 0x07230203, 0x00010000, 0, 1, 0) + struct.pack("<I", (5 << 16) | 1)
         self.assertEqual(MODULE.validate_module(data)[0], "INSTRUCTION_OVERRUN")

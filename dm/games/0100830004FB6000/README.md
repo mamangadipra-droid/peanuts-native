@@ -143,3 +143,18 @@ The six NSO modules were also parsed using the repository's NSO header layout. E
 | `subsdk2` | 5,640 | 3/3 passed |
 
 This is a successful file-integrity check, not a runtime test or a profile validation.
+
+
+### RomFS version metadata supplied separately (2026-12-06)
+
+The user supplied the text file from `romfs/final/version.txt`. Its complete contents are:
+
+```text
+Date=20170916
+Branch=LAN_NX_Stable
+Code=ac981736
+Data=13819
+Patch=0
+```
+
+This matches the metadata previously transcribed from the user's screenshot. It is RomFS build metadata only; it does not identify the installed application/package version, verify an update package version, or independently prove that this RomFS belongs to the same extraction/build as the verified ExeFS. Keep the title research-only until a machine-readable RomFS manifest and profile/runtime validation are available.

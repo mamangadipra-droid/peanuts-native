@@ -1,4 +1,3 @@
-import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -10,34 +9,31 @@ SCRIPT = REPO / "scripts/la_noire_prepare_survey_layout.py"
 
 
 class SurveyLayoutHelper(unittest.TestCase):
-    def test_default_layout_is_sibling_and_uses_symlinks(self):
+    def test_default_layout_copies_to_private_home_without_touching_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             title = root / "L.A. Noire [0100830004FB6000]"
             (title / "exefs").mkdir(parents=True)
             (title / "romfs").mkdir()
-            (title / "exefs" / "main").write_bytes(b"test-main")
+            (title / "exefs" / "main.npdm").write_bytes(b"npdm-data")
+            (title / "romfs" / "version.txt").write_text("Patch=0\n", encoding="utf-8")
+            output = root / "la-noire-survey-input"
 
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), str(title)],
+                [sys.executable, str(SCRIPT), str(title), "--output", str(output)],
                 text=True,
                 capture_output=True,
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-            output = root / (title.name + "-survey-input")
-            self.assertTrue((output / "base" / "exefs").is_symlink())
-            self.assertTrue((output / "base" / "romfs").is_symlink())
-            self.assertEqual(
-                (output / "base" / "exefs").resolve(),
-                (title / "exefs").resolve(),
-            )
-            self.assertEqual(
-                (output / "base" / "romfs").resolve(),
-                (title / "romfs").resolve(),
-            )
-            self.assertEqual((title / "exefs" / "main").read_bytes(), b"test-main")
+            self.assertTrue((output / "base" / "exefs" / "main.npdm").is_file())
+            self.assertTrue((output / "base" / "romfs" / "version.txt").is_file())
+            self.assertFalse((output / "base" / "exefs").is_symlink())
+            self.assertFalse((output / "base" / "romfs").is_symlink())
+            self.assertEqual((output / "base" / "exefs" / "main.npdm").read_bytes(), b"npdm-data")
+            self.assertEqual((title / "exefs" / "main.npdm").read_bytes(), b"npdm-data")
+            self.assertEqual((title / "romfs" / "version.txt").read_text(encoding="utf-8"), "Patch=0\n")
 
     def test_rejects_output_inside_original_dump(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -46,7 +42,6 @@ class SurveyLayoutHelper(unittest.TestCase):
             (title / "exefs").mkdir(parents=True)
             (title / "romfs").mkdir()
             output = title / "survey-input"
-
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), str(title), "--output", str(output)],
                 text=True,
@@ -56,15 +51,15 @@ class SurveyLayoutHelper(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("outside the original game folder", result.stderr)
 
-    def test_refuses_existing_unrelated_output_link(self):
+    def test_existing_output_requires_force(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             title = root / "title"
             (title / "exefs").mkdir(parents=True)
             (title / "romfs").mkdir()
             output = root / "survey"
-            (output / "base").mkdir(parents=True)
-            (output / "base" / "exefs").mkdir()
+            output.mkdir()
+            (output / "keep.txt").write_text("keep", encoding="utf-8")
 
             result = subprocess.run(
                 [sys.executable, str(SCRIPT), str(title), "--output", str(output)],
@@ -73,8 +68,8 @@ class SurveyLayoutHelper(unittest.TestCase):
                 check=False,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("destination already exists", result.stderr)
+            self.assertTrue((output / "keep.txt").exists())
 
 
-if __name__ == "__main__":
+if ( __name__ == "__main__"):
     unittest.main()

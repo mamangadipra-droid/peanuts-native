@@ -455,3 +455,21 @@ This validates the outer `.big.nx` table/sidecar offset correspondence for `prop
 The user also ran `scripts/la_noire_big_nx_shader_scan.py --diagnose-index reftextures_populated.big.nx`. The sidecar is 1,913,365 bytes and the first 20 displayed rows parse with both an outer container path (for example `intermediate/chunks/graphics/ref/textures/la/...`) and an inner member path (for example `textures/la/...`). The first row has text-index offset 0 and the sixth row has offset 667,616 for `water_simulation.chunkpack.nx`. These are sidecar observations only; the binary RefTextures table has not been decoded.
 
 The RomFS inventory invocation failed with `SyntaxError` because a documentation paragraph was accidentally appended after the script's `if __name__ == "__main__"` block. That paragraph has been removed from the Python file and belongs in this README. After pulling the fix, the inventory command should be rerun; do not interpret the failed invocation as an inventory result.
+
+
+## RomFS inventory and RefTextures archive metadata probe (2026-12-07)
+
+The user's Termux RomFS inventory completed successfully after the syntax repair:
+- 80 files, 15,317,863,212 bytes (14,608.25 MiB).
+- One top-level directory: `final`.
+- 27 `.nx` files, 27 `.txt` files, and 26 `.marker` files.
+- No filenames matched the shader-related terms in the inventory helper.
+- No known header magics were identified in the first 32 bytes of the 80 extracted files.
+
+This is a directory/file-header inventory only. It does not establish that shader content is absent inside proprietary archives.
+
+The RefTextures sidecar diagnostic reported a 1,913,365-byte `reftextures_populated.big.nx.offsets.txt`. Its visible records have the form `offset : outer container .chunkpack.nx : inner member .chunk.nx`, with offsets such as 0, 110,592, 112,496, 516,016 and 667,616. These are text index rows; no corresponding binary record layout is established yet.
+
+A new read-only helper `scripts/la_noire_archive_metadata.py` was added. It locates selected archives recursively and prints archive presence, size, first/last 32 bytes, final little-endian u32, and whether matching `.offsets.txt` / `.marker` sidecars exist with the first 128 bytes. It does not interpret the trailer, parse the table, extract members, or write to the dump. Its two synthetic tests passed as part of the 26-test L.A. Noire source regression workflow.
+
+Next test: use this helper on `reftextures_populated.big.nx`, `props.big.nx`, and `populated.bd.big.nx` to establish which binary files and marker files are actually present in the user's RomFS tree and record their raw trailer observations. Do not use the props parser on RefTextures/populated archives until an independently supported layout is identified.

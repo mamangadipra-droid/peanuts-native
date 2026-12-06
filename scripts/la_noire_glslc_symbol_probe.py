@@ -68,7 +68,7 @@ def main(argv=None):
     for name in sorted(main_imports | main_definitions):
         if is_shader_symbol(name):
             kind = "IMPORT" if name in main_imports else "DEFINE"
-            print(kind + "\\t" + name)
+            print(kind + "\t" + name)
     print(
         "MAIN_IMPORTS_glslcCompile",
         "YES" if "glslcCompile" in main_imports else "NO",
@@ -90,7 +90,7 @@ def main(argv=None):
         try:
             entries = nso_syms.dynsyms(nso_syms.load(path))
         except Exception as exc:
-            print("MODULE_SKIP\\t" + module + "\\t" + str(exc))
+            print("MODULE_SKIP\t" + module + "\t" + str(exc))
             continue
         _, definitions = classify_symbols(entries)
         module_definitions[module] = definitions
@@ -100,13 +100,13 @@ def main(argv=None):
             if name == "glslcCompile":
                 found_compile.append(module)
                 print(
-                    "MODULE_DEFINE\\t" + module + "\\t" + name
+                    "MODULE_DEFINE\t" + module + "\t" + name
                     + "\\tbind=" + str(bind)
                 )
             elif name == "glslcCompilePreSpecialize":
                 found_pre.append(module)
                 print(
-                    "MODULE_DEFINE\\t" + module + "\\t" + name
+                    "MODULE_DEFINE\t" + module + "\t" + name
                     + "\\tbind=" + str(bind)
                 )
 

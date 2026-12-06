@@ -129,6 +129,62 @@ def diagnose_index_only(archive: pathlib.Path):
         print(f"SIDECAR_READ_ERROR\\t{exc}", file=sys.stderr)
 
 
+
+def summarize_index(archive: pathlib.Path):
+    """Summarize a full text index without reading the binary archive."""
+    index = archive.with_name(archive.name + ".offsets.txt")
+    print(f"SUMMARIZE_INDEX\\t{index.name}")
+    if not index.is_file():
+        print(f"SIDECAR_MISSING\\t{index}")
+        return 2
+    rows = []
+    unparsed = 0
+    try:
+        with index.open("r", encoding="utf-8", errors="replace") as stream:
+            for line_no, line in enumerate(stream, 1):
+                parsed = parse_index_line(line)
+                if parsed is None:
+                    if line.strip():
+                        unparsed += 1
+                    continue
+                offset, container, member = parsed
+                rows.append((offset, container, member, line_no))
+    except OSError as exc:
+        print(f"SIDECAR_READ_ERROR\\t{exc}", file=sys.stderr)
+        return 2
+
+    offsets = [row[0] for row in rows]
+    unique_offsets = sorted(set(offsets))
+    monotonic = all(a <= b for a, b in zip(offsets, offsets[1:]))
+    duplicates = len(offsets) - len(unique_offsets)
+    container_rows = sum(bool(row[1]) for row in rows)
+    chunkpacks = sum(row[1].lower().endswith(".chunkpack.nx") for row in rows)
+    members_chunk = sum(row[2].lower().endswith(".chunk.nx") for row in rows)
+    print(f"SIDECAR_BYTES\\t{index.stat().st_size}")
+    print(f"PARSED_ROWS\\t{len(rows)}")
+    print(f"UNPARSED_NONEMPTY_LINES\\t{unparsed}")
+    print(f"UNIQUE_OFFSETS\\t{len(unique_offsets)}")
+    print(f"DUPLICATE_OFFSETS\\t{duplicates}")
+    print(f"OFFSETS_NONDECREASING\\t{monotonic}")
+    print(f"ROWS_WITH_OUTER_CONTAINER\\t{container_rows}")
+    print(f"OUTER_CHUNKPACK_PATHS\\t{chunkpacks}")
+    print(f"INNER_CHUNK_PATHS\\t{members_chunk}")
+    if offsets:
+        print(f"OFFSET_MIN\\t{min(offsets)}")
+        print(f"OFFSET_MAX\\t{max(offsets)}")
+        print(f"OFFSET_LAST_IN_FILE\\t{offsets[-1]}")
+    for label, subset in (
+        ("FIRST", rows[:5]),
+        ("LAST", rows[-5:]),
+    ):
+        for offset, container, member, line_no in subset:
+            print(
+                f"{label}_ROW\\tline={line_no}\\toffset={offset}"
+                f"\\tcontainer={container}\\tmember={member}"
+            )
+    return 0
+
+
 def scan_one(archive, root, members, start, read_size):
     index, rows = paired_offsets(archive)
     if index is None:
@@ -170,7 +226,8 @@ def main():
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan one .big.nx by basename")
     parser.add_argument("--diagnose-sidecars", action="store_true")
-    parser.add_argument("--diagnose-index", help="inspect one named .big.nx.offsets.txt even if its archive is elsewhere or absent")
+    parser.add_argument("--diagnose-index", help="inspect first 20 rows of one named .big.nx.offsets.txt")
+    parser.add_argument("--summarize-index", help="summarize every row of one named .big.nx.offsets.txt without reading archive bytes")
     parser.add_argument("--start-member", type=int, default=0)
     parser.add_argument("--max-members", type=int, default=2000,
                         help="0 scans all remaining indexed members")
@@ -192,6 +249,10 @@ def main():
         if not archives:
             parser.error(f"archive not found: {args.archive}")
 
+    if args.summarize_index:
+        if not args.summarize_index.endswith(".big.nx"):
+            parser.error("--summarize-index expects an archive basename ending in .big.nx")
+        return summarize_index(root / args.summarize_index)
     if args.diagnose_index:
         if not args.diagnose_index.endswith(".big.nx"):
             parser.error("--diagnose-index expects an archive basename ending in .big.nx")

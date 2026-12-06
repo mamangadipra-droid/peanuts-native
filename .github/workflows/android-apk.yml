@@ -43,6 +43,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config
+          python3 -m pip install --user --break-system-packages fonttools
 
       - name: Install Android SDK components
         shell: bash

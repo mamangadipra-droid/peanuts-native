@@ -5,7 +5,7 @@ Status: research only; not yet a supported or launch-tested Peanuts Native profi
 ## Identity from supplied ExeFS
 
 - ACI0 program ID: `010032C00AC58000`
-- User-reported game version: `1.0.1` (not independently confirmed from application metadata)
+- Base game version shown by the extraction app: `1.0.0`; the app's `Merge update v1.0.1` option was enabled and `v1.0.1` was selected. The user reports extraction is now complete. This records the extraction UI state; the resulting merged ExeFS/RomFS build identity still needs verification.
 - ExeFS files supplied: `main`, `main.npdm`, `rtld`, `sdk`, `subsdk0`
 - `main` format: NSO0
 - Main NSO build ID: `2cdb9b9d70010e887bc8eab8ce61b025` (remaining bytes in the 32-byte field are zero)
@@ -35,7 +35,7 @@ Archive inspection reported ARC headers and internal asset paths in the supplied
 
 ## Remaining validation
 
-- Confirm the exact installed application version from authoritative application metadata; the previously reported `1.0.1` remains user-reported.
+- Verify the post-merge extracted ExeFS and RomFS actually correspond to update `1.0.1` (compare the extracted `main` build ID and relevant RomFS metadata against the pre-merge dump).
 - Confirm whether this RomFS corresponds to the same application/update build as the supplied ExeFS.
 - Run the title on the target Peanuts Native build and record launch/menu/gameplay behavior, crashes, and logs.
 - Determine memory/runtime settings empirically; do not infer them from the archive inventory.

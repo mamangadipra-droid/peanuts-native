@@ -47,15 +47,13 @@ class BigNxTableTests(unittest.TestCase):
 
     def test_rejects_out_of_bounds_member_range(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with tempfile.TemporaryDirectory() as tmp2:
-                root = pathlib.Path(tmp)
-                archive = root / "bad.big.nx"
-                make_archive(archive)
-                raw = bytearray(archive.read_bytes())
-                struct.pack_into("<I", raw, 0x14, 0x100000)
-                archive.write_bytes(raw)
-                with self.assertRaises(MODULE.FormatError):
-                    MODULE.inspect_archive(archive)
+            archive = pathlib.Path(tmp) / "bad.big.nx"
+            make_archive(archive)
+            raw = bytearray(archive.read_bytes())
+            struct.pack_into("<I", raw, 0x14, 0x100000)
+            archive.write_bytes(raw)
+            with self.assertRaises(MODULE.FormatError):
+                MODULE.inspect_archive(archive)
 
     def test_record_walk_stops_at_table_start(self):
         with tempfile.TemporaryDirectory() as tmp:

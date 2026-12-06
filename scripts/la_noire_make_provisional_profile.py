@@ -50,54 +50,43 @@ def validate_inputs(title_id: str, main_build: str, module_ids: dict[str, str]) 
 
 
 def render_profile(title_id: str, main_build: str, module_ids: dict[str, str]) -> str:
+    """Render an identity-only scaffold; it is deliberately not a runnable profile."""
     rows = [
-        "# PROVISIONAL ONLY — generated from a survey; not a supported-game profile.",
-        "# Do not move this file into dm/games/<title ID>/ until the complete profile is validated.",
-        "# shader_map.tsv is intentionally omitted; no shader-map entries are fabricated.",
-        "# Missing module build IDs must be filled from the actual ExeFS survey, never inferred.",
+        "# PROVISIONAL IDENTITY SCAFFOLD — NOT A RUNNABLE GAME PROFILE.",
+        "# Keep outside dm/games/<title ID>; game.py would otherwise register it.",
+        "# shader_map.tsv is intentionally omitted by the user's scope decision.",
+        "# This file must not be supplied to Gradle or a game build.",
         "",
-        "# ---- Identity (verified) ----",
-        f"title_id\t{title_id.upper()}",
-        f"program_id\t{title_id.upper()}",
+        f"# title_id: {title_id.upper()}",
+        f"# program_id: {title_id.upper()}",
+        "# name: L.A. Noire",
+        f"# main_build: {main_build.lower()}",
+        "# confirmed module filenames: main main.npdm rtld sdk subsdk0 subsdk1 subsdk2",
+        "# confirmed SDK marker: NintendoSDK_NVN-1_3_1 / NintendoSdk_nnSdk-1_3_1",
+        "# confirmed dynamic symbol evidence: main imports glslcCompile; subsdk0 defines glslcCompile",
         "",
-        "# ---- App (display label only; version not asserted) ----",
-        "name\tL.A. Noire (provisional)",
-        "ipa\tLANoire.ipa",
-        "app_category\tpublic.app-category.games",
-        "",
-        "# ---- Versions ----",
-        "# Do not infer a package/update version from RomFS version.txt.",
-        "# The user's dump was reported as base-game-only; control metadata/display version remains unverified.",
+        "# Module build IDs extracted from the supplied evidence (only exact verified rows):",
     ]
-    mods = ("main", "rtld", "sdk", "subsdk0", "subsdk1", "subsdk2")
-    build_parts = [f"{name}={module_ids[name]}" for name in mods if name in module_ids]
-    build_parts.insert(0, f"main={main_build.lower()}")
-    rows.append("build\tUNKNOWN\tUNKNOWN\t" + "\t".join(build_parts[1:]) if len(build_parts) > 1 else
-                f"build\tUNKNOWN\tUNKNOWN\tmain={main_build.lower()}")
+    for name in ("main", "rtld", "sdk", "subsdk0", "subsdk1", "subsdk2"):
+        value = module_ids.get(name)
+        if name == "main":
+            value = main_build.lower()
+        if value:
+            rows.append(f"# {name}_build: {value}")
     rows += [
-        "package\tUNKNOWN",
-        "# shader_versions intentionally omitted until real version metadata and shader source selection are available.",
         "",
-        "# ---- Files (survey identity) ----",
-        "modules\tmain sdk subsdk0 subsdk1 subsdk2",
-        "# rtld is loaded by Horizon, not listed as an auto-loaded NSO module in the profile.",
+        "# Not enough verified data yet to write a usable game.tsv:",
+        "# - exact build/display version and NACP/control metadata",
+        "# - full build IDs for all auto-loaded modules",
+        "# - final module load list from profile_guess.py against extracted ExeFS + RomFS manifest",
+        "# - memory keys from profile_guess.py plus rewrite accounting",
+        "# - NVN device_api from actual API/ABI inspection",
+        "# - Android development build and on-device launch/gameplay validation",
         "",
-        "# ---- Runtime / memory ----",
-        "# mem_reserve, mem_alias, mem_stack, app_pool and sys_resource are intentionally unset here.",
-        "# Static survey values are not a replacement for the runtime/memory checks required by this port.",
-        "# device_api is also intentionally unset: SDK 1.3.1 does not prove NVN API major/minor.",
-        "",
-        "# ---- Shader ----",
-        "# shader_map.tsv omitted by user scope decision.",
-        "# Do not use this file for a build. It is an identity scaffold only.",
-        "",
-        "# ---- Evidence gate ----",
-        "# Verified from user survey/screenshots: title ID, main build ID, ExeFS module filenames, SDK marker 1.3.1, main imports glslcCompile, subsdk0 exports glslcCompile.",
-        "# Required before promoting: full build IDs for each listed module, NACP/control display version, validated module list, NVN device_api/API negotiation,",
-        "# measured memory profile, exact RomFS/ExeFS matching, then Android development build and device launch test.",
+        "# Explicitly deferred: shader_map.tsv and shader capture.",
+        "# No UNKNOWN key/value placeholders are emitted as if this were a valid game profile.",
     ]
     return "\n".join(rows) + "\n"
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)

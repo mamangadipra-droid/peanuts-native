@@ -76,8 +76,11 @@ class SpirvWindowValidation(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("spirv_candidate_rows\t0", result.stdout)
-            self.assertIn("unique_signature_locations\t0", result.stdout)
+            self.assertIn("spirv_candidate_rows\\t1", result.stdout)
+            self.assertIn("unique_signature_locations\\t1", result.stdout)
+            self.assertIn("abs_signature_offset=40", result.stdout)
+            self.assertIn("member=second.chunk.nx", result.stdout)
+            self.assertNotIn("member=first.chunk.nx", result.stdout)
 
 
 if __name__ == "__main__":

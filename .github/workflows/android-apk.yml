@@ -60,6 +60,61 @@ jobs:
       - name: Build native on-device stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
+      - name: Check private release prewarm seeds
+        shell: bash
+        env:
+          PN_PREWARM_SEEDS_B64: ${{ secrets.PN_PREWARM_SEEDS_B64 }}
+        run: |
+          set -euo pipefail
+          MANIFEST="peanuts/prewarm-sha256.tsv"
+          SEED_DIR="$RUNNER_TEMP/peanuts-prewarm-seeds"
+          if [ ! -s "$MANIFEST" ]; then
+            echo "::error::Release prewarm manifest is missing or empty."
+            exit 1
+          fi
+          if [ -z "${PN_PREWARM_SEEDS_B64}" ]; then
+            echo "::error::Missing PN_PREWARM_SEEDS_B64 Actions secret. Add a base64 ZIP containing one <TITLE_ID>.seed file for every row in peanuts/prewarm-sha256.tsv. Do not commit seeds to Git."
+            exit 1
+          fi
+          ARCHIVE="$RUNNER_TEMP/peanuts-prewarm-seeds.zip"
+          printf '%s' "$PN_PREWARM_SEEDS_B64" | base64 --decode > "$ARCHIVE"
+          mkdir -p "$SEED_DIR"
+          python3 - "$ARCHIVE" "$SEED_DIR" "$MANIFEST" <<'PY'
+          import hashlib, pathlib, re, sys, zipfile
+          archive, destination, manifest = map(pathlib.Path, sys.argv[1:])
+          rows = {}
+          for line_no, line in enumerate(manifest.read_text(encoding="utf-8").splitlines(), 1):
+              if not line:
+                  continue
+              fields = line.split("\t")
+              if len(fields) != 2 or not re.fullmatch(r"[0-9A-F]{16}", fields[0]) or not re.fullmatch(r"[0-9a-f]{64}", fields[1]):
+                  raise SystemExit(f"Invalid prewarm manifest row {line_no}")
+              if fields[0] in rows:
+                  raise SystemExit(f"Duplicate prewarm manifest title ID {fields[0]}")
+              rows[fields[0]] = fields[1]
+          expected = {f"{title}.seed" for title in rows}
+          with zipfile.ZipFile(archive) as z:
+              entries = [i for i in z.infolist() if not i.is_dir()]
+              names = [pathlib.PurePosixPath(i.filename).name for i in entries]
+              if len(names) != len(set(names)):
+                  raise SystemExit("Seed archive contains duplicate basenames")
+              actual = set(names)
+              missing, extra = expected - actual, actual - expected
+              if missing or extra:
+                  raise SystemExit(f"Seed archive mismatch; missing={sorted(missing)}, extra={sorted(extra)}")
+              for info in entries:
+                  name = pathlib.PurePosixPath(info.filename).name
+                  data = z.read(info)
+                  digest = hashlib.sha256(data).hexdigest()
+                  title = name[:-5]
+                  if digest != rows[title]:
+                      raise SystemExit(f"{name} SHA-256 mismatch: got {digest}, expected {rows[title]}")
+                  (destination / name).write_bytes(data)
+          print(f"Verified {len(rows)} private release prewarm seeds against {manifest}")
+          PY
+          chmod 600 "$SEED_DIR"/*.seed
+          echo "PN_PREWARM_SEEDS=$SEED_DIR" >> "$GITHUB_ENV"
+
       - name: Configure persistent Android signing key
         shell: bash
         env:

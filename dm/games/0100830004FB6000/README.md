@@ -687,3 +687,38 @@ The user also successfully installed the survey/build Python module prerequisite
 - fonttools 4.69.1
 
 This confirms the previous missing-Capstone prerequisite is resolved in the user's Termux Python environment. It does not make the iOS IPA build runnable on Android: the full IPA pipeline still requires macOS/Xcode and its Apple toolchain. The next Termux action is only the survey-only report. After it completes, inspect `$HOME/la-noire-survey-input/0100830004FB6000_survey/survey.md`. Do not claim a game profile, shader map, APK, shader capture, or device gameplay validation from this prerequisite check alone.
+
+
+## Survey-only report from Android Termux (2026-12-07)
+
+The user successfully ran the survey-only step and shared the generated `0100830004FB6000_survey/survey.md`.
+
+### Verified dump facts
+- Title ID: `0100830004FB6000`.
+- Display version is unavailable because this extracted dump has no control data.
+- Program ID in `main.npdm` matches the folder Title ID.
+- SDK: `1_3_1`; components `NintendoSDK_NVN-1_3_1` and `NintendoSdk_nnSdk-1_3_1`.
+- Engine/API markers: NVN, Havok, FMOD.
+- Code modules and build IDs:
+  - `main`: `ea92897a5be7ae42838b00eeb7a63415`
+  - `rtld`: `9d59969f4f93db2ffea727e959f69990`
+  - `sdk`: `69eb4c1f08de11d8f4e9bbfb596b8472`
+  - `subsdk0` (GLSLC): `c088cd66c9ca894455dbb31cb9ecb92d`
+  - `subsdk1` (NintendoSDK_NVN): `307c150782376a71627df9307a618005`
+  - `subsdk2` (nn::sf): `46359884e57ca335974c8c2c3bec549f`
+- RomFS inventory: 80 files, 14.27 GB; 79 files under `final/nx`, one under `final`; extensions: 27 `.txt`, 27 `.nx`, 26 `.marker`.
+- Instruction census decoded 3,897,606 instructions in `main`, 735,676 in `sdk`, 1,899,833 in `subsdk0`, 188,047 in `subsdk1`, and 14,584 in `subsdk2`; the report lists 18, 11, 10, 7, and 6 undecodable words respectively.
+- The report's import comparison counted 356 new-only imports in `main` against the repository's old-game comparison set; 1208 host HLE hooks and 542 exports in the new game SDK were counted by the survey tool. This is a gap inventory, not proof that all imports are unresolved at runtime.
+- `main` has 22 GLSL sources and calls `glslcCompile` in `subsdk0`; six GLSLC compiler output magic hits (`0x19866891`) were reported in `main`. These are leads for runtime/source shader handling, not validated extracted shader modules.
+- The survey guessed provisional profile values (modules list, memory reservation/alias/stack, app pool and system resource) but these are hypotheses requiring toolchain and runtime validation, not an approved profile.
+
+### Interpretation and blockers
+- No display version can be established from this dump because control data is absent.
+- The dump is base-only: no updates and no DLC were included in the user's earlier folder inventory.
+- NVN means the profile/shader path must be checked against this repository's NVN shader chain and SDK 1_3_1 ABI; do not assume Mario's SDK 16 layout is compatible.
+- GLSLC runtime capture is the appropriate next research route, but the user has Android only. The repository documents actual GLSLC capture as a Mac-host operation; the Termux survey does not execute that capture.
+- Import counts are inventory comparisons, not evidence that each new-only symbol requires a new HLE implementation. Resolve exact symbols against current source/export lists and classify by actual use before writing hooks.
+- No validated `game.tsv`, `shader_map.tsv`, extracted/validated shader set, profile, APK, installed build, or L.A. Noire launch/gameplay test has been produced by this survey.
+- Keep PR #20 draft and keep L.A. Noire out of the supported release catalogue until these gates pass.
+
+Next research gate: compare all six exact module build IDs and SDK 1_3_1 against the existing profile/build-ID registry; inspect the exact `glslcCompile` import/definition and how runtime capture is consumed by the Android host/build pipeline; then determine whether static shader outputs in `main` can be structurally delimited and validated. Do not manufacture shader-map rows from raw magic hits.

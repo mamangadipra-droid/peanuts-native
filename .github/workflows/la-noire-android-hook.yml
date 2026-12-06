@@ -9,6 +9,7 @@ on:
       - "android/host/CMakeLists.txt"
       - "scripts/la_noire_prepare_survey_layout.py"
       - "dm/tools/tests/test_la_noire_survey_layout.py"
+      - "dm/tools/tests/test_la_noire_survey_layout.py"
       - ".github/workflows/la-noire-android-hook.yml"
   workflow_dispatch:
 

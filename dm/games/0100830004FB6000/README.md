@@ -393,6 +393,19 @@ Do not infer a decompressor or apply the PTM member parser to a whole archive. T
 
 ## Read-only `.big.nx` trailer-table validation helper (2026-12-07)
 
+### Full Android validation result — `props.big.nx` (2026-12-07)
+
+The user ran the repository validator against the actual extracted `props.big.nx` and companion `.offsets.txt` in Termux. Reported results:
+
+- Archive size: 490,363,732 bytes.
+- Trailer distance: `0x1b604`.
+- Sidecar/table records: 5,606.
+- Computed offsets matched all 5,606 sidecar offsets; mismatches: 0.
+- The first eight rows also passed packed/raw range bounds checks and each displayed `match=True`.
+
+This is stronger than the earlier first-eight-row spot-check: it verifies the table-address calculation and offset correspondence across every sidecar row in this actual `props.big.nx` archive, according to the helper's checks. It validates the outer member index/offset table for this one archive only. It does not validate member payload decoding, nested `.chunkpack.nx` formats, or shader presence.
+
+
 The Switch-specific `LANoireNX` README lists `props.big.nx` among the archives tested by its unpack/pack scripts. Its unpacker reads a final little-endian u32 as a distance backward from EOF. For each sidecar row, it seeks to three u32 fields at offsets derived from that distance, multiplies the page offset by `0x10`, and advances the per-record lookup by `0x14` bytes. The sidecar row count supplies the number of member records.
 
 A read-only validator, `scripts/la_noire_big_nx_table_validate.py`, mirrors that address calculation without extracting or writing data. It requires the matching sidecar, validates the trailer distance and full record-table extent, checks every member packed/raw range against EOF, and compares each computed byte offset with the corresponding sidecar offset.

@@ -33,11 +33,9 @@ def parse_index_line(line: str):
 
 
 def validate_module(data: bytes):
-    """Return (status, summary); no allocation is based on untrusted lengths."""
+    """Return (status, summary); input must begin at the SPIR-V magic."""
     if len(data) < 20:
         return "TRUNCATED_HEADER", f"bytes={len(data)}"
-    if len(data) % 4:
-        return "UNALIGNED_WINDOW", f"bytes={len(data)}"
     magic, version, generator, bound, schema = struct.unpack_from("<5I", data, 0)
     if magic != SPIRV_MAGIC:
         return "BAD_MAGIC", f"magic=0x{magic:08x}"
@@ -50,22 +48,29 @@ def validate_module(data: bytes):
     if schema != 0:
         return "BAD_SCHEMA", f"schema={schema}"
 
-    cursor = 20
+    # A signature can be embedded at a non-word-aligned file offset.
+    # SPIR-V words are still decoded on 4-byte boundaries relative to the
+    # magic itself, so do not reject a candidate merely because its file
+    # offset is not divisible by four.
+    complete_words = len(data) // 4
+    cursor_words = 5
     instructions = 0
-    while cursor < len(data):
-        if len(data) - cursor < 4:
-            return "TRUNCATED_INSTRUCTION", f"at={cursor}"
-        word = struct.unpack_from("<I", data, cursor)[0]
+    while cursor_words < complete_words:
+        word = struct.unpack_from("<I", data, cursor_words * 4)[0]
         word_count = word >> 16
         if word_count == 0:
-            return "ZERO_WORD_COUNT", f"at={cursor}"
-        instruction_bytes = word_count * 4
-        if instruction_bytes > len(data) - cursor:
-            return "INSTRUCTION_OVERRUN", f"at={cursor};words={word_count};remaining={len(data)-cursor}"
-        cursor += instruction_bytes
+            return "ZERO_WORD_COUNT", f"word={cursor_words}"
+        if word_count > complete_words - cursor_words:
+            return "INSTRUCTION_OVERRUN", (
+                f"word={cursor_words};words={word_count};"
+                f"remaining={complete_words-cursor_words}"
+            )
+        cursor_words += word_count
         instructions += 1
-    if cursor != len(data):
-        return "TRAILING_BYTES", f"at={cursor};bytes={len(data)}"
+
+    trailing = len(data) - complete_words * 4
+    if trailing:
+        return "TRAILING_BYTES", f"complete_words={complete_words};trailing={trailing}"
     return "STRUCTURALLY_VALID_WINDOW", (
         f"bytes={len(data)};version={major}.{minor};generator={generator};"
         f"bound={bound};instructions={instructions}"
@@ -123,8 +128,8 @@ def main() -> int:
                 if pos < 0:
                     continue
                 candidates += 1
-                if pos % 4 or len(window) - pos < 20:
-                    status, detail = "MISALIGNED_OR_SHORT", f"signature_offset={pos};window_bytes={len(window)}"
+                if len(window) - pos < 20:
+                    status, detail = "TRUNCATED_HEADER", f"signature_offset={pos};window_bytes={len(window)}"
                 else:
                     module_window = window[pos:]
                     status, detail = validate_module(module_window)

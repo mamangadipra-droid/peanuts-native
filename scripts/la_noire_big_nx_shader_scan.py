@@ -83,6 +83,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("directory", type=pathlib.Path)
     ap.add_argument("--archive", help="Scan one .big.nx file by basename")
+    ap.add_argument("--list-priority", action="store_true", help="Print recommended archive order and exit")
     ap.add_argument("--start-member", type=int, default=0)
     ap.add_argument("--max-members", type=int, default=2000, help="0 scans remaining members")
     ap.add_argument("--read-size", type=int, default=DEFAULT_READ_SIZE)
@@ -91,6 +92,11 @@ def main():
         ap.error("member limits cannot be negative")
     if not 64 <= args.read_size <= MAX_READ_SIZE:
         ap.error(f"--read-size must be between 64 and {MAX_READ_SIZE}")
+    if args.list_priority:
+        print("PRIORITY_ARCHIVES")
+        for name in ["populated.bd.big.nx","characters.big.nx","props.big.nx","props.high.big.nx","vehicles.big.nx","reftextures_characters.big.nx","reftextures_populated.big.nx","ui_streamed_textures.big.nx","populated.lowlodenv.big.nx","animationsets.big.nx"]:
+            print(name)
+        return
     root = args.directory.expanduser().resolve()
     if not root.is_dir():
         ap.error(f"not a directory: {root}")

@@ -4,7 +4,7 @@ import struct
 import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "la_noire_sges_probe.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "la_noire_sges_probe.py"
 SPEC = importlib.util.spec_from_file_location("la_noire_sges_probe", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader

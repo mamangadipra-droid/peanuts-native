@@ -13,7 +13,6 @@ on:
       - "dm/tools/tests/test_la_noire_big_nx_spirv_validate.py"
       - "scripts/la_noire_big_nx_byte_context.py"
       - "dm/tools/tests/test_la_noire_big_nx_byte_context.py"
-      - "dm/tools/tests/test_la_noire_survey_layout.py"
       - ".github/workflows/la-noire-android-hook.yml"
   workflow_dispatch:
 

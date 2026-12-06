@@ -29,3 +29,8 @@ The uploaded listings have two apparent fields per row: a decimal byte offset an
 ## Current conclusion
 
 The uploaded offsets are useful as a candidate path-to-offset inventory for L.A. Noire, but are not sufficient on their own to reconstruct or load assets. No runtime integration has been made from these listings.
+
+
+## Android packaging status
+
+The Android Gradle build is configured to copy these two original text inventories to `assets/la-noire/` during `preBuild`. This is metadata-only packaging: it does not bundle the source `.big` containers or the proprietary `.nx` payloads and does not imply that the runtime can decode or render them. The two source listings must be committed at the input paths documented in the build task before the APK build can pass.

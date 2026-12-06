@@ -568,3 +568,17 @@ Do not implement a decoder based only on these patterns. The next diagnostic sho
 4. the distances between adjacent sidecar offsets;
 5. possible offsets relative to the start of the file or record.
 Report only exact matches, in-range candidates, and raw windows; do not seek/parse beyond file bounds or infer a codec.
+
+
+## Read-only `sges` anchor-correlation tool
+
+A new Termux-compatible helper, `scripts/la_noire_sges_probe.py`, compares the 32-bit words in the sampled `sges` v7 header against the current and next sidecar offsets, adjacent-offset distance, and archive size. It also checks whether the next indexed offset starts with another `sges` signature. It only reads the archive and index.
+
+Run from the repository root on Android:
+
+```sh
+D="$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx"
+python3 scripts/la_noire_sges_probe.py "$D/reftextures_populated.big.nx"
+```
+
+The script validates that the companion sidecar parses completely, has no duplicate offsets, and is nondecreasing before inspecting the selected records. Its output is a correlation report only. In-range integer values are not automatically offsets or sizes, and even an exact match is not by itself a format definition. No decoder, extractor, or codec is implemented.

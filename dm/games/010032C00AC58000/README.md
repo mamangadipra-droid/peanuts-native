@@ -58,3 +58,11 @@ The dump format expected by the tool is a structured folder with `base/` and opt
 ## Next reproducible step
 
 Produce or organize the user's own dump into the repository's expected versioned structure, preserving base and update as separate packages where available, then run the survey-only path. Do not add guessed memory constants, shader tables, patch offsets, or a supported-catalog entry from screenshots alone. After survey, follow the repository's bring-up and device-test process before promoting the profile.
+
+## Profile status and next work (2026-12-06)
+
+This directory is research documentation only. No runnable game profile is present yet: this directory currently contains this README, not `game.tsv`, shader tables, or a validated `vk_prewarm.bin`.
+
+The repository's actual profile format is `game.tsv` plus the game's shader tables and, when required, `patches.py` (see `dm/games/game.py`). Do not create guessed profile constants by copying another title's memory or shader settings. Keep this title out of the supported/release catalog until a profile generated from the actual game files passes the repository's validation and device testing.
+
+Next work is to obtain machine-readable metadata from the actual extracted ExeFS/RomFS, establish the exact game build, generate a provisional profile using the repository's profile tooling on its supported development host, then validate shader data and runtime behavior. Screenshots and directory inventories are useful evidence but are not enough to produce a reliable profile. Existing working game profiles, including Persona 5, must remain unchanged.

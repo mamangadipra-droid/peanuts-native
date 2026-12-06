@@ -18,3 +18,25 @@ Status: research only; not yet a supported or launch-tested Peanuts Native profi
 - Generate and validate the profile package using the repository's normal profile tooling.
 
 ExeFS alone identifies the executable build and modules; it does not establish RomFS paths, shader coverage, memory requirements, or successful runtime compatibility. Do not add this title to `peanuts/release-titles.txt` or the public supported-games catalog until a complete profile is available and tested.
+
+## RomFS inventory observed from the supplied dump
+
+The user supplied screenshots of the RomFS root and selected directories, plus the `game_main.arc`, `common.arc`, and `title.arc` archives for inspection.
+
+Observed root directories: `movie` (3 items), `rom` (45 items), `sa` (1 item), `sound` (1 item), `system` (7 items), `usershader` (1 item), and `usertexture` (1 item).
+
+Observed shader asset: `usershader/BbsShaderPackage.mfx` (1.69 MB). Observed system environment texture: `system/env/dummy.tex` (192.13 KB).
+
+Observed system subdirectories: `env`, `filter`, `font`, `fullbodyik`, `GUI`, `TexDetail`, and `texture`. The `movie` directory contains `event` (4 items), `title` (2 items), and `fullscreen.rtex` (16 bytes).
+
+The `rom` inventory includes directories such as `enemy`, `event`, `gui`, `h_enemy`, `item_b`, `map`, `npc`, `quest`, `stage`, `voice`, and `wp`; visible archives include `common.arc` (~142.39 MB), `game_main.arc` (~37.70 MB), and `title.arc` (~24.12 MB). The `sound/stream` directory includes `bgm`, `event_bgm`, `event_vo_se`, `npc_base_talk` (285 items), `npc_quest_talk` (68 items), `pwn`, and `quest`.
+
+Archive inspection reported ARC headers and internal asset paths in the supplied `game_main.arc`, `common.arc`, and `title.arc` files. This inventory is evidence of the supplied dump's structure only; it does not establish complete dump integrity or runtime compatibility.
+
+## Remaining validation
+
+- Confirm the exact installed application version from authoritative application metadata; the previously reported `1.0.1` remains user-reported.
+- Confirm whether this RomFS corresponds to the same application/update build as the supplied ExeFS.
+- Run the title on the target Peanuts Native build and record launch/menu/gameplay behavior, crashes, and logs.
+- Determine memory/runtime settings empirically; do not infer them from the archive inventory.
+- Generate and validate a profile with repository tooling only after the build identity and runtime results are established.

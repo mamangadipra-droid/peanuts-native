@@ -27,6 +27,21 @@ class ProvisionalProfileTests(unittest.TestCase):
         self.assertNotIn("\\nmodules\\t", "\\n" + text)
         self.assertNotIn("mem_reserve\\t", text)
 
+    def test_extracts_module_build_ids_from_survey_table(self):
+        survey = """| Module | Build ID | BSS |
+|---|---|---:|
+| main | ea92897a5be7ae42838b00eeb7a63415 | 7.2 MB |
+| rtld | 9d59969f4f93db2ffea727e959f69990 | 0.0 MB |
+| sdk | 69eb4c1f08de11d8f4e9bbfb596b8472 | 0.6 MB |
+| subsdk0 | c088cd66c9ca894455dbb31cb9ecb92d | 0.0 MB |
+| subsdk1 | 307c150782376a71627df9307a618005 | 0.1 MB |
+| subsdk2 | 46359884e57ca335974c8c2c3bec549f | 0.0 MB |
+"""
+        found = MODULE.extract_module_build_ids(survey)
+        self.assertEqual(set(found), set(MODULE.MODULES))
+        self.assertEqual(found["main"], MODULE.MAIN_BUILD)
+        self.assertEqual(found["subsdk0"], "c088cd66c9ca894455dbb31cb9ecb92d")
+
     def test_rejects_wrong_title_or_main_build(self):
         complete = {
             "main": MODULE.MAIN_BUILD,

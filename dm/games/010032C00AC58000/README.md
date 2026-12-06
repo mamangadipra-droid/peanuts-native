@@ -40,3 +40,7 @@ Archive inspection reported ARC headers and internal asset paths in the supplied
 - Run the title on the target Peanuts Native build and record launch/menu/gameplay behavior, crashes, and logs.
 - Determine memory/runtime settings empirically; do not infer them from the archive inventory.
 - Generate and validate a profile with repository tooling only after the build identity and runtime results are established.
+
+## Post-merge ExeFS check
+
+After the user selected the extraction app's `Merge update v1.0.1` option and reported extraction complete, the newly supplied `main` was inspected. It is an NSO0 file of 16,207,900 bytes with build ID `2cdb9b9d70010e887bc8eab8ce61b025`, identical to the previously supplied `main` build ID. This match alone does not prove or disprove that the update was merged; the executable may be unchanged between base and update. Confirm the resulting update metadata or compare additional extracted files before claiming the merged package is verified.

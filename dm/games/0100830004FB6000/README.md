@@ -41,3 +41,13 @@ The supplied `audio.big.nx.marker` was 8 bytes (`0bd5c42e43ca1700`); its offsets
 - Run on the target Peanuts Native build and record launch/menu/gameplay behavior and logs.
 - Determine memory/runtime settings empirically.
 - Generate and validate a real profile only after build identity and runtime results are established.
+
+## Repository profile workflow discovered
+
+The repository's documented new-title path is the automated survey in `scripts/build_ipa_from_nsp.py`. For a title without a registered `dm/games/<title ID>/game.tsv`, it writes a `<title ID>_survey/survey.md` report rather than building a supported pack. That report is intended to record module build IDs, SDK/engine/API markers, a RomFS file manifest, imports, instruction census, and provisional profile-key guesses.
+
+The dump structure expected by the tool is a versioned folder with `base/` and optional `updates/<decimal version>/`, each containing `exefs/`, `romfs/`, and, in the console layout, `control/control.nacp`. The update's RomFS is the patched tree as the game sees it. The current phone screenshots and selected marker/offset files provide useful inventory evidence, but not the full manifest and module survey needed to build a valid shader/profile package.
+
+## Next reproducible step
+
+Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Do not infer shader tables, memory constants, fixed patch addresses, or supported status from the partial inventory. Continue to profile bring-up and actual device testing only after the survey report is available.

@@ -1,12 +1,14 @@
 import importlib.util
 import pathlib
 import struct
+import sys
 import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts/la_noire_big_nx_table_validate.py"
 SPEC = importlib.util.spec_from_file_location("la_noire_big_nx_table_validate", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 

@@ -379,3 +379,33 @@ The source subset supplies the exact host-hook names used by the repository's gu
 The complete survey/build still needs the supported Mac development environment. It gathers additional instruction/module data and supports profile rewriting, heap/address-region checks, shader extraction/build, and runtime validation. Do not turn static guesses into a supported `game.tsv` until those stages and actual Android launch/gameplay validation pass.
 
 Do not turn the static guesses into a supported `game.tsv` until the complete survey, module rewriting, heap/address-region checks where needed, shader extraction/build, repository tests, and actual Android launch/gameplay validation have passed. Keep L.A. Noire out of release titles and Android `nxGames` meanwhile. Preserve working Persona 5 and Persona 5 Strikers unchanged.
+
+
+## Android static profile probe results (2026-12-06)
+
+The user ran the repository's `dm/games/profile_guess.py` on Android Termux 3.14 against the copied ExeFS folder and the generated RomFS manifest. The probe completed without errors and reported:
+
+| Module | Kind | Build ID | BSS | Imports | Exports |
+|---|---|---|---:|---:|---:|
+| `main` | game | `ea92897a5be7ae42838b00eeb7a63415` | 7.2 MB | 356 | 23,984 |
+| `rtld` | rtld | `9d959969f4f93db2ffea727e959f69990` | 0.0 MB | 34 | 0 |
+| `sdk` | nnSdk | `69eb4c1f08de11d8f4e9bbfb596b8472` | 0.6 MB | 13 | 15,962 |
+| `subsdk0` | GLSLC | `c088cd66c9ca894455dbb31cb9ecb92d` | 0.0 MB | 83 | 13 |
+| `subsdk1` | NintendoSDK_NVN | `307c150782376a71627df9307a618005` | 0.1 MB | 191 | 1,560 |
+| `subsdk2` | nn::sf | `46359884e57ca335974c8c2c3bec549f` | 0.0 MB | 74 | 486 |
+
+Probe summary: SDK major 1; NPDM system resource 0 MB; GLSLC outputs in main 6; embedded GLSL sources 22; SPIR-V files in RomFS 0.
+
+The provisional guesser selected modules `main subsdk0 subsdk1 subsdk2 sdk`; it classified `rtld` as not loaded because main imports nothing from it that the host does not supply. It guessed `mem_reserve=0x100000000` (4 GiB), `mem_alias=0x10000000` (256 MiB), `mem_stack=0x10000000` (256 MiB), `app_pool=0xCD500000`, and `sys_resource=0`. The guesser explains that main sets a heap of at most the pool minus 64 MiB, with a 3,328 MiB heap region.
+
+These are static, provisional guesses emitted by the repository tool. They are not measured memory behavior, rewritten-module sizes, or a runtime-tested profile. The presence of 6 GLSLC outputs and 22 embedded GLSL sources alongside 0 SPIR-V files indicates the shader path requires investigation; it does not establish that the repository's shader pipeline already supports every required shader. Do not create/activate `game.tsv` from these values yet.
+
+### Next required validation
+
+1. Run the complete Mac `scripts/build_ipa_from_nsp.py --survey-only` workflow against this base-only dump, preserving the actual extracted ExeFS and RomFS.
+2. Inspect the survey's instruction census and any profile diagnostics; compare main's imports with host hooks and verify all selected module load decisions.
+3. Build/rewrite modules and measure `mem_used`; run the required heap check rather than relying on the 3,328 MiB guess.
+4. Inspect and capture/translate all required GLSLC/GLSL shader paths using the Mac host and repository shader tools. The absence of SPIR-V in the manifest means the Vulkan-SPIR-V path is not demonstrated by this scan.
+5. Run repository tests and CI, then boot L.A. Noire on the target Android device and test gameplay scenes, rendering, audio, controls, saves, and stability.
+
+Until every required stage passes, leave L.A. Noire research-only and absent from release titles / Android `nxGames`. Do not alter working Persona 5 or Persona 5 Strikers entries.

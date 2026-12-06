@@ -285,3 +285,17 @@ Interpretation boundary: this scanner reads up to a configured window (up to 4 M
 The SPIR-V candidates in character and populated graphics chunks are higher-priority leads than BAHS candidates in audio/dialogue/animation chunks, but member-level validation is required before extraction. Do not add any of these rows directly to `shader_map.tsv`.
 
 Next validation should work only with selected candidate member offsets: inspect the exact sidecar row, determine the next indexed boundary / container nesting, read bounded headers, check the SPIR-V five-word header (magic, version, generator, bound, schema), validate instruction word counts and module extent, and confirm the parsed data stays within the candidate member's true extent. For `BAHS`, identify a corroborated format/parser and stage metadata before interpreting it as a shader. Keep all reads read-only and emit candidate evidence with archive path, offset, member path, detected signature offset and validation result.
+
+
+## Read-only SPIR-V candidate validation helper (2026-12-07)
+
+A new helper, `scripts/la_noire_big_nx_spirv_validate.py`, performs a structural sanity check on indexed SPIR-V signature candidates. It validates the five-word SPIR-V header (magic, version, generator, ID bound, schema) and walks instruction word counts within a bounded read window. It does not decompress `.chunk.nx` / `.chunkpack.nx` or discover the true member length, so a structurally valid window is not proof that an entire module belongs to that one indexed member.
+
+Run this after pulling the research branch in Termux:
+
+```sh
+python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx" --archive characters.big.nx
+python3 scripts/la_noire_big_nx_spirv_validate.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx" --archive populated.bd.big.nx
+```
+
+Report rows marked `STRUCTURALLY_VALID_WINDOW` as candidates only. Rows marked `INSTRUCTION_OVERRUN`, `BAD_*`, `TRUNCATED_*`, or `MISALIGNED_OR_SHORT` did not pass the structural check. Keep all output local until reviewing it; do not add these candidates to `shader_map.tsv` before member boundaries and shader stage/use are known.

@@ -246,3 +246,23 @@ Next validation: build the project through its real build pipeline, confirm the 
 ## Android CMake inclusion check
 
 `android/host/CMakeLists.txt` collects all `dm/host/*.c` files into `HOST_C` and uses that list for both per-title and generic Android host libraries. Therefore `dm/host/hle_glslc.c` is included in the Android source list. `dm/tools/tests/test_android_glslc_hook.py` guards that source-discovery contract and the exact symbol hook. This test does not replace compiling with the Android NDK or testing a capture on device.
+
+
+## Survey input preparation on Android / Termux
+
+The official survey tool expects a dump root with `base/exefs` and `base/romfs`. The user's extracted folder is currently flat (`exefs/` and `romfs/` directly under the title folder). Use `scripts/la_noire_prepare_survey_layout.py` to create a separate `survey-input/base/` tree using directory symlinks; it does not copy, move, or modify the original game files.
+
+From Termux, after updating this branch:
+
+```sh
+python3 scripts/la_noire_prepare_survey_layout.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]"
+python3 scripts/build_ipa_from_nsp.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/survey-input" --survey-only
+```
+
+The survey-only path stops after writing the metadata report. It does not build an APK, create a repository profile, or perform the Mac host boot / runtime shader capture. The survey input contains only the base dump because no update/DLC folder has yet been added to this layout.
+
+When the survey completes, inspect:
+
+`$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/survey-input/0100830004FB6000_survey/survey.md`
+
+Share the generated survey report text (or its non-sensitive sections) for profile work. It should establish the main/module build IDs, SDK/engine markers, RomFS file inventory and profile-key guesses from the actual dump. Keep the original ExeFS/RomFS tree untouched.

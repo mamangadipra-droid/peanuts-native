@@ -792,3 +792,13 @@ A further review found the GLSLC probe still had escaped-tab literals in its `MO
 ## Archive diagnostic test correction (2026-12-07)
 
 The newly added regression test initially asserted the literal two-character sequence `\\t` instead of an actual tab character. CI exposed this assertion-only mistake: the diagnostic output already contained real tabs. The test assertion is corrected to check an actual tab; the scanner output fix itself remains in place.
+
+## Repository validation checkpoint (2026-12-07, PR #20)
+
+The latest repository head is `8aa5ecc0f64338dc017c37045f69b419e0334e60`.
+- The dedicated **L.A. Noire Android GLSLC hook** workflow completed successfully on this head. Its regression-test step and the check that the title remains excluded from the supported catalogue both passed.
+- The normal `pull_request` **protected-files** workflow completed successfully on this head.
+- The general `peanuts` workflow was still running its `peanuts/tests` step when this note was prepared. Do not treat it as passed until its importer and profile checks also complete successfully.
+- The separate `tests` workflow and Python lint workflow were skipped by their configured conditions for this research-branch PR. Mac/iOS-specific jobs were also skipped; this repository validation did not produce an Android APK.
+
+The PR remains research-only and draft. No validated title profile, shader map, runtime capture, Android installation, or device gameplay result has been produced. The title must remain excluded from release catalogues until those technical and device-validation gates are complete.

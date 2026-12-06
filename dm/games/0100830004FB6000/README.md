@@ -787,3 +787,8 @@ Technical status remains incomplete by design: no title `game.tsv`, shader map, 
 ## Follow-up diagnostic output correction (2026-12-07)
 
 A further review found the GLSLC probe still had escaped-tab literals in its `MODULE_DEFINE` and `MODULE_SKIP` diagnostic rows, while its main import/export summary used actual tab separators. Those remaining rows have been corrected to actual tab characters. This is a presentation-only correction; the previously captured symbol evidence remains unchanged. The latest regression workflow must be checked again before treating this script revision as validated.
+
+
+## Archive diagnostic test correction (2026-12-07)
+
+The newly added regression test initially asserted the literal two-character sequence `\\t` instead of an actual tab character. CI exposed this assertion-only mistake: the diagnostic output already contained real tabs. The test assertion is corrected to check an actual tab; the scanner output fix itself remains in place.

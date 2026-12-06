@@ -64,6 +64,7 @@ jobs:
           ./gradlew --no-daemon \
             -PnxExperimentalGames=0100830004FB6000 \
             -PnxApp=lanoire \
+            -PnxAppId=lanoire \
             -PnxGenericHost=false \
             -PnxPackStage="$RUNNER_TEMP/la-noire-android/stage" \
             assembleDebug

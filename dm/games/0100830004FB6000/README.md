@@ -127,3 +127,19 @@ The uploaded `exefs.zip` was opened and its ZIP CRC test passed. It contains exa
 The extracted `main.npdm` is 1,476 bytes, has `META` and `ACI0` headers, and its ACI0 program ID decodes to `0100830004FB6000`. All six executable modules have `NSO0` headers. The 16-byte `main` build ID matches the previously recorded value; this archive inspection now verifies the binary bytes and module IDs, not just screenshot-reported filenames and sizes.
 
 This verifies the supplied ExeFS set and its internal program ID. It does **not** prove the exact installed package/update version, establish that the available RomFS is from the same build, or produce a working Peanuts Native profile. The ZIP contains no RomFS. Next required input is the corresponding machine-readable RomFS tree/manifest (or the actual extracted RomFS archive set); keep the title research-only until profile generation and device tests pass. The game binaries themselves are not committed to this repository.
+
+
+### NSO segment integrity check
+
+The six NSO modules were also parsed using the repository's NSO header layout. Each module has three compressed segments (text, ro, data); all 18 segments decompressed to their declared sizes and each decompressed segment's SHA-256 matched the corresponding digest stored in the NSO header. The observed BSS sizes are:
+
+| Module | BSS bytes | Segment checks |
+|---|---:|---:|
+| `main` | 7,499,104 | 3/3 passed |
+| `rtld` | 3,128 | 3/3 passed |
+| `sdk` | 678,496 | 3/3 passed |
+| `subsdk0` | 11,848 | 3/3 passed |
+| `subsdk1` | 151,088 | 3/3 passed |
+| `subsdk2` | 5,640 | 3/3 passed |
+
+This is a successful file-integrity check, not a runtime test or a profile validation.

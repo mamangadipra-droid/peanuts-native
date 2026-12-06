@@ -229,7 +229,7 @@ The `main.npdm` entry was correctly skipped as non-NSO metadata (`META`), not a 
 
 This closes the dynamic-symbol question: L.A. Noire `main` imports the exact `glslcCompile` symbol and `subsdk0` defines it. Therefore the GLSLC runtime-capture route used by the host is technically applicable to this executable build. The earlier raw `strings` output was inconclusive, and `glslcCompilePreSpecialize` is not needed for this route.
 
-**Host hook status:** the user's probe printed `HOST_HOOK_glslcCompile NO` and `HOST_HOOK_glslcCompile_FORCED NO`. The research branch does not currently contain `dm/host/hle_glslc.c`; the Android feature branch does. The next implementation step is to port the exact `HLE_FORCE("glslcCompile", ...)` wrapper and capture writer from `feature/la-noire-glslc-capture-android` into the active build branch that produces the APK, then verify the actual APK includes it. Do not infer that the user's installed APK already contains the hook.
+**Host hook status:** `dm/host/hle_glslc.c` is present on this branch. Android's CMake source list uses `file(GLOB HOST_C CONFIGURE_DEPENDS ${HOST}/*.c)`, so the hook is included in both generic and per-title host source lists. This establishes source inclusion, not a successful NDK compile or an installed APK containing the new code.
 
 Before enabling automatic Build-time capture, still determine how the current profile's shader map represents runtime capture and ensure the APK includes the Build/RuntimeShaders integration. Do not fabricate map rows. The dynamic-symbol result proves the host hook can intercept the import, not that the APK is already wired or a capture has run.
 

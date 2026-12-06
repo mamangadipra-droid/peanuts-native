@@ -94,12 +94,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-## Full `props.big.nx` sidecar cross-check from Android (2026-12-07)
-
-The user executed `scripts/la_noire_big_nx_table_validate.py` on the actual Termux archive and its companion sidecar. It reported 5,606 records, 5,606 sidecar offset matches, and zero mismatches. The checked archive size was 490,363,732 bytes and the final trailer distance was `0x1b604`. This result validates the `.big.nx` outer table/sidecar offset correspondence for `props.big.nx` only; it does not establish nested payload decoding or shader extraction.
-
-## Next read-only inventory pass
-
-Run the existing RomFS inventory helper and the existing sidecar diagnostic for the RefTextures archive. Do not run the props-only table validator against RefTextures or populated archives: their trailer/layout must be independently established. The inventory prints aggregate counts and filenames/headers only; the RefTextures diagnostic prints sidecar preview/parsed path records, no archive data extraction.

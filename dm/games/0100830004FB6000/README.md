@@ -95,3 +95,23 @@ This game uses Nintendo SDK 1.3.1, not SDK 16. Do not copy modern NVN object siz
 
 This section records the supplied survey output only. It does not establish that L.A. Noire boots, renders correctly, plays audio, or is supported by Peanuts Native.
 
+## Android rewriter result: main module (2026-12-07)
+
+The user ran the repository's NSO rewriter on the surveyed `main` module with `--target android`:
+
+```text
+spin wait search: in Python (libdmsh_rwspin.so: dlopen failed: library "libdmsh_rwspin.so" not found)
+main {'window': 1, 'plain': 6505, 'cond': 161, 'pcrel': 23, 'svc': 89, 'spin': 13} cuts 0 obs 0 patch 300508 PATCH_OFF 0x2160000 slot_refs 6792 gates 102
+```
+
+The command reached the rewriter's write stage and printed its module summary. The missing `libdmsh_rwspin.so` message indicates that the optional native spin-wait search accelerator could not be loaded; the tool continued using its Python path. The output summary alone does not prove the output file exists or that the patched module boots on Android.
+
+Recorded counts: 1 window, 6,505 plain sites, 161 conditional sites, 23 PC-relative sites, 89 SVC sites, 13 spin sites; 0 cuts, 0 observations; 300,508-byte patch area at `0x2160000`; 6,792 slot references and 102 gates.
+
+### Follow-up checks still required
+
+- Confirm the patched main output exists and has a plausible non-zero size; do not treat the printed summary as runtime validation.
+- Run the same Android-target rewrite on `sdk`, `subsdk0`, `subsdk1`, and `subsdk2`, then compare every module's rewrite output/counts with the survey census.
+- Investigate and resolve any unsupported instruction/SVC findings before host bring-up.
+- The game remains research-only and has not been boot-tested.
+

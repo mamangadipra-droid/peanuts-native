@@ -258,3 +258,50 @@ The names show that these are two separate L.A. Noire prop-asset collections: th
 This is a successful structural consistency check of the supplied files and a useful expansion of the RomFS asset-path evidence. It does not decode each chunk, establish the complete RomFS file manifest, inspect executable module imports or NPDM settings, establish shader coverage, or produce runtime/memory/profile measurements. The marker bytes are recorded as supplied; no independent game-build pairing has been established from these two archives alone.
 
 Do not add these indexes or archives as a supported-game profile. Keep the binary archives out of Git history; the README records the reproducible evidence without adding hundreds of megabytes of proprietary game data. L.A. Noire remains research-only pending the complete base/update package manifest, survey report, generated provisional profile and device validation.
+
+
+
+### Complete RomFS archive indexes and markers received (2026-12-06; re-upload verified)
+
+The re-uploaded `nx.zip` was opened and its ZIP CRC test passed. It contains 52 files: 26 `.marker` files and 26 corresponding `.offsets.txt` indexes. All marker files are exactly 8 bytes. Every marker has a corresponding offsets index and every offsets index has a corresponding marker. The archive also contains the two props marker/index pairs previously supplied separately; those repeated names are harmless and do not change the earlier binary archive checks.
+
+All 26 offsets files were parsed using the actual three-column format:
+
+```text
+<byte offset> : <optional packed/source path> : <asset path>
+```
+
+Validation results:
+- 61,771 non-empty records parsed across 26 indexes.
+- 0 malformed records.
+- All byte offsets are strictly increasing within their respective index.
+- No duplicate offsets were found within any index.
+- No duplicate third-column asset paths were found within any index.
+- Marker/index pair coverage is complete for all 26 archive families.
+
+The newly machine-readable coverage includes animationsets, audio, cases, cases_1_1, characters, da, DLC 1/5/6/7/8/9, moviesfirstchunk, populated.bd, populated.lowlodenv, populated.metasection.bd, populated.navmesh.dev, populated.roads.uber.dev, populated.streamingattributes.dev, props, props.high, reftextures_characters, reftextures_populated, shopfronts, ui_streamed_textures, and vehicles.
+
+Selected index record counts:
+| Index | Records |
+|---|---:|
+| animationsets | 677 |
+| audio | 5,167 |
+| cases | 73 |
+| cases_1_1 | 4,684 |
+| characters | 1,068 |
+| da | 6,897 |
+| populated.bd | 7,722 |
+| populated.lowlodenv | 5,486 |
+| populated.navmesh.dev | 2,140 |
+| populated.streamingattributes.dev | 5,280 |
+| props | 5,606 |
+| props.high | 985 |
+| reftextures_characters | 1,008 |
+| reftextures_populated | 9,641 |
+| shopfronts | 664 |
+| ui_streamed_textures | 1,493 |
+| vehicles | 122 |
+
+Interpretation: these indexes provide a large and structurally consistent asset path/offset inventory. Some indexes expose both a packed/source path and a runtime asset path. This is useful for targeted archive inspection and understanding asset organization, but the offsets do not contain the asset payload bytes, lengths, decoded resource contents, shader binaries, complete RomFS filesystem file headers, or game runtime memory measurements. The ZIP does not replace a full RomFS manifest or the profile survey.
+
+No L.A. Noire `game.tsv`, shader tables, memory settings, or runtime compatibility claims are created from these indexes alone. Keep the game research-only until the actual survey/profile is generated and validated, shaders are prepared, and launch plus gameplay are tested on the target Android APK. Preserve the already working Persona 5 and Persona 5 Strikers profiles. Do not commit the proprietary game archives.

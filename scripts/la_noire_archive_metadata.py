@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only locator and metadata probe for selected L.A. Noire archives.
+"""Read-only archive metadata probe for selected L.A. Noire Switch archives.
 
-This helper does not decode a .big.nx table, extract members, or write files.
-It reports archive/sidecar presence, file sizes, marker bytes and the final
-little-endian u32. The trailer value is deliberately not interpreted here.
+Reports archive presence, byte size, first/last bytes, final little-endian u32,
+and associated sidecars. Does not interpret the trailer or extract members.
 """
 from __future__ import annotations
 
@@ -51,6 +50,13 @@ def describe(path: pathlib.Path) -> None:
         )
 
 
+def describe_marker(path: pathlib.Path) -> None:
+    print(f"MARKER\t{path.name}\tbytes={path.stat().st_size}")
+    with path.open("rb") as stream:
+        data = stream.read(64)
+    print(f"MARKER_HEX\t{data.hex()}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("romfs", type=pathlib.Path)
@@ -67,11 +73,11 @@ def main() -> int:
         matches = find_all(root, name)
         if not matches:
             print(f"ARCHIVE_MISSING\t{name}")
-            # Sidecar may still exist in a subfolder: report matching names.
             for candidate in sorted(root.rglob(name + ".offsets.txt")):
                 print(f"ORPHAN_SIDECAR\t{candidate}\tbytes={candidate.stat().st_size}")
-            for candidate in sorted(root.rglob(name + ".marker")):
-                print(f"ORPHAN_MARKER\t{candidate}\tbytes={candidate.stat().st_size}")
+            markers = sorted(root.rglob(name + ".marker"))
+            for candidate in markers:
+                describe_marker(candidate)
             continue
         if len(matches) > 1:
             print(f"ARCHIVE_AMBIGUOUS\t{name}\tmatches={len(matches)}")

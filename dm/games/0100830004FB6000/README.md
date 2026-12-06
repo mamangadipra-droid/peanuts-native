@@ -320,3 +320,14 @@ The first bounded-probe output reported 11 candidate rows in `characters.big.nx`
 This shows that the old 4 MiB forward scan repeatedly rediscovered the same later signature from many earlier index starts. It does not establish 18 independent SPIR-V modules. Also, `MISALIGNED_OR_SHORT` was too strict: the SPIR-V word alignment is relative to its own magic, not necessarily to the start of the archive or the read window.
 
 The validator has therefore been changed to cap each row's read at the next greater indexed offset (as well as the configured maximum and archive end), and to parse words relative to the found SPIR-V magic. This removes cross-entry window overlap. These next-index extents are a conservative bound only; nested `.chunkpack.nx` members may need an independent container parser before any payload is considered extracted shader code.
+
+
+## Results from the bounded SPIR-V probe (2026-12-07)
+
+The user's run with the indexed-extent validator returned:
+
+- `characters.big.nx`: 1 candidate row, 1 unique absolute signature location at byte `189868645`; the row is `phelps_arson_jacket.chunk.nx`. The five-word header check returned `BAD_VERSION` with the next word `0x62cde2cf`.
+- `populated.bd.big.nx`: 2 candidate rows and 2 unique locations at absolute bytes `1665371357` and `3761581425`. The first is nested under `0008/fffa_1.env.chunkpack.nx` and maps to `1ffaf008.graphics.pvscell.chunk.nx`; the second is `ffd9.physics.chunk.nx`. Their next-word values returned `BAD_VERSION` (`0xde454c8f` and `0x09c10526`).
+- No candidate passed SPIR-V header validation (`structural_window_passes=0`).
+
+These are raw four-byte magic matches in indexed byte windows, not validated SPIR-V modules. The first little-endian word after the magic does not have a plausible supported SPIR-V version encoding, so the matches should be treated as false positives or as markers inside an outer payload until proven otherwise. No `.glslc`, SPIR-V module, shader stage, or shader-map row has been recovered from these locations. The next useful work is to examine raw bytes around the three absolute offsets, correlate the byte neighbourhood with the `ptM#` chunk header samples, and identify a validated chunk/container format before attempting extraction or decompression. Do not label these as shaders or add them to `shader_map.tsv`.

@@ -42,36 +42,20 @@ def load_offsets(index: pathlib.Path) -> list[int]:
     return offsets
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=pathlib.Path)
-    parser.add_argument("--index", type=pathlib.Path)
-    parser.add_argument("--offsets", type=lambda x: int(x, 0), nargs="*", default=list(SAMPLES))
-    parser.add_argument("--words", type=int, default=8)
-    args = parser.parse_args()
-
-    archive = args.archive.expanduser().resolve()
-    if not archive.is_file():
-        parser.error(f"archive not found: {archive}")
-    if not 4 <= args.words <= 8:
-        parser.error("--words must be between 4 and 8")
-    index = args.index or archive.with_name(archive.name + ".offsets.txt")
-    try:
-        offsets = load_offsets(index)
-    except (OSError, ValueError) as exc:
-        print(f"INDEX_ERROR\t{exc}", file=sys.stderr)
-        return 2
-
+def inspect_records(archive: pathlib.Path, index: pathlib.Path, selected_offsets: list[int], words_to_show: int = 8) -> int:
+    if not 4 <= words_to_show <= 8:
+        raise ValueError("words_to_show must be between 4 and 8")
+    offsets = load_offsets(index)
     size = archive.stat().st_size
     position = {value: i for i, value in enumerate(offsets)}
     print("L.A. NOIRE SGES FIELD/ANCHOR PROBE — READ ONLY")
     print(f"ARCHIVE_BYTES\t{size}")
     print(f"INDEX_ROWS\t{len(offsets)}")
     print(f"INDEX_UNIQUE\t{len(position)}")
-    print(f"INDEX_MONOTONIC\tTrue")
+    print("INDEX_MONOTONIC\tTrue")
 
     with archive.open("rb") as stream:
-        for off in args.offsets:
+        for off in selected_offsets:
             print(f"\nRECORD\t{off}\t0x{off:x}")
             if off < 0 or off + 4 > size:
                 print("OUT_OF_RANGE")
@@ -117,10 +101,12 @@ def main() -> int:
                     f"\tIN_FILE={in_file}"
                     f"\tMATCH={','.join(labels) if labels else '-'}"
                 )
-            if next_off > off:
+            if next_off > off and next_off < size:
                 stream.seek(next_off)
                 marker = stream.read(4)
                 print(f"NEXT_OFFSET_MAGIC\t{marker!r}\tSGES={marker == SGES}")
+            elif next_off == size:
+                print("NEXT_OFFSET_MAGIC\tEOF")
             else:
                 print("NEXT_OFFSET_MAGIC\tINVALID_NEXT_OFFSET")
 
@@ -128,6 +114,28 @@ def main() -> int:
     print("LIMITATION\tNo field semantics, record boundaries, codec, or payload type are inferred.")
     print("LIMITATION\tNo archive bytes are written or extracted.")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=pathlib.Path)
+    parser.add_argument("--index", type=pathlib.Path)
+    parser.add_argument("--offsets", type=lambda x: int(x, 0), nargs="*", default=list(SAMPLES))
+    parser.add_argument("--words", type=int, default=8)
+    args = parser.parse_args()
+    archive = args.archive.expanduser().resolve()
+    if not archive.is_file():
+        parser.error(f"archive not found: {archive}")
+    index = args.index or archive.with_name(archive.name + ".offsets.txt")
+    try:
+        return inspect_records(archive, index, args.offsets, args.words)
+    except (OSError, ValueError) as exc:
+        print(f"INDEX_ERROR\t{exc}", file=sys.stderr)
+        return 2
+
+
+def main_for_test(archive: pathlib.Path, index: pathlib.Path, offsets: list[int]) -> int:
+    return inspect_records(archive, index, offsets)
 
 
 if __name__ == "__main__":

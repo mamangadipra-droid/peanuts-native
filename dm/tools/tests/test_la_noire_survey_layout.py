@@ -71,5 +71,32 @@ class SurveyLayoutHelper(unittest.TestCase):
             self.assertTrue((output / "keep.txt").exists())
 
 
-if ( __name__ == "__main__"):
+
+    def test_accepts_existing_base_exefs_romfs_layout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            title = root / "survey-source"
+            (title / "base" / "exefs").mkdir(parents=True)
+            (title / "base" / "romfs").mkdir()
+            (title / "base" / "exefs" / "main.npdm").write_bytes(b"npdm-data")
+            (title / "base" / "romfs" / "version.txt").write_text("Patch=0\n", encoding="utf-8")
+            output = root / "survey-output"
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(title), "--output", str(output)],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(
+                (output / "base" / "exefs" / "main.npdm").read_bytes(),
+                b"npdm-data",
+            )
+            self.assertEqual(
+                (output / "base" / "romfs" / "version.txt").read_text(encoding="utf-8"),
+                "Patch=0\n",
+            )
+
+
+if __name__ == "__main__":
     unittest.main()

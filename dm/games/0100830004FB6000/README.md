@@ -143,3 +143,29 @@ python3 la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0
 The single output contains the total file count and byte size, top-level directory totals, extension histogram, known top-level header signatures, and candidate paths whose names mention shader/GLSL/SPIR-V. This is a path/header inventory only. It cannot see shader data hidden inside proprietary archives and cannot prove shaders are absent. Keep the output local until you choose to share it; no game data is uploaded by this script.
 
 The official survey tool is separate and expects a structured dump layout such as `base/exefs` and `base/romfs`, with optional `updates/<version>/exefs` and `updates/<version>/romfs`. The currently confirmed phone path has `exefs/` and `romfs/` directly under the title folder; do not run the official survey against that path until the layout is wrapped in a `base/` folder (or the packer is deliberately updated to accept the flat layout). No changes to the official packer are made here.
+
+## Conservative .big.nx shader-signature scan
+
+A second read-only helper is available at `scripts/la_noire_big_nx_shader_scan.py`. It scans indexed offsets in extracted `.big.nx` archives and reports only known signatures: GLSLC output magic, BNSH, BAHS, and SPIR-V. It does not unpack members, infer shader stages, or create shader-map rows.
+
+Run once against the directory containing extracted `.big.nx` archives and matching `.offsets.txt` indexes:
+
+```sh
+python3 scripts/la_noire_big_nx_shader_scan.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx"
+```
+
+For a partial Termux checkout, download the script from this branch:
+
+```sh
+curl -L 'https://raw.githubusercontent.com/mamangadipra-droid/peanuts-native/research/la-noire-shader-inventory/scripts/la_noire_big_nx_shader_scan.py' -o la_noire_big_nx_shader_scan.py
+python3 la_noire_big_nx_shader_scan.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx"
+```
+
+The scanner is intentionally conservative. It reads up to 4 MiB from each indexed offset, which may include adjacent packed records; a signature hit is a candidate, not proof that the member itself is a shader. A no-hit result also does not prove the archives contain no shaders. It does not recognize or decode the proprietary `.chunk.nx` / `.chunkpack.nx` payload format.
+
+### Evidence boundary
+
+- Confirmed: L.A. Noire's `main` has 22 complete embedded GLSL strings and imports `glslcCompile`; `subsdk0` exports the GLSLC interface. This is a strong signal that some shaders are compiled at runtime.
+- Confirmed in supplied RomFS index observations: `props.big.nx` has an offsets text file whose first eight sampled entries were matched to binary offsets; some RefTextures paths refer to environmental FX texture chunkpacks.
+- Not confirmed: any shader bytecode or GLSLC output in a `.big.nx` archive, any BNSH/BAHS shader package, or the proprietary chunk payload codec.
+- Next interpretation: if the scan finds GLSLC signatures, validate each output with repository `glslc_layout` / `glslc_shaders` checks and preserve exact archive/member offset. If it finds none, runtime `glslcCompile` capture remains the primary hypothesis; runtime capture outputs will still be needed for shaders compiled during gameplay.

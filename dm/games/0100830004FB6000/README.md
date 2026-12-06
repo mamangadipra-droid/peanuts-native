@@ -34,13 +34,9 @@ Observed archive families in `nx` include `animationsets.big.nx`, `audio.big.nx`
 
 The supplied `audio.big.nx.marker` was 8 bytes (`0bd5c42e43ca1700`); its offsets text was approximately 573 KB and contained audio chunk paths. The supplied `populated.bd.big.nx.marker` was 8 bytes (`4ed2ff0087d21700`); its offsets text was approximately 1.02 MiB and contained thousands of graphics2, physics, and scenecell entries. This confirms the presence of offset/marker metadata for these archives, not shader-cache coverage or successful execution.
 
-## Supplied GLSL inventory (2026-12-06)
+## Supplied GLSL inventory status (2026-12-07)
 
-File received: `la_noire_glsl_inventory.tsv`.
-
-The file contains 23 rows with columns `index`, `bytes`, `sha256`, and `stage_hint`. Exactly 4 entries are labelled `vertex` (indices 12, 14, 22, 23); the remaining 19 are `unknown`. The inventory contains no source paths and no shader source bytes.
-
-No original shader files were supplied with this inventory, so the hashes cannot yet be independently recomputed or matched to the game's RomFS. Do not infer that the 19 unknown entries are fragment shaders, and do not fabricate shader source or `shader_map.tsv` rows from hashes alone.
+A prior research note referenced `la_noire_glsl_inventory.tsv` and summarized 23 rows (4 labelled `vertex`, 19 labelled `unknown`). That TSV is not present in this PR branch, so its rows and hashes cannot be independently inspected or reproduced from the repository state reviewed here. Treat those counts as unverified notes pending the actual TSV and original shader files. No source paths or shader source bytes are currently available in this repository branch. Do not infer that unknown entries are fragment shaders or fabricate `shader_map.tsv` rows.
 
 ## Remaining validation
 
@@ -81,3 +77,47 @@ This matches the previously recorded ExeFS filename inventory. The screenshot ve
 ## Current user-provided RomFS and ExeFS evidence boundary
 
 Screenshots show the user's extracted path ending in `romfs/final/nx` with archive families and companion `.marker` / `.offsets.txt` files, and the ExeFS directory listed above. The screenshots are directory listings, not archive contents. They do not establish which archive, if any, contains the 23 shader entries in the supplied TSV. Do not infer shader locations from archive names or sizes. The next reproducible step is to run the repository's survey/extraction tooling against the complete structured dump and inspect actual archive contents and module data; preserve the original files unchanged.
+
+
+## Additional archive and graphics-index investigation (2026-12-07)
+
+The user supplied Termux screenshots from their extracted RomFS at `romfs/final/nx`. The observations below are limited to the displayed commands and output; the archive bytes are not present in this repository and have not been independently parsed here.
+
+### ExeFS and engine/API markers
+
+- The user displayed an NSO Build ID for `main`: `ea92897a5be7ae42838b00eeb7a63415` (the rest of the 32-byte field was zero-filled).
+- ExeFS entries displayed: `main`, `main.npdm`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, `subsdk2`.
+- String searches in `main` displayed Nintendo NVN/Nintendo SDK and renderer configuration terms. A search in `subsdk0` displayed GLSL compiler / GLSL-related terms. These strings show API/compiler-related markers in the binaries; they are not standalone shader source or proof of a Peanuts Native shader profile.
+
+### Archive table validation
+
+- `props.big.nx` size displayed: 490,363,732 bytes; final little-endian 32-bit table pointer displayed: `0x1b604`.
+- Its offsets text was parsed with a regex into 5,606 path entries. The first eight records were checked against the binary table: all eight computed data offsets matched their decimal offsets in the index and all displayed ranges passed the bounds check.
+- The first eight examples included plant, game-menu, telegraph-pole, construction, neon, and barrier `.chunk.nx` assets. This validates only those first eight records and the tested table interpretation for this archive.
+- A 32-byte read at offset 772,736 for `times_sign02.normal_lod.chunk.nx` began `74744d23...`; a 64-byte read at offset zero also began `74744d23...`. This is a recurring prefix in the sampled chunk data, but the internal format/compression has not been identified.
+
+### RefTextures paths observed
+
+The user found these companion indexes: `reftextures_populated.big.nx.offsets.txt`, `reftextures_characters.big.nx.offsets.txt`, and `ui_streamed_textures.big.nx.offsets.txt`.
+
+The `reftextures_populated` index visibly maps source `.chunkpack.nx` entries to destination texture `.chunk.nx` paths. Three displayed environmental FX mappings were:
+
+| Displayed decimal offset | Source member | Destination path |
+| ---: | --- | --- |
+| 667616 | `.../fx/environmental/water_simulation.chunkpack.nx` | `textures/fx/environmental/water_simulation.chunk.nx` |
+| 1572736 | `.../fx/environmental/mirror_reflection.chunkpack.nx` | `textures/fx/environmental/mirror_reflection.chunk.nx` |
+| 1572768 | `.../fx/environmental/cubemap_highlights.chunkpack.nx` | `textures/fx/environmental/cubemap_highlights.chunk.nx` |
+
+A search of `reftextures_populated.big.nx.offsets.txt` for those names found the entries above. An attempted binary-table validation for this archive returned 9,641 text entries and trailer value `0xC`, then failed with a short-read error. Therefore the props-specific table calculation must not be reused for RefTextures until its format is independently understood. These three paths are text-index findings only; they are not yet confirmed binary member records or shader assets.
+
+A search of `characters.big.nx.offsets.txt` for `shader|vertex|fragment|glsl|spirv|spv` yielded no matches. A search for `material|texture|render|effect|shader|fx` in that character index also yielded no matches. Searches of `props.big.nx.offsets.txt` found many `.normal_lod.chunk.nx` object assets and one displayed `manhole_fx.normal_lod.chunk.nx` entry. These filename searches do not establish shader absence or presence inside payloads.
+
+### Upstream archive format notes
+
+The LANoireNX README describes `bignx.unpack.py` / `bignx.pack.py` for selected L.A. Noire Switch `.big.nx` archives and their matching offsets files. It states those scripts were written for Python 2 and NumPy, with Python 3 untested; the unpacker writes extracted member files. The README also describes textures as swizzled and references `.nxtex` headers, DDS, BGRA8, DXT5, and DXT1. This is external format guidance, not proof that these formats or shader binaries were extracted from this user's files.
+
+### Current conclusion and next requirements
+
+The user-provided evidence supports: (1) the presence of NVN/GLSL-related strings in ExeFS modules; (2) a successfully cross-checked first-eight-member table/index mapping for `props.big.nx`; and (3) visible texture/FX path references in the RefTextures text index. It does **not** yet establish that any shader bytecode was extracted, that the RefTextures binary table was parsed, that the sampled `.chunk.nx` prefix identifies a specific codec, or that L.A. Noire launches or renders correctly in Peanuts Native.
+
+Next required local evidence: inspect the RefTextures index/record format with a dedicated bounds-checked read-only parser; inspect one mapped texture member and identify its real payload/header/codec; locate and preserve actual shader bytes and source paths if present; rerun the repository's structured game survey with base/update metadata; then build and test a profile on the user's Android device. Do not add L.A. Noire to the supported catalog or claim shader support before those steps pass.

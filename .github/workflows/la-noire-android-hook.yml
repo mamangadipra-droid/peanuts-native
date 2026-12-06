@@ -2,8 +2,6 @@ name: L.A. Noire Android GLSLC hook
 
 on:
   pull_request:
-    branches:
-      - research/la-noire-shader-inventory
     paths:
       - "dm/host/hle_glslc.c"
       - "dm/games/0100830004FB6000/README.md"

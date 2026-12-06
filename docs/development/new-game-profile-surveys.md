@@ -133,7 +133,33 @@ It must run on the repository's supported development Mac environment (see scrip
 
 When the extracted RomFS tree is already on an Android device, the user need not upload the multi-GB archives. The standard-library-only helper `scripts/romfs_manifest.py` reads each regular file's relative path, exact size and first 32 bytes, and writes the same three-column TSV consumed by `dm/games/profile_guess.py`. It does not copy the game assets or upload anything.
 
-In Termux, after granting storage access and replacing the example path with the actual extracted `romfs` folder (the folder containing `final/`), run:
+### Termux setup and mirror recovery (F-Droid installation)
+
+The F-Droid build of Termux can run this helper. A failure to reach `termux.net` is a repository/network problem, not a fault in the RomFS script. Do not run `pkg install python` until `pkg update` can download repository metadata successfully.
+
+If `termux-change-repo` returns `command not found`, the optional mirror-selection utility is not installed. First inspect the configured repository without changing it:
+
+```sh
+cat $PREFIX/etc/apt/sources.list
+```
+
+Also check whether the repository configuration has additional source files:
+
+```sh
+ls $PREFIX/etc/apt/sources.list.d
+```
+
+Do not overwrite repository files with an unverified mirror URL. A timeout may also be caused by the current mobile network, VPN, Private DNS or carrier filtering. Try another connection (for example Wi-Fi instead of mobile data), then retry `pkg update`. If it still fails, share the output of the two inspection commands so the correct repository entry can be identified before making a change.
+
+After repository metadata downloads successfully, run:
+
+```sh
+pkg install python curl -y
+```
+
+### Generate the manifest
+
+After granting storage access and replacing the example path with the actual extracted `romfs` folder (the folder containing `final/`), run:
 
 ```sh
 python scripts/romfs_manifest.py "/path/to/0100830004FB6000/base/romfs" "/path/to/romfs_manifest.tsv"

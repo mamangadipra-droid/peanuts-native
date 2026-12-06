@@ -101,13 +101,13 @@ def main(argv=None):
                 found_compile.append(module)
                 print(
                     "MODULE_DEFINE\t" + module + "\t" + name
-                    + "\\tbind=" + str(bind)
+                    + "\tbind=" + str(bind)
                 )
             elif name == "glslcCompilePreSpecialize":
                 found_pre.append(module)
                 print(
                     "MODULE_DEFINE\t" + module + "\t" + name
-                    + "\\tbind=" + str(bind)
+                    + "\tbind=" + str(bind)
                 )
 
     print(

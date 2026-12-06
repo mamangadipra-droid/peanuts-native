@@ -1,6 +1,6 @@
 {
   "about": "Written by peanuts/scripts/games_catalog.py from peanuts/release-titles.txt, dm/games/<title ID>/game.tsv and peanuts/games.tsv. Do not edit by hand.",
-  "app_version": "0.1.11",
+  "app_version": "0.1.12",
   "readme_order": [
     "01006BB00C6F0000",
     "01008CF01BAAC000",
@@ -154,7 +154,8 @@
     "010089701567A000",
     "0100F8D01A06E000",
     "0100A00019DE0000",
-    "010008301AA96000"
+    "010008301AA96000",
+    "0100801011C3E000"
   ],
   "games": [
     {
@@ -1904,6 +1905,27 @@
       "note": "dm/games/0100A3501946E000/README.md"
     },
     {
+      "title_id": "0100276009872000",
+      "name": "Ōkami HD",
+      "profile_name": "ŌKAMI HD",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": "0.1.10",
+      "contributors": [
+        "darth0n3"
+      ],
+      "profile": "dm/games/0100276009872000/game.tsv",
+      "note": "dm/games/0100276009872000/README.md"
+    },
+    {
       "title_id": "0100D9601A994000",
       "name": "One Piece Odyssey Deluxe Edition",
       "profile_name": "One Piece Odyssey Deluxe Edition",
@@ -2025,6 +2047,25 @@
       "contributors": [],
       "profile": "dm/games/01005CA01580E000/game.tsv",
       "note": "dm/games/01005CA01580E000/README.md"
+    },
+    {
+      "title_id": "0100801011C3E000",
+      "name": "Persona 5 Strikers",
+      "profile_name": "Persona 5 Strikers",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": "0.1.12",
+      "contributors": [],
+      "profile": "dm/games/0100801011C3E000/game.tsv",
+      "note": "dm/games/0100801011C3E000/README.md"
     },
     {
       "title_id": "0100BA0003EEA000",
@@ -3315,27 +3356,6 @@
       ],
       "profile": "dm/games/01006000040C2000/game.tsv",
       "note": "dm/games/01006000040C2000/README.md"
-    },
-    {
-      "title_id": "0100276009872000",
-      "name": "Ōkami HD",
-      "profile_name": "ŌKAMI HD",
-      "builds": [
-        {
-          "version": "v0",
-          "number": 0,
-          "display": "1.0.0"
-        }
-      ],
-      "readme_update": "1.0.0",
-      "package": "v0",
-      "companion": false,
-      "since": "0.1.10",
-      "contributors": [
-        "darth0n3"
-      ],
-      "profile": "dm/games/0100276009872000/game.tsv",
-      "note": "dm/games/0100276009872000/README.md"
     }
   ]
 }

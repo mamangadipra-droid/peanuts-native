@@ -422,3 +422,19 @@ Expected interpretation:
 - A rejection, row-count mismatch, or nonzero offset mismatch means stop and inspect the archive/index pairing; do not bypass validation.
 - The output is only an outer-table check. Even a full sidecar match does not decode a nested `.chunkpack.nx` or establish shader content.
 - The unit tests use synthetic archives; passing CI does not validate the actual user archive bytes.
+
+
+## Standalone RefTextures text-index diagnostic (2026-12-07)
+
+The existing shader scanner now supports `--diagnose-index` to inspect a companion `.offsets.txt` file without requiring the matching archive file to be located in the same directory. This is useful for the RefTextures path investigation, because the prior `reftextures_populated.big.nx` trailer probe returned a value incompatible with the props-specific parser. The new option does not parse the binary archive, extract entries, or claim that text-index offsets correspond to binary record offsets.
+
+Run in Termux against the directory where the RefTextures sidecar currently exists:
+
+```sh
+cd "$HOME/peanuts-native"
+D="$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx"
+python3 scripts/la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs" --top 20
+python3 scripts/la_noire_big_nx_shader_scan.py "$D" --diagnose-index reftextures_populated.big.nx
+```
+
+The first command reports aggregate file/extension/header counts and shader-named paths. The second prints the first 20 parsed index rows from `reftextures_populated.big.nx.offsets.txt` even if the archive itself is not present in that exact directory. This output is still text-index evidence only; it must not be used as proof of the binary member layout.

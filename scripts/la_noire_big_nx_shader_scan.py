@@ -66,7 +66,7 @@ def paired_offsets(archive: pathlib.Path):
 
 
 def diagnose_sidecars(archive: pathlib.Path):
-    """Print a small, bounded preview of adjacent sidecars for format inspection."""
+    """Print bounded sidecar previews and parsed index rows."""
     candidates = (
         archive.with_name(archive.name + ".offsets.txt"),
         archive.with_name(archive.name + ".marker"),
@@ -77,18 +77,28 @@ def diagnose_sidecars(archive: pathlib.Path):
             print(f"SIDECAR_MISSING\\t{candidate.name}")
             continue
         try:
+            size = candidate.stat().st_size
             with candidate.open("rb") as stream:
-                preview = stream.read(256)
+                preview = stream.read(4096)
             print(
-                f"SIDECAR\\t{candidate.name}\\tbytes={candidate.stat().st_size}"
-                f"\\tfirst256_hex={preview.hex()}"
+                f"SIDECAR\\t{candidate.name}\\tbytes={size}"
+                f"\\tpreview_bytes={len(preview)}\\tfirst_hex={preview[:64].hex()}"
             )
             if candidate.name.endswith(".offsets.txt"):
                 text_preview = preview.decode("utf-8", errors="replace")
-                for line_no, line in enumerate(text_preview.splitlines()[:5], 1):
-                    print(f"SIDECAR_LINE\\t{line_no}\\t{line}")
+                for line_no, line in enumerate(text_preview.splitlines()[:20], 1):
+                    parsed = parse_index_line(line)
+                    if parsed is None:
+                        print(f"SIDECAR_LINE\\t{line_no}\\tUNPARSED\\t{line}")
+                    else:
+                        offset, container, member = parsed
+                        print(
+                            f"SIDECAR_LINE\\t{line_no}\\toffset={offset}"
+                            f"\\tcontainer={container}\\tmember={member}"
+                        )
         except OSError as exc:
             print(f"SIDECAR_READ_ERROR\\t{candidate.name}\\t{exc}", file=sys.stderr)
+
 
 
 def scan_one(archive, root, members, start, read_size):

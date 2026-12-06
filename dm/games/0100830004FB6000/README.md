@@ -672,3 +672,18 @@ Then the repository survey-only command can inspect the prepared layout:
 python3 scripts/build_ipa_from_nsp.py "$OUT" --survey-only
 ```
 The survey may stop with a clear dependency/tool error if Termux lacks the required `lz4` or `capstone` packages. Do not silently skip the survey's module checks. No APK is produced by `--survey-only`.
+
+
+## Termux survey preparation update (2026-12-07)
+
+The user confirmed the prepared private survey copy has the expected top-level layout:
+- `base/exefs` contains `main`, `main.npdm`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, and `subsdk2`.
+- `base/romfs` contains `final/`.
+
+The user also successfully installed the survey/build Python module prerequisites in Termux:
+- Python 3.14.10
+- Capstone 5.0.9 (within the required 5.x range)
+- lz4 4.4.5
+- fonttools 4.69.1
+
+This confirms the previous missing-Capstone prerequisite is resolved in the user's Termux Python environment. It does not make the iOS IPA build runnable on Android: the full IPA pipeline still requires macOS/Xcode and its Apple toolchain. The next Termux action is only the survey-only report. After it completes, inspect `$HOME/la-noire-survey-input/0100830004FB6000_survey/survey.md`. Do not claim a game profile, shader map, APK, shader capture, or device gameplay validation from this prerequisite check alone.

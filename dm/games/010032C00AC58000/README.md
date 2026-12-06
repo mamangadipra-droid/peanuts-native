@@ -48,3 +48,13 @@ After the user selected the extraction app's `Merge update v1.0.1` option and re
 ## User confirmation of post-merge dump
 
 The user confirmed that the currently shown `exefs` and `romfs` folders are from the extraction completed with the extraction app's `Merge update v1.0.1` option enabled. No `version.txt` was present in the shown Dragon's Dogma RomFS `system` directory. The newly supplied `main` still has the same NSO build ID as the earlier file. Therefore the update selection and post-merge extraction are user-confirmed, but the exact merged application version is not independently proven by a version file or changed executable build ID.
+
+## Repository profile workflow discovered
+
+The repository's documented new-title path is the automated survey in `scripts/build_ipa_from_nsp.py`. For a title without a registered `dm/games/<title ID>/game.tsv`, it surveys the user's dump and writes a `<title ID>_survey/survey.md` report (including module build IDs, SDK/engine/API markers, RomFS file manifest, imports, instruction census, and provisional key guesses). It does not create a shipped game profile merely from research notes.
+
+The dump format expected by the tool is a structured folder with `base/` and optional `updates/<decimal version>/`, each containing `exefs/`, `romfs/`, and when available `control/control.nacp`. An update directory's RomFS is expected to be the patched tree as the game sees it. The flattened `exefs/` + `romfs/` folders shown during the phone extraction are useful for inspection, but do not by themselves supply the versioned dump/control metadata needed for a reproducible survey.
+
+## Next reproducible step
+
+Produce or organize the user's own dump into the repository's expected versioned structure, preserving base and update as separate packages where available, then run the survey-only path. Do not add guessed memory constants, shader tables, patch offsets, or a supported-catalog entry from screenshots alone. After survey, follow the repository's bring-up and device-test process before promoting the profile.

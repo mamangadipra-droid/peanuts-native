@@ -115,3 +115,20 @@ Recorded counts: 1 window, 6,505 plain sites, 161 conditional sites, 23 PC-relat
 - Investigate and resolve any unsupported instruction/SVC findings before host bring-up.
 - The game remains research-only and has not been boot-tested.
 
+## Android rewriter result: sdk module (2026-12-07)
+
+The user ran `patch_nso.py` on the surveyed `sdk` module with `--target android`. The command reached the write stage and printed:
+
+```text
+function patch 'AddressRegionManager node area 1 GB → 62 MB' skipped: 0 matching functions (need exactly one) [repeated for its matching checks]
+function patch 'AllocateAddressRegion: regions of 4 MB and more aligned to 2 MB, as SDK 20' skipped: 0 matching functions (need exactly one)
+spin wait search: in Python (libdmsh_rwspin.so: dlopen failed: library "libdmsh_rwspin.so" not found)
+sdk {'window': 7, 'plain': 4888, 'pcrel': 23, 'cond': 74, 'br': 2, 'ctr': 2, 'tpidrro_r': 47, 'cntpct': 33, 'tpidr_w': 3, 'svc': 104, 'tpidr_r': 2, 'obs': 2, 'spin': 5} cuts 0 obs 2 patch 229016 PATCH_OFF 0x770000 slot_refs 5190 gates 144
+```
+
+The rewriter proceeded to write its output despite skipping two function-specific patches. Those skipped patches target newer address-region allocation routines (including SDK 20 behavior) and must not be assumed necessary or safe to force onto this SDK 1.3.1 title; investigate their version-specific applicability rather than changing patch matching based on the log alone. The optional native spin-search library also failed to load, and the Python fallback continued.
+
+Recorded rewrite counts: 7 windows, 4,888 plain sites, 23 PC-relative sites, 74 conditional sites, 2 branches, 2 CTR rewrites, 47 TPIDRRO reads, 33 CNTPCT reads, 3 TPIDR writes, 104 SVC sites, 2 TPIDR reads, 2 observations, 5 spin sites; 0 cuts; patch size 229,016 bytes at `0x770000`; 5,190 slot references and 144 gates.
+
+This is static rewriter output only. It does not prove that every instruction/SVC is correctly handled, that the patched `sdk` output boots, or that the game is supported. Confirm the output file and compare rewritten counts against the survey before runtime tests.
+

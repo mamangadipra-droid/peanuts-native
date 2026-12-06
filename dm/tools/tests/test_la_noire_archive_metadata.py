@@ -17,14 +17,19 @@ class ArchiveMetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             archive = root / "reftextures_populated.big.nx"
-            archive.write_bytes(b"HEADER!!" + b"PAYLOAD" + struct.pack("<I", 0xC))
-            (root / (archive.name + ".offsets.txt")).write_text(
+            archive.write_bytes(b"HEADER!!" + b"PAYLOAD!" + struct.pack("<I", 0xC))
+            sidecar = root / (archive.name + ".offsets.txt")
+            sidecar.write_text(
                 "0 : container.chunkpack.nx : member.chunk.nx\n", encoding="utf-8"
             )
-            (root / (archive.name + ".marker")).write_bytes(b"MARK")
+            marker = root / (archive.name + ".marker")
+            marker.write_bytes(b"MARK")
+            before = archive.read_bytes()
             MODULE.describe(archive)
-            self.assertEqual(archive.stat().st_size, 19)
-            self.assertTrue((root / (archive.name + ".offsets.txt")).is_file())
+            MODULE.describe_marker(marker)
+            self.assertEqual(archive.stat().st_size, 20)
+            self.assertEqual(archive.read_bytes(), before)
+            self.assertTrue(sidecar.is_file())
 
     def test_find_all_is_recursive_and_sorted(self):
         with tempfile.TemporaryDirectory() as tmp:

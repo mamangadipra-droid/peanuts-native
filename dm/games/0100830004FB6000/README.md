@@ -158,3 +158,44 @@ Patch=0
 ```
 
 This matches the metadata previously transcribed from the user's screenshot. It is RomFS build metadata only; it does not identify the installed application/package version, verify an update package version, or independently prove that this RomFS belongs to the same extraction/build as the verified ExeFS. Keep the title research-only until a machine-readable RomFS manifest and profile/runtime validation are available.
+
+
+### RomFS archive inventory from six supplied screenshots (2026-12-06)
+
+The user supplied six sequential screenshots of `romfs/final/nx`. The following filenames and displayed sizes are legible. This is a partial visual inventory, not a machine-readable directory listing; the screenshots do not expose the archive contents.
+
+| Archive | Displayed size |
+|---|---:|
+| `animationsets.big.nx` | 61.23 MB |
+| `audio.big.nx` | 339.32 MB |
+| `cases.big.nx` | 31.55 MB |
+| `cases_1_1.big.nx` | 897.27 MB |
+| `characters.big.nx` | 218.98 MB |
+| `da.big.nx` | 1.37 GB |
+| `dlc.dlc1.big.nx` | 275.63 MB |
+| `dlc.dlc5.big.nx` | 666.07 KB |
+| `dlc.dlc6.big.nx` | 562.91 KB |
+| `dlc.dlc7.big.nx` | 85.00 B (displayed) |
+| `dlc.dlc8.big.nx` | 842.62 KB |
+| `dlc.dlc9.big.nx` | 248.38 MB |
+| `moviesfirstchunk.big.nx` | 285.14 MB |
+| `out.wad.nx` | 232.26 MB |
+| `populated.bd.big.nx` | 7.89 GB |
+| `populated.lowlodenv.big.nx` | 561.49 MB |
+| `populated.metasection.bd.big.nx` | 3.19 MB |
+| `populated.navmesh.dev.big.nx` | 398.32 MB |
+| `populated.roads.uber.dev.big.nx` | 7.82 MB |
+| `populated.streamingattributes.dev.big.nx` | 70.01 MB |
+| `props.big.nx` | 467.64 MB |
+| `props.high.big.nx` | 259.02 MB |
+| `reftextures_characters.big.nx` | 28.25 MB |
+| `reftextures_populated.big.nx` | 386.04 MB |
+| `shopfronts.big.nx` | 41.15 MB |
+| `ui_streamed_textures.big.nx` | 102.79 MB |
+| `vehicles.big.nx` | 197.73 MB |
+
+The screenshots also show companion `.marker` files (displayed as 8.00 B) and `.offsets.txt` files for the visible archives. Examples of the displayed offsets-file sizes include `audio.big.nx.offsets.txt` (573.26 KB), `characters.big.nx.offsets.txt` (101.80 KB), `da.big.nx.offsets.txt` (813.77 KB), and `reftextures_populated.big.nx.offsets.txt` (1.82 MB). Several small DLC archives are shown with very small offsets files. Some rows are clipped or partially obscured, so their omitted sizes/names are not inferred here.
+
+The folder label in the screenshots ends in `FB6000] (2)/romfs/final`, consistent with the earlier L.A. Noire extraction folder; the screenshots alone do not cryptographically establish the folder's title ID or its pairing with the verified ExeFS.
+
+This gives us useful evidence about the archive layout and candidate asset containers, but not the contents needed for shader/module analysis. Next input should be the actual RomFS archive files or an app-generated text manifest including every path, size and archive marker/offset data. Do not upload all multi-gigabyte archives at once; start with a complete machine-readable listing/manifest and selected small metadata files, then choose archives for deeper inspection. Do not generate or ship a profile from screenshot filenames alone.

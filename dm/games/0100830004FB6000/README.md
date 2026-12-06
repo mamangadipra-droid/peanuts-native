@@ -268,3 +268,20 @@ When the survey completes, inspect:
 `$HOME/la-noire-survey-input/0100830004FB6000_survey/survey.md`
 
 Share the generated survey report text (or its non-sensitive sections) for profile work. Keep the original ExeFS/RomFS tree intact.
+
+
+## Indexed .big.nx shader-signature scan results (2026-12-07)
+
+The user ran the read-only scan against the extracted RomFS and reported:
+
+- 26 archives scanned.
+- 61,771 indexed rows; all 61,771 offsets were within the corresponding archive file bounds.
+- 37 raw `BAHS` signature hits and 18 raw SPIR-V magic hits.
+- The reported `BAHS` candidates are concentrated in `cases_1_1.big.nx`, `da.big.nx`, and some entries in `populated.bd.big.nx`; many member paths are dialogue/audio/animation/DA or physics chunks.
+- Reported SPIR-V candidates include 11 member paths from `characters.big.nx` that are character torso/clothing chunks, plus candidates in `populated.bd.big.nx` for graphics PVScell, scenecell and physics chunks.
+
+Interpretation boundary: this scanner reads up to a configured window (up to 4 MiB) from each indexed member offset. Its current sidecar parser does not determine each member's true byte length, unpack nested `.chunkpack.nx` containers, or establish whether the hit lies within the indexed member rather than following/adjacent data. It reports only the first matching signature per indexed row. Therefore 18 SPIR-V and 37 BAHS are **candidate windows**, not validated shader counts; the 61,771 valid offsets establish archive bounds only, not the correctness of every member's extent.
+
+The SPIR-V candidates in character and populated graphics chunks are higher-priority leads than BAHS candidates in audio/dialogue/animation chunks, but member-level validation is required before extraction. Do not add any of these rows directly to `shader_map.tsv`.
+
+Next validation should work only with selected candidate member offsets: inspect the exact sidecar row, determine the next indexed boundary / container nesting, read bounded headers, check the SPIR-V five-word header (magic, version, generator, bound, schema), validate instruction word counts and module extent, and confirm the parsed data stays within the candidate member's true extent. For `BAHS`, identify a corroborated format/parser and stage metadata before interpreting it as a shader. Keep all reads read-only and emit candidate evidence with archive path, offset, member path, detected signature offset and validation result.

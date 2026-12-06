@@ -535,3 +535,36 @@ Interpretation limits:
 - Do not feed these records to the `ptM#` parser or the `props.big.nx` table parser. No bytes have been changed and no extraction was attempted.
 
 Next investigation: inspect all existing project/upstream code and known format references for the literal `sges` magic. If no authoritative definition exists, create a small read-only record-boundary hypothesis tool that prints candidate field values and checks the next indexed offset, without extracting or decoding payloads.
+
+
+## RefTextures `sges` v7 field-word observations (2026-12-07)
+
+The user repeated the seven 64-byte probes and additionally decoded the first 32 bytes as little-endian u32/u16 words. The repeated observations are:
+
+| Sidecar offset | u32 words at +0x00 through +0x1C |
+|---:|---|
+| 0 | `73656773 00040007 00000000 00100810 001115c0 00125180 01134080 00000000` |
+| 110592 | `73656773 00030007 00000000 001000a0 00110160 00120550 00000000 00000000` |
+| 112496 | `73656773 00070007 00000000 00101ee0 00115470 011233e0 01131bf0 01131370` |
+| 516016 | `73656773 00040007 00000000 001008f0 00111850 00125ac0 01136430 00000000` |
+| 638976 | `73656773 00040007 00000000 00100270 001105e0 00121500 00135270 00000000` |
+| 667616 | `73656773 00010007 00000000 00100010 fffffffb 3051867f 00000162 00000000` |
+| 404695744 | `73656773 00040007 00000000 001006e0 00111410 00124d60 01132c50 00000000` |
+
+The corresponding u16 prefix begins `6773 7365 0007 NNNN 0000 0000` where NNNN is the varying value (4, 3, 7, 4, 4, 1, 4). This is consistent with:
+- bytes 0-3: ASCII `sges`;
+- bytes 4-5: little-endian value 7;
+- bytes 6-7: per-record 16-bit field (observed 1, 3, 4, 7);
+- bytes 8-11: zero in all seven samples.
+
+At +0x0C, +0x10, +0x14, and +0x18, some records contain values such as `0x00100810`, `0x001115c0`, `0x00125180`, `0x01134080`. These values superficially resemble packed addresses/offsets, but no base, endian transform, or semantic field definition is established. One sample (offset 667616) instead has `0x00100010, 0xfffffffb, 0x3051867f, 0x00000162`, so the apparent regularity is not sufficient to call these fields offsets or lengths.
+
+The raw probe also shows the index offset 667616 begins with a record that has a second `sges` magic at +32. This remains compatible with a short record followed by a next record, but the actual boundary is not proved by the sidecar's next offset alone.
+
+Do not implement a decoder based only on these patterns. The next diagnostic should compare each sampled record's candidate 32-bit words with known anchors:
+1. the current sidecar offset;
+2. the next sidecar offset;
+3. the file size (404,799,372);
+4. the distances between adjacent sidecar offsets;
+5. possible offsets relative to the start of the file or record.
+Report only exact matches, in-range candidates, and raw windows; do not seek/parse beyond file bounds or infer a codec.

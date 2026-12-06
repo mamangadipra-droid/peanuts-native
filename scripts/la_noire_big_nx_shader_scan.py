@@ -150,7 +150,7 @@ def main():
     print("\nSUMMARY")
     for key, value in sorted(total.items()):
         print(f"{key}\t{value}")
-    print("\nSIGNATURE_HITS\tARCHIVE\tMEMBER_OFFSET\tFORMAT\tSIGNATURE_OFFSET\tINDEX_MEMBER\tINDEX_LINE")
+    print("\nSIGNATURE_HITS\tARCHIVE\tMEMBER_OFFSET\tFORMAT\tSIGNATURE_OFFSET\tCONTAINER\tINDEX_MEMBER\tINDEX_LINE")
     for hit in reports[:500]:
         print("\t".join(map(str, hit)))
     if len(reports) > 500:

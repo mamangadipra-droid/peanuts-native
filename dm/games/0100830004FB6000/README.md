@@ -750,3 +750,12 @@ A targeted source audit was completed for the survey's `sdk` build ID `69eb4c1f0
 - The six build IDs are not present in the current SDK patch registry. This is an evidence gap, not a reason to invent a patch or assume the base game build is unsupported by every general host implementation.
 
 No `game.tsv`, SDK patch row, shader map, or release-catalogue entry is added by this audit.
+
+
+## Next action for Android-only validation (2026-12-07)
+
+The full profiler and capture pipeline cannot be completed by running the iOS build command inside Termux: the IPA path needs Apple's Xcode toolchain, and the game's NVN shader build/capture route is documented around the Mac host. The Android app contains a separate `RuntimeShaders` capture flow, but its job scheduling currently requires profile/shader-map data for runtime capture counts and controls.
+
+Until the profile and map exist, the user's Android-only next contribution should stay read-only: preserve the survey copy, keep the original dump unchanged, and run only the standalone GLSLC dynamic-symbol probe if an independently useful cross-check is needed. Do not attempt to force capture by setting environment variables on an unrelated app build; without a validated profile and hook-enabled development APK, that would not produce trustworthy captures.
+
+The next implementation change should be a research-only manual capture mode, gated behind an explicit development build flag and separate from the supported-title catalogue. It must not fabricate shader-map entries. Before implementing it, define its input/output contract, capture directory ownership, original-compile success checks, output magic/length validation, per-run isolation, process lifecycle, and how captured GLSLC binaries are consumed by the existing shader splitter.

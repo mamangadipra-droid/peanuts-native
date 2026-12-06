@@ -53,6 +53,22 @@ def main():
     if not root.is_dir():
         ap.error(f"not a directory: {root}")
 
+    # Accept either the folder containing .big.nx files or a RomFS root.
+    # L.A. Noire dumps have appeared with the archive tree nested under
+    # romfs/final/nx, so discover that folder when the supplied path is a
+    # parent. Avoid scanning unrelated subtrees once a candidate is chosen.
+    if not any(root.glob("*.big.nx")):
+        candidates = sorted(p for p in root.rglob("nx") if p.is_dir() and any(p.glob("*.big.nx")))
+        if len(candidates) == 1:
+            root = candidates[0]
+        elif len(candidates) > 1:
+            print("MULTIPLE_NX_FOLDERS")
+            for p in candidates:
+                print(p)
+            ap.error("more than one nx folder contains .big.nx archives; pass the correct folder explicitly")
+        else:
+            ap.error(f"no .big.nx archives found directly under {root} or in a nested nx folder")
+
     archives = sorted(p for p in root.glob("*.big.nx") if p.is_file())
     print("L.A. NOIRE .BIG.NX SHADER SIGNATURE SCAN — READ ONLY")
     print(f"root\t{root}")

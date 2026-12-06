@@ -32,7 +32,14 @@ titles="$*"
 if [ -z "$titles" ]; then
     # A research directory is not a profile until it has game.tsv. Do not fail
     # the repository-wide profile check merely because a README-only survey exists.
-    titles="$(for id in $(ls dm/games | grep -E '^[0-9A-Fa-f]{16}
+    titles="$(for id in $(ls dm/games | grep -E '^[0-9A-Fa-f]{16}$'); do
+        [ -f "dm/games/$id/game.tsv" ] && printf '%s\n' "$id"
+    done)"
+    if [ -z "$titles" ]; then
+        echo "check-profiles.sh: no dm/games/<title ID>/game.tsv profiles found" >&2
+        exit 1
+    fi
+fi
 
 for id in $titles; do
     tsv="dm/games/$id/game.tsv"

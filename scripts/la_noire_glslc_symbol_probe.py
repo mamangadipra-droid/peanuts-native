@@ -15,7 +15,8 @@ if len(sys.argv) != 3:
     raise SystemExit("usage: la_noire_glslc_symbol_probe.py <repo dm/host dir> <ExeFS dir>")
 
 host, exefs = sys.argv[1:]
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "dm", "tools"))
 import nso_syms
 
 main_path = os.path.join(exefs, "main")

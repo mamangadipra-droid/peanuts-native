@@ -582,3 +582,31 @@ python3 scripts/la_noire_sges_probe.py "$D/reftextures_populated.big.nx"
 ```
 
 The script validates that the companion sidecar parses completely, has no duplicate offsets, and is nondecreasing before inspecting the selected records. Its output is a correlation report only. In-range integer values are not automatically offsets or sizes, and even an exact match is not by itself a format definition. No decoder, extractor, or codec is implemented.
+
+
+## Verified `sges` probe output from Termux (2026-12-07)
+
+The user ran `scripts/la_noire_sges_probe.py` against the 404,799,372-byte `reftextures_populated.big.nx` and its 9,641-row companion index. The script confirmed the selected offsets are present in the index, the index remains strictly increasing and unique, and each tested offset begins with `sges` plus version 7. The next indexed offset also began with `sges` for each sample that had a following record.
+
+Measured next-index gaps for the seven selected offsets:
+
+| Current offset | Next indexed offset | Gap |
+|---:|---:|---:|
+| 0 | 110,592 | 110,592 |
+| 110,592 | 112,496 | 1,904 |
+| 112,496 | 516,016 | 403,520 |
+| 516,016 | 638,976 | 122,960 |
+| 638,976 | 667,616 | 28,640 |
+| 667,616 | 667,648 | 32 |
+| 404,695,744 | EOF (404,799,372) | 103,628 |
+
+Across these samples, the candidate words at header offsets +0x0C through +0x18 did not equal the current absolute offset, next indexed offset, file size, or next-index gap. The final zero word at +0x1C also does not identify the record start. At offset 667,616, the +0x10 word is `0xfffffffb` and the +0x14 word is `0x3051867f`, both outside the archive's absolute byte range. The +0x18 word is `0x162`, an in-range value but with no established relation to the next offset.
+
+Conclusions:
+- The text sidecar's offsets reliably land on the observed `sges` v7 signature in all seven user-selected samples.
+- The index defines ordered starts for named records/containers; the gaps are variable and cannot be interpreted as sizes unless the sidecar's entry semantics and any packing/child-record model are established.
+- No tested header word correlated to the basic absolute/relative anchors checked by the probe. This does not rule out encoded, segmented, table-relative, or otherwise transformed values.
+- The last selected offset's next boundary is EOF, not a missing or malformed magic. The CLI has been updated to display this condition as `NEXT_OFFSET_MAGIC EOF`.
+- These results do not identify the `sges` record payload, compression scheme, or shader representation.
+
+The regression test now checks that a synthetic pair of 32-byte `sges` records reports the next-index gap and signature, labels EOF separately, and leaves the archive bytes unchanged. The L.A. Noire workflow path filters now include the game-specific test directory, all `scripts/la_noire_*.py` helpers, the Android host source/config, and the title catalog files so follow-up parser/profile edits trigger the dedicated CI job.

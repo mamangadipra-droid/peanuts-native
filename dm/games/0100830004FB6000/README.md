@@ -250,19 +250,19 @@ Next validation: build the project through its real build pipeline, confirm the 
 
 ## Survey input preparation on Android / Termux
 
-The official survey tool expects a dump root with `base/exefs` and `base/romfs`. The user's extracted folder is currently flat (`exefs/` and `romfs/` directly under the title folder). Use `scripts/la_noire_prepare_survey_layout.py` to create a separate `survey-input/base/` tree using directory symlinks; it does not copy, move, or modify the original game files.
+The official survey tool expects a dump root with `base/exefs` and `base/romfs`. The user's extracted folder is flat (`exefs/` and `romfs/` directly under the title folder). The helper creates a separate sibling folder named `<title folder>-survey-input` and places directory symlinks under `base/`; it does not copy, move, or modify the original game files.
 
 From Termux, after updating this branch:
 
 ```sh
 python3 scripts/la_noire_prepare_survey_layout.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]"
-python3 scripts/build_ipa_from_nsp.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/survey-input" --survey-only
+python3 scripts/build_ipa_from_nsp.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]-survey-input" --survey-only
 ```
 
 The survey-only path stops after writing the metadata report. It does not build an APK, create a repository profile, or perform the Mac host boot / runtime shader capture. The survey input contains only the base dump because no update/DLC folder has yet been added to this layout.
 
 When the survey completes, inspect:
 
-`$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/survey-input/0100830004FB6000_survey/survey.md`
+`$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]-survey-input/0100830004FB6000_survey/survey.md`
 
 Share the generated survey report text (or its non-sensitive sections) for profile work. It should establish the main/module build IDs, SDK/engine markers, RomFS file inventory and profile-key guesses from the actual dump. Keep the original ExeFS/RomFS tree untouched.

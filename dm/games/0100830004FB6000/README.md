@@ -736,3 +736,17 @@ The survey's underlying facts were compared with the exact rules in `dm/games/pr
 - The Android `RuntimeShaders` implementation is in the codebase, but its automatic job path derives expected missing runtime shader counts and capture keys from a game's profile and shader map. Since L.A. Noire still has neither, the existing app flow is not yet available for this title without completing validated profile/map plumbing.
 
 This audit intentionally creates no `game.tsv`, no shader map, no runtime capture files, and no supported-title catalogue entry.
+
+
+## SDK 1.3.1 / NVN compatibility gate (2026-12-07)
+
+A targeted source audit was completed for the survey's `sdk` build ID `69eb4c1f08de11d8f4e9bbfb596b8472` and SDK string `1_3_1`.
+
+- None of the six surveyed module build IDs appears in `dm/tools/sdk_patches.py` as a registered SDK build, and that file has no SDK 1.3.1 entry. No existing registered SDK binary patch can be claimed to match this title.
+- The NVN host selects Switch 1 API 53.313 for SDK major <= 10 and 55.15 for later SDKs by default (`dm/gfx/nvn/hle_nvn.c`), unless a validated `device_api` profile key overrides it. The current repository evidence documents later SDK families and specific games, but not this SDK 1.3.1 title's API requirement.
+- Therefore do not infer `device_api=53.313` only from its low SDK version without checking the actual main binary's NVN API comparison. Likewise, do not apply any SDK 7/10/13/18/20 object or allocator patch without proving the matching instructions/layout on this exact `sdk` build.
+- The survey confirms NPDM system resource is 0 MB. Thus the generic profile guess's non-virtual-address memory path is the starting hypothesis, not a measured device memory configuration. The final memory values still require post-rewrite module-size accounting and controlled runtime validation; no Mac heap check applies unless the actual code path contradicts the static signal.
+- NVN compatibility must be audited per object/API: compare direct object allocations and writes from this exact SDK against host-side struct sizes/offsets; test shader GPU-code version negotiation; test device API major/minor; and verify texture, sampler, queue, sync and command-buffer ABI cases as present in this game.
+- The six build IDs are not present in the current SDK patch registry. This is an evidence gap, not a reason to invent a patch or assume the base game build is unsupported by every general host implementation.
+
+No `game.tsv`, SDK patch row, shader map, or release-catalogue entry is added by this audit.

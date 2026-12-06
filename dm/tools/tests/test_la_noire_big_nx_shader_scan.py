@@ -32,5 +32,19 @@ class IndexOnlyDiagnosticTests(unittest.TestCase):
             MODULE.diagnose_index_only(root / "missing.big.nx")
 
 
+    def test_summarizes_all_index_rows_without_archive_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            index = root / "reftextures_populated.big.nx.offsets.txt"
+            index.write_text(
+                "0 : outer/a.chunkpack.nx : inner/a.chunk.nx\n"
+                "10 : outer/b.chunkpack.nx : inner/b.chunk.nx\n"
+                "10 : outer/c.chunkpack.nx : inner/c.chunk.nx\n",
+                encoding="utf-8",
+            )
+            result = MODULE.summarize_index(root / "reftextures_populated.big.nx")
+            self.assertEqual(result, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

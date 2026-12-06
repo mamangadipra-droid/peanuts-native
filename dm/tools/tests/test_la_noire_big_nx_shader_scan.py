@@ -39,12 +39,12 @@ class IndexOnlyDiagnosticTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             index = root / "reftextures_populated.big.nx.offsets.txt"
-            index.write_text("1 :  : folder/a.chunk.nx\\n", encoding="utf-8")
+            index.write_text("1 :  : folder/a.chunk.nx\n", encoding="utf-8")
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 MODULE.diagnose_index_only(root / "reftextures_populated.big.nx")
             self.assertIn("DIAGNOSE_INDEX\t", output.getvalue())
-            self.assertNotIn("\\\\t", output.getvalue())
+            self.assertNotIn("\\t", output.getvalue())
 
     def test_summarizes_all_index_rows_without_archive_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

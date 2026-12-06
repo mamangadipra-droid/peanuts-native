@@ -113,7 +113,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=pathlib.Path)
     parser.add_argument("--archive", help="Scan only the named .big.nx archive")
-    parser.add_argument("--start-member", type=int, default=0,\n                        help="Zero-based starting row within each archive")\n    parser.add_argument("--start-member", type=int, default=0,
+    parser.add_argument("--start-member", type=int, default=0,
                         help="Zero-based starting row within each archive")
     parser.add_argument("--max-members", type=int, default=2000,
                         help="Maximum members per archive; use 0 for all (default: 2000)")

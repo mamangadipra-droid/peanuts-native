@@ -759,3 +759,15 @@ The full profiler and capture pipeline cannot be completed by running the iOS bu
 Until the profile and map exist, the user's Android-only next contribution should stay read-only: preserve the survey copy, keep the original dump unchanged, and run only the standalone GLSLC dynamic-symbol probe if an independently useful cross-check is needed. Do not attempt to force capture by setting environment variables on an unrelated app build; without a validated profile and hook-enabled development APK, that would not produce trustworthy captures.
 
 The next implementation change should be a research-only manual capture mode, gated behind an explicit development build flag and separate from the supported-title catalogue. It must not fabricate shader-map entries. Before implementing it, define its input/output contract, capture directory ownership, original-compile success checks, output magic/length validation, per-run isolation, process lifecycle, and how captured GLSLC binaries are consumed by the existing shader splitter.
+
+
+## Termux dynamic-symbol probe verified (2026-12-07)
+
+The user subsequently ran the repository's dynamic-symbol probe against the extracted ExeFS. The run reported:
+- `main` imports `glslcCompile`;
+- `subsdk0` defines `glslcCompile`;
+- the matching host GLSLC hook is present in the source tree.
+
+This closes the dynamic symbol cross-check gate: the game's main module imports the compiler function and the ExeFS module `subsdk0` supplies its definition. The evidence supports the existing source-level expectation that the NVN path uses runtime GLSLC compilation. It does not validate the binary capture hook on this title, prove a successful runtime shader output, or establish game compatibility.
+
+The probe was adjusted for its Termux execution path and now emits actual tab-separated diagnostic rows. The title remains research-only and excluded from release catalogues. The remaining gates are still the exact NVN SDK 1.3.1 ABI/API checks, shader payload/capture validation, a real game profile and shader map, an Android development build, and device launch/gameplay testing.

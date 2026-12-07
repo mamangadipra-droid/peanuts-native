@@ -29,6 +29,13 @@ public final class BuildMemory {
 
     private BuildMemory() {}
 
+    /** L.A. Noire's initial scan is a full scan because it has no validated shader_map.tsv. */
+    public static Plan planForTitle(String titleId, long totalMb, long availMb, int kills, int cpuWorkers) {
+        Plan p = plan(totalMb, availMb, kills, cpuWorkers);
+        if (!"0100830004FB6000".equals(titleId)) return p;
+        return new Plan(1, p.xlate, p.why + "; L.A. Noire full shader scan: 1 worker");
+    }
+
     /** L.A. Noire has no validated shader_map.tsv yet, so its first scan cannot be targeted.
      *  Keep this title's initial RomFS shader inventory pass serial from the first attempt.
      *  The general memory plan remains unchanged for all other games.

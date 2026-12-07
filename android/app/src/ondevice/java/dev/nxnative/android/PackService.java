@@ -1159,9 +1159,12 @@ public final class PackService extends Service {
                 selected = selection(j);
                 // a split without some of the profile's optional shaders (shader_optional.tsv, splitMatchesProfile): the key list is the map's (or the selection's) other
                 // keys, so vk_android_build.py with DMSH_VK_REQUIRE_ALL=1 neither stops on them nor passes a shader that did not build
-                List<String> absent = j.tryAnyway() || engine.simulated() ? null : ShaderLibs.absentOptional(new File(PackNative.repo(), "dm/games/" + j.titleId()), new File(split, "shader_map.tsv"), j.version());   // PEANUTS: j.version(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
-                if (absent == null && !j.tryAnyway() && !engine.simulated()) absent = dev.peanuts.build.RuntimeShaderMap.missingRuntime(   // PEANUTS: translate all file-based shaders before internal runtime capture
-                        new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"), new File(split, "shader_map.tsv"));   // PEANUTS
+                File profileDir = new File(PackNative.repo(), "dm/games/" + j.titleId());
+                boolean provisionalMap = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(profileDir, j.titleId());
+                List<String> absent = j.tryAnyway() || engine.simulated() || provisionalMap ? null
+                        : ShaderLibs.absentOptional(profileDir, new File(split, "shader_map.tsv"), j.version());   // PEANUTS: j.version(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
+                if (absent == null && !j.tryAnyway() && !engine.simulated() && !provisionalMap) absent = dev.peanuts.build.RuntimeShaderMap.missingRuntime(   // PEANUTS: translate all file-based shaders before internal runtime capture
+                        new File(profileDir, "shader_map.tsv"), new File(split, "shader_map.tsv"));   // PEANUTS
                 if (absent != null) {
                     if (selected == null) selected = new java.util.ArrayList<>(new java.util.TreeSet<>(ShaderLibs.mapKeys(new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"))));
                     selected.removeAll(absent);
@@ -1434,7 +1437,9 @@ public final class PackService extends Service {
     /** The profile's selected shader keys (ShaderLibs.selection), null when it has no selected set (or the engine is simulated: no repository) */
     private List<String> selection(Job j) throws IOException {
         if (engine.simulated()) return null;
-        return ShaderLibs.selection(new File(PackNative.repo(), "dm/games/" + j.titleId()));
+        File profile = new File(PackNative.repo(), "dm/games/" + j.titleId());
+        if (dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(profile, j.titleId())) return null;
+        return ShaderLibs.selection(profile);
     }
 
     /**
@@ -1450,8 +1455,32 @@ public final class PackService extends Service {
     private String splitMatchesProfile(Job j, File split) {
         if (engine.simulated()) return null;
         File have = new File(split, "shader_map.tsv");
+        File profile = new File(PackNative.repo(), "dm/games/" + j.titleId());
+        File want = new File(profile, "shader_map.tsv");
+        // Only the explicitly marked L.A. Noire bring-up profile may use this dump's actual
+        // full-scan map as provisional input. A checked-in map always follows the strict path.
+        if (!want.isFile() && dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(profile, j.titleId())) {
+            try {
+                java.util.Set<String> keys = ShaderLibs.mapKeys(have);
+                File pkg = new File(split, "pkg");
+                String[] members = pkg.list();
+                if (keys.isEmpty() || !pkg.isDirectory() || members == null || members.length == 0) {
+                    String why = "the provisional full shader scan did not produce a non-empty shader_map.tsv and package";
+                    failure = new PrepareText.Failure("The experimental shader scan found no usable shader package. Tap Retry and share the build log if it stops again.",
+                            why, PrepareText.FIX_RETRY);
+                    return why;
+                }
+                Log.i(TAG, "shaders: provisional full-scan table accepted for " + j.name() + ": " + keys.size()
+                        + " actual dump-derived keys; no checked-in shader_map.tsv is claimed");
+                return null;
+            } catch (IOException | RuntimeException | UnsatisfiedLinkError e) {
+                String why = "cannot validate the provisional full-scan shader table: " + e.getMessage();
+                failure = new PrepareText.Failure("The experimental shader scan could not be validated. Tap Retry and share the build log if it stops again.",
+                        why, PrepareText.FIX_RETRY);
+                return why;
+            }
+        }
         try {
-            File want = new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv");
             if (tableRows(Files.readAllBytes(want.toPath())).equals(tableRows(Files.readAllBytes(have.toPath())))) return null;   // PEANUTS: without the comment lines (shader_split.py tables_data, upstream's since Banana Native v0.3.22; table_rows before: the header prose changed with the tool's wording on 2026-10-28, and 86 profiles carry the older prose)
             if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders (the shaders step leaves them out); PEANUTS: j.version(): or only what another listed version of the game has, checked before any message below
             if (dev.peanuts.build.RuntimeShaderMap.missingRuntime(want, have) != null) return null;   // PEANUTS: boot-generated shaders are completed by Build, not missing DLC

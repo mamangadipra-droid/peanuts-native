@@ -5252,8 +5252,11 @@ def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=
     """Scans the jobs (results: main's, which come first) → the split's outputs, the tables as text: {'keys', 'order', 'rows', 'map', 'facts', 'pairs', 'pso', 'files', 'npairs', 'bad', 'summary'}.
     targeted: Fallback when a Unity serialized file wants a type tree, which a bundle the scan left out may lend. direct: the files read at their recorded containers (direct_targets, DIRECT)"""
     keys = {}
-    # The Android worker must not retain every per-file result in the app process while indexing shaders.
-    disk_index = bool(os.environ.get('DM_SPLIT_WORKER') and os.environ.get('DM_SPLIT_RESUME'))
+    # Android's pack process must not retain every per-file result while indexing shaders.
+    # L.A. Noire's low-memory path intentionally runs with J=1, so no worker marker
+    # exists in that mode; the explicit Android-safe flag must still select disk indexing.
+    disk_index = bool(os.environ.get('DM_SPLIT_RESUME') and
+                      (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or os.environ.get('DM_SPLIT_WORKER')))
     spill_dir = os.path.join(os.environ.get('DM_SPLIT_RESUME', ''), 'results')
     # First pass: every file; Unity bundles carry type trees, and the Shader trees are collected on the way. Second pass: Unity serialized files without type trees are scanned again with the borrowed trees
     pnm = pn_split()   # PEANUTS: split_reuse.py (issue #120): the plain files' kept results

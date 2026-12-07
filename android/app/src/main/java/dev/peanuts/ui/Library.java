@@ -596,6 +596,7 @@ public final class Library {
                     lastTitles = t;
                     everScanned = true;
                     dev.peanuts.ctl.Ctl.libraryChanged();
+                dev.peanuts.launch.FrontendFolder.changed(a);   // a Rescan brings the Frontend folder up to date too
                     if (current == this) {
                         titles = t;
                         gen++;
@@ -679,6 +680,7 @@ public final class Library {
         }, "peanuts-scan").start();
     }
 
+    /** The lightweight half of scan(): checks the upstream list without walking game folders. */
     private void staleCheck() {
         if (scanning || staleChecking) return;
         staleChecking = true;

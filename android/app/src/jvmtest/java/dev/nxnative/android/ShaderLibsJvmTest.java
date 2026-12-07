@@ -100,6 +100,14 @@ public final class ShaderLibsJvmTest {
             case "nonvn":
                 System.out.println("nonvn " + ShaderLibs.noNvnShaders(new File(a[1])));
                 break;
+            case "provisional-runtime":
+                try {
+                    System.out.println("provisional-runtime " + dev.peanuts.build.RuntimeShaderMap.provisionalRuntimeExpected(
+                            new java.io.FileInputStream(a[1]), a[2]));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
             case "provisional":
                 System.out.println("provisional " + dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]));
                 break;

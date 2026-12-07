@@ -1,9 +1,9 @@
 # NOT RELEASE-READY: experimental L.A. Noire Android bring-up profile; not supported/release catalogue.
-# L.A. Noire 1.2 (v131072), Nintendo SDK 1.3.1, NVN.
-# The only registered row is the supplied 1.2 executable identity; it is not a registration for base v0 / 1.0.
+# L.A. Noire base v0 (no update), Nintendo SDK 1.3.1, NVN.
+# The v0 row below is the only registered executable identity from the supplied base-only dump.
 # Research/bring-up profile; not yet runtime-validated or release-ready.
 # Device log 2026-12-08: the tested .nup has no update (version v0) and main Build ID ea92897a5be7ae42838b00eeb7a63415.
-# Do not use this profile row for that v0 dump. Exact v0 module IDs and matching RomFS must be surveyed first.
+# This profile is bound to the base-only v0 dump only; all module IDs must match the prepared job.
 # Runtime GLSLC expected for this experimental title: the Android app may use its bounded boot-capture flow when the full-scan split is present.
 # This does NOT create shader_map.tsv/facts/pairs. The packer keeps failing closed until a real validated map is generated.
 # The shader grouping below is a RomFS split hint, not proof that shader_map.tsv exists.
@@ -18,9 +18,9 @@ ipa	LANoire.ipa
 app_category	public.app-category.games
 
 # ---- Versions ----
-build	v131072	1.2	main=40f973ce3b5ec8d79551bfd61fdd4301	subsdk0=c088cd66c9ca894455dbb31cb9ecb92d	subsdk1=307c150782376a71627df9307a618005	subsdk2=46359884e57ca335974c8c2c3bec549f	sdk=69eb4c1f08de11d8f4e9bbfb596b8472
-package	v131072
-shader_versions	v131072
+build	v0	0	main=ea92897a5be7ae42838b00eeb7a63415
+package	v0
+shader_versions	v0
 
 # ---- Files ----
 # subsdk0 exports GLSLC, subsdk1 NVN and subsdk2 nn::sf (as supplied).
@@ -45,8 +45,8 @@ shader_note	Runtime GLSLC expected; L.A. Noire shaders
 
 # ---- Validation status ----
 # Build IDs, package version, marker path and memory settings are based on supplied profile data.
-# The 2026-12-08 device log confirms that the tested base-only v0 dump has main ID ea92897a5be7ae42838b00eeb7a63415.
-# That earlier ID is not registered in this profile: the single registered v131072 row is for 1.2 only.
-# Do not force-build / reuse v1.2 patches for v0; obtain exact v0 module IDs and survey the matching RomFS before adding a distinct row.
+# The 2026-12-08 device log confirms main Build ID ea92897a5be7ae42838b00eeb7a63415.
+# Other module Build IDs and RomFS marker are not yet verified; capture guard requires all five rewritten code module IDs.
+# Do not force-build using v1.2 patches; add exact v0 module IDs only after survey confirms them.
 # No shader_map.tsv, shader_facts.tsv or runtime-generated GLSL capture table is currently included.
 # Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.

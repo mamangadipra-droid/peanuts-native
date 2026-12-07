@@ -5216,10 +5216,14 @@ def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=
     with pool(J, common, {}, zdicts, direct) as ex:   # PEANUTS: direct param above
         n = len(big) + len(files)
         results += pooled(ex, big, n, cache=cache)   # PEANUTS begin: the files with pn; when a file scanned to check differs, all of them scanned again
-        try: results += pooled(ex, files, n, len(big), chunk=16, cache=cache, pn=pn)
+        # PEANUTS: Android's app process can be killed while a batch holds the results of 16 RomFS files.
+        # Keep each on-device file result independently spillable and checkpointable; the scan order and
+        # generated shader tables remain identical. Desktop behavior retains the existing batch size.
+        file_chunk = 1 if os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' else 16
+        try: results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache, pn=pn)
         except Exception as e:
             if not (pnm and isinstance(e, pnm.Stale)): raise
-            pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=16, cache=cache)   # PEANUTS end
+            pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache)   # PEANUTS end
     stage('sorting the shaders found')
     trees, defer = {}, []
     for rel, uniq, pr, extra in results:

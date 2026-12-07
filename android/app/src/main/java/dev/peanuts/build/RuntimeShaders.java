@@ -77,18 +77,22 @@ final class RuntimeShaders {
     }
 
     /**
-     * The temporary no-map capture is allowed only for a dump whose complete loaded-module
-     * build-ID set matches the profile's selected build and whose version is known by the job.
+     * The temporary no-map capture is allowed only for the exact profile build identity.
+     * PackService records the successfully rewritten module names in job.json; the build IDs
+     * are read from the pack's per-module .android.key files, as emitted by pack_android.py.
      */
     static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
         if (!"0100830004FB6000".equalsIgnoreCase(titleId) || jobFile == null || !jobFile.isFile()) return false;
         try {
             JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
             if (job.optLong("version", -1) != 131072) return false; // only the registered 1.2 build
-            JSONObject profile = new JSONObject();
+            File pack = new File(job.optString("pack", ""));
+            if (!pack.isDirectory()) return false;
+            JSONObject expected = new JSONObject();
+            String gameName = "dm/games/" + titleId + "/game.tsv";
             try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Kits.tables(c, titleId))) {
                 for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                    if (!("dm/games/" + titleId + "/game.tsv").equals(e.getName())) continue;
+                    if (!gameName.equals(e.getName())) continue;
                     java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
                     for (String line; (line = r.readLine()) != null; ) {
                         if (!line.startsWith("build\\t")) continue;
@@ -96,27 +100,26 @@ final class RuntimeShaders {
                         if (fields.length < 4 || !"v131072".equals(fields[1])) continue;
                         for (int i = 3; i < fields.length; i++) {
                             String[] pair = fields[i].split("=", 2);
-                            if (pair.length == 2) profile.put(pair[0], pair[1]);
+                            if (pair.length == 2) expected.put(pair[0], pair[1]);
                         }
                     }
+                    break;
                 }
             }
-            String[] modules = {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"};
+            JSONArray modules = job.optJSONArray("code_modules");
+            if (modules == null || modules.length() != 5) return false;
             java.util.Set<String> seen = new java.util.HashSet<>();
-            // Use the exact rewritten module inventory recorded by PackService.
-            File pack = new File(job.optString("pack", ""));
-            File modulesFile = new File(new File(pack, "code"), "modules.tsv");
-            if (!modulesFile.isFile()) modulesFile = new File(pack, "modules.tsv");
-            if (!modulesFile.isFile()) return false;
-            for (String line : Files.readAllLines(modulesFile.toPath(), StandardCharsets.UTF_8)) {
-                String[] p = line.split("\\t");
-                if (p.length >= 2) {
-                    String expected = profile.optString(p[0], "");
-                    if (expected.isEmpty() || !expected.equalsIgnoreCase(p[1])) return false;
-                    seen.add(p[0]);
-                }
+            for (int i = 0; i < modules.length(); i++) {
+                String module = modules.optString(i);
+                String id = expected.optString(module, "");
+                File key = new File(pack, module + ".android.key");
+                if (id.isEmpty() || !key.isFile()) return false;
+                String actual = new String(Files.readAllBytes(key.toPath()), StandardCharsets.US_ASCII).trim();
+                if (!actual.startsWith(id.substring(0, 32))) return false;
+                seen.add(module);
             }
-            for (String module : modules) if (!seen.contains(module)) return false;
+            for (String module : new String[] {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"})
+                if (!seen.contains(module)) return false;
             return true;
         } catch (JSONException e) {
             throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);

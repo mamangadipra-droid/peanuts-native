@@ -103,6 +103,15 @@ public final class ShaderLibsJvmTest {
             case "provisional":
                 System.out.println("provisional " + dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]));
                 break;
+            case "allruntime": {
+                boolean provisional = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]);
+                try {
+                    System.out.println("allruntime " + dev.peanuts.build.RuntimeShaderMap.allRuntime(new File(new File(a[1]), "shader_map.tsv"), provisional));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
+            }
             case "capturekeys":
                 try {
                     System.out.println("capturekeys " + String.join(",", new java.util.TreeSet<>(

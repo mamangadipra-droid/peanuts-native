@@ -256,17 +256,16 @@ final class Prepare {
         percent.before(stepStates(job));   // a resumed or adopted job's steps done before count with their time (BuildPercent)
         boolean relaxed = false;   // one restart with the checks relaxed when the job fails for something Try anyway skips
         // L.A. Noire has no validated shader_map.tsv yet: its first split scans every RomFS file.
-        // The packer's service reads this per-job override when launching the native shader splitter.
+        // Store a packer-readable per-job environment override so the first scan uses one-file batches.
         if ("0100830004FB6000".equals(id)) {
             File env = new File(file.getParentFile(), "env.txt");
             try {
                 String previous = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
-                String[] rows = previous.split("\\r?\\n");
                 StringBuilder next = new StringBuilder();
-                for (String row : rows) if (!row.startsWith("DM_SPLIT_ANDROID_SAFE=")) {
-                    if (!row.isEmpty()) next.append(row).append('\\n');
+                for (String row : previous.split("\\r?\\n")) {
+                    if (!row.isEmpty() && !row.startsWith("DM_SPLIT_ANDROID_SAFE=")) next.append(row).append('\n');
                 }
-                next.append("DM_SPLIT_ANDROID_SAFE=1\\n");
+                next.append("DM_SPLIT_ANDROID_SAFE=1").append('\n');
                 Files.write(env.toPath(), next.toString().getBytes(StandardCharsets.UTF_8));
                 log("prepare: enabled low-memory single-file shader split for L.A. Noire");
             } catch (IOException e) {

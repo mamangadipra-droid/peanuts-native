@@ -480,10 +480,20 @@ public final class LibrarySettings {
                 pickedFirmwareZip(a, u);
                 return true;
             }
+            if (!DocumentsContract.isTreeUri(u)) {
+                String documentPath = Upstream.documentToPath(u);
+                if (documentPath != null && new File(documentPath).isFile()) {
+                    error(a, "You selected a file, not a firmware folder. Choose the firmware .zip, or use the folder picker and select the firmware folder.");
+                } else {
+                    error(a, "This file picker did not grant access to a readable firmware folder. Open the system Files app and choose the firmware folder, or select its .zip file.");
+                }
+                return true;
+            }
             final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+            if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                    && (flags & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
                 try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-                catch (SecurityException ignored) { /* some OEM pickers grant temporary access only */ }
+                catch (SecurityException ignored) { /* temporary grant may remain valid for this import */ }
             }
             fontsState = "Copying firmware folder…";
             refreshRows();
@@ -513,6 +523,7 @@ public final class LibrarySettings {
         File dest = new File(base, "imported");
         File temp = new File(base, "imported.tmp");
         deleteTree(temp);
+        if (a.isFinishing() || a.isDestroyed()) return;
         if (!temp.mkdirs() && !temp.isDirectory()) {
             UI.post(() -> { fontsState = "Firmware not added: cannot create private firmware storage"; refreshRows(); });
             return;
@@ -557,6 +568,8 @@ public final class LibrarySettings {
                         while ((n = in.read(buffer)) > 0) stream.write(buffer, 0, n);
                     } catch (SecurityException e) {
                         throw new IOException("Android denied access to " + name, e);
+                    } catch (RuntimeException e) {
+                        throw new IOException("the selected provider could not read " + name, e);
                     }
                     if (++count[0] > 100000) throw new IOException("too many files in the selected folder");
                     if (count[0] % 64 == 0) {

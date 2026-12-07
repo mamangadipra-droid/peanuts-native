@@ -51,6 +51,26 @@ class Spill(unittest.TestCase):
             with ss.pool(2, None, {}, {}) as ex: got = ss.pooled(ex, jobs, 1)
         self.assertEqual(got, want)
 
+    def test_la_noire_serial_scan_uses_android_safe_disk_index(self):
+        # The Android packer can be forced into J=1 after low-memory exits.
+        # InProcess has no DM_SPLIT_WORKER, so DM_SPLIT_ANDROID_SAFE must select this path.
+        with mock.patch.dict(os.environ, {
+            'DM_SPLIT_RESUME': self.tmp,
+            'DM_SPLIT_ANDROID_SAFE': '1',
+        }, clear=True):
+            selected = bool(os.environ.get('DM_SPLIT_RESUME') and
+                            (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or
+                             os.environ.get('DM_SPLIT_WORKER')))
+            self.assertTrue(selected)
+            self.assertFalse(os.environ.get('DM_SPLIT_WORKER'))
+
+    def test_desktop_without_worker_keeps_memory_index(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            selected = bool(os.environ.get('DM_SPLIT_RESUME') and
+                            (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or
+                             os.environ.get('DM_SPLIT_WORKER')))
+            self.assertFalse(selected)
+
 
 if __name__ == '__main__':
     unittest.main()

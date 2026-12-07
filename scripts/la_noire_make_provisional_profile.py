@@ -48,8 +48,9 @@ def validate_inputs(title_id: str, main_build: str, module_ids: dict[str, str]) 
         raise ValueError("main build ID must be exactly 32 hexadecimal characters")
     if main_build not in KNOWN_MAIN_BUILDS:
         raise ValueError("unknown main build ID; refusing to create a scaffold")
-    if module_ids.get("main") != main_build:
-        raise ValueError(f"main build ID mismatch: requested {main_build}, survey has {module_ids.get('main', 'no main build ID')}")
+    survey_main = module_ids.get("main")
+    if survey_main != main_build:
+        raise ValueError(f"main build ID mismatch: requested {main_build}, survey has {survey_main or 'no main build ID'}")
     missing = [name for name in MODULES if not module_ids.get(name)]
     if missing:
         raise ValueError("survey is missing exact build IDs for modules: " + ", ".join(missing))

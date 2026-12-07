@@ -1,7 +1,9 @@
 # NOT RELEASE-READY: experimental L.A. Noire Android bring-up profile; not supported/release catalogue.
 # L.A. Noire 1.2 (v131072), Nintendo SDK 1.3.1, NVN.
-# Profile supplied for the user's L.A. Noire 1.2 dump.
+# The only registered row is the supplied 1.2 executable identity; it is not a registration for base v0 / 1.0.
 # Research/bring-up profile; not yet runtime-validated or release-ready.
+# Device log 2026-12-08: the tested .nup has no update (version v0) and main Build ID ea92897a5be7ae42838b00eeb7a63415.
+# Do not use this profile row for that v0 dump. Exact v0 module IDs and matching RomFS must be surveyed first.
 # The shader grouping below is a RomFS split hint, not proof that shader_map.tsv exists.
 
 # ---- Identity ----
@@ -41,7 +43,8 @@ shader_note	L.A. Noire shaders
 
 # ---- Validation status ----
 # Build IDs, package version, marker path and memory settings are based on supplied profile data.
-# The earlier survey recorded a different main build ID (ea92897a5be7ae42838b00eeb7a63415);
-# this v1.2 main ID must be re-verified against the exact v1.2 ExeFS before using rewritten modules.
+# The 2026-12-08 device log confirms that the tested base-only v0 dump has main ID ea92897a5be7ae42838b00eeb7a63415.
+# That earlier ID is not registered in this profile: the single registered v131072 row is for 1.2 only.
+# Do not force-build / reuse v1.2 patches for v0; obtain exact v0 module IDs and survey the matching RomFS before adding a distinct row.
 # No shader_map.tsv, shader_facts.tsv or runtime-generated GLSL capture table is currently included.
 # Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.

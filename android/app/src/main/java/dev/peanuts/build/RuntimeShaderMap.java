@@ -82,8 +82,10 @@ public final class RuntimeShaderMap {
 
     /** The captured runtime keys which the built library still lacks; a zero count is valid only after the split recorded captured rows. */
     public static int missingCaptured(File map, String titleId, File library) throws IOException {
+        Set<String> captured = capturedKeys(map);
+        if (captured.isEmpty()) throw new IOException("The provisional full-scan shader table has no captured GLSLC keys: " + map);
         Set<Long> keys = new HashSet<>();
-        for (String key : capturedKeys(map)) keys.add(Long.parseUnsignedLong(key, 16));
+        for (String key : captured) keys.add(Long.parseUnsignedLong(key, 16));
         return missingKeys(keys, titleId, library);
     }
 

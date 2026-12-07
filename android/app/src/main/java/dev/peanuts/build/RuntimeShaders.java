@@ -95,7 +95,9 @@ final class RuntimeShaders {
         } catch (IOException e) {
             if (!provisionalRuntimeExpected(c, titleId) || e.getMessage() == null
                     || !e.getMessage().contains("The app's list for this game is missing")) throw e;
-            File splitMap = new File(new File(work, "ondevice/split"), "shader_map.tsv");
+            File job = new File(new File(work, "ondevice"), "job.json");
+            File jobDir = job.getParentFile();
+            File splitMap = new File(jobDir, "split/shader_map.tsv");
             java.util.Set<String> captureKeys = RuntimeShaderMap.capturedKeys(splitMap);
             if (captured(captureDir(work)) == 0 && captureKeys.isEmpty()) return 0;
             if (captureKeys.isEmpty()) throw new IOException("The boot capture produced GLSLC files, but the full-scan shader table did not record any /glslc_capture/ entries: " + splitMap, e);

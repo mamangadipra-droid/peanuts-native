@@ -698,8 +698,38 @@ public final class BuildService extends Service {
             File pack = null;
             IOException prepareFailed = null;
             try {
-                pack = stepPrepare(r, dump);
-                if (!cancelled) pack = stepRuntimeShaders(r, dump, pack);
+                // L.A. Noire's experimental no-map profile must collect its first real GLSLC outputs
+                // before Prepare reaches the strict Vulkan shader-table gate. This is capture-only:
+                // it does not create a map or mark the pack as ready.
+                boolean provisionalCapture = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId);
+                if (provisionalCapture) {
+                    File work = Upstream.workOf(dump, r.titleId);
+                    File packForCapture = new File(getExternalFilesDir(null), "packs/" + r.titleId);
+                    int captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                    if (captured == 0) {
+                        log("runtime shaders: first-pass no-map bootstrap; running bounded GLSLC capture before the shader-map gate");
+                        boolean got = new RuntimeShaders(this).capture(r.titleId, work, dump, packForCapture, 0,
+                                (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail),
+                                () -> cancelled);
+                        if (cancelled) throw new BuildListener.Failure("Build cancelled.", BuildListener.CANCELLED);
+                        captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                        log("runtime shaders: preflight capture finished; files=" + captured + ", captureComplete=" + got);
+                    } else {
+                        log("runtime shaders: reusing " + captured + " previously captured GLSLC file(s) before the shader-map gate");
+                    }
+                    if (captured == 0) {
+                        throw new IOException("The experimental GLSLC preflight captured no outputs. The game may compile shaders only after input or during gameplay. "
+                                + Prepare.RETRY_SHARE);
+                    }
+                    // The existing full-scan split consumes these actual bytes via DM_GLSLC_CAPTURE.
+                    // Resume normal Prepare so it can write the candidate split tables; the later pack
+                    // step is still expected to fail closed until validated profile tables are supplied.
+                    RuntimeShaders.rerunForCapture(work, Upstream.jobFileOf(work));
+                    pack = stepPrepare(r, dump);
+                } else {
+                    pack = stepPrepare(r, dump);
+                    if (!cancelled) pack = stepRuntimeShaders(r, dump, pack);
+                }
             } catch (IOException e) {
                 prepareFailed = e;   // the companion is still installed (it goes beside the dump's work folder, which Prepare made): the next Build has only the pack left to do
             }

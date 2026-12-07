@@ -117,6 +117,10 @@ int main(void) {
     CHECK(strstr(nximport_last_error(), "not found among"));
     CHECK(!unlink(standard)); CHECK(!unlink(result));
     snprintf(result, sizeof result, "%s/fonts/nintendo_ext.ttf", tmp); CHECK(!unlink(result));
-    CHECK(!unlink(keys_path)); CHECK(!rmdir(source)); CHECK(!rmdir(output)); CHECK(!rmdir(tmp));
+    CHECK(!unlink(keys_path));
+    // A rejected firmware import leaves this empty staging directory in place.
+    char contents_left[512]; snprintf(contents_left, sizeof contents_left, "%s/Contents", source);
+    CHECK(!rmdir(contents_left));
+    CHECK(!rmdir(source)); CHECK(!rmdir(output)); CHECK(!rmdir(tmp));
     puts("font_test: passed"); return 0;
 }

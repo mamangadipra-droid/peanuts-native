@@ -607,7 +607,6 @@ public final class Library {
                         if (box != null && box.isAttachedToWindow()) refresh.run(); else render();
                     }
                     PackImportUi.scanned(a);
-                    LibrarySettings.scanned();
                 });
 
                 // Keep a ready scanned title in the launcher's list, but never hold the scan
@@ -662,8 +661,6 @@ public final class Library {
                 UI.post(() -> {
                     scanning = false;
                     if (current == this) render();
-                    PackImportUi.scanned(a);
-                    LibrarySettings.scanned();
                 });
             } finally {
                 // A synchronous exception anywhere in scan setup or publication must not leave

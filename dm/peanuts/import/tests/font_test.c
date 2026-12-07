@@ -29,8 +29,6 @@ static void font_nca(const FxKeys *keys, uint64_t title, int generation, const c
     fx_write(path, out.p, out.n); free(out.p); free(n.sec[0].body.p);
 }
 
-
-
 static void font_nca_nested(const FxKeys *keys, uint64_t title, const char *path) {
     uint8_t font[16] = {0}; fx_w32(font, 0x18029a7f); fx_w32(font + 4, 8); memcpy(font + 8, "nestedok", 8);
     for (size_t i = 0; i < sizeof font; i += 4) { uint32_t word; memcpy(&word, font + i, 4); fx_w32(font + i, word ^ 0x06186249u); }
@@ -119,20 +117,3 @@ int main(void) {
     CHECK(!unlink(keys_path)); CHECK(!rmdir(source)); CHECK(!rmdir(output)); CHECK(!rmdir(tmp));
     puts("font_test: passed"); return 0;
 }
-    // The standard extracted firmware layout nests each NCA under Contents/registered/<32-hex-id>/<prefix>/00.
-    char registered[512], content[600], prefix[640], nested00[680], stdnested[720], extnested[720];
-    snprintf(registered, sizeof registered, "%s/firmware/Contents/registered", tmp);
-    snprintf(content, sizeof content, "%s/0100000000000811ABCDEF0123456789", registered);
-    snprintf(prefix, sizeof prefix, "%s/01", content);
-    snprintf(nested00, sizeof nested00, "%s/00", prefix);
-    CHECK(!mkdir(registered, 0700)); CHECK(!mkdir(content, 0700)); CHECK(!mkdir(prefix, 0700));
-    snprintf(stdnested, sizeof stdnested, "%s/00", prefix);
-    snprintf(extnested, sizeof extnested, "%s/00", prefix);
-
-    // The standard extracted firmware layout nests each NCA under Contents/registered/<32-hex-id>/<prefix>/00.
-    char registered[512], content_std[600], content_ext[600], dir_std[640], dir_ext[640], stdnested[680], extnested[680];
-    snprintf(registered, sizeof registered, "%s/firmware/Contents/registered", tmp);
-    snprintf(content_std, sizeof content_std, "%s/0100000000000811ABCDEF0123456789", registered);
-    snprintf(content_ext, sizeof content_ext, "%s/0100000000000810ABCDEF0123456789", registered);
-    snprintf(dir_std, sizeof dir_std, "%s/01", content_std); snprintf(dir_ext, sizeof dir_ext, "%s/01", content_ext);
-    snprintf(stdnested, sizeof stdnested, "%s/00", dir_std); snprintf(extnested, sizeof extnested, "%s/00", dir_ext);

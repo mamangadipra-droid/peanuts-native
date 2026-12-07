@@ -723,6 +723,7 @@ public final class LibrarySettings {
             if (deleteAfter != null) deleteAfter.delete();
             final String result = r == 0 ? null : firmwareFailure(err);
             UI.post(() -> { fontsState = result; fontsLanded(a); });
+        }, "peanuts-fonts").start();
     }
 
     /** Use the importer's actual error, never claim a version mismatch when a folder or archive was unreadable. */

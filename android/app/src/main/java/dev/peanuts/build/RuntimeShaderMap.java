@@ -23,17 +23,21 @@ public final class RuntimeShaderMap {
      * This is not a general missing-map fallback: the title ID, explicit non-release marker and
      * runtime-GLSLC note must all agree, and a checked-in map always takes the normal strict path.
      */
-    public static boolean provisionalWithoutMap(File profile, String titleId) throws IOException {
+    public static boolean provisionalWithoutMap(File profile, String titleId) {
         if (profile == null || !PROVISIONAL_TITLE.equalsIgnoreCase(titleId)
                 || !PROVISIONAL_TITLE.equalsIgnoreCase(profile.getName())
                 || new File(profile, "shader_map.tsv").isFile()) return false;
         File game = new File(profile, "game.tsv");
         if (!game.isFile()) return false;
         boolean marker = false, runtime = false;
-        for (String line : java.nio.file.Files.readAllLines(game.toPath(), StandardCharsets.UTF_8)) {
-            if (line.startsWith("# NOT RELEASE-READY.")) marker = true;
-            String[] c = line.split("\\t", 2);
-            if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(game.toPath(), StandardCharsets.UTF_8)) {
+                if (line.startsWith("# NOT RELEASE-READY.")) marker = true;
+                String[] c = line.split("\\t", 2);
+                if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
+            }
+        } catch (IOException e) {
+            return false;   // fail closed: an unreadable or incomplete profile is never a provisional shader profile
         }
         return marker && runtime;
     }

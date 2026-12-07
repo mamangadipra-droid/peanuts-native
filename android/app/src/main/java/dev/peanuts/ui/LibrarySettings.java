@@ -720,10 +720,25 @@ public final class LibrarySettings {
             if (r == 0) PeanutsPrefs.firmwareRead(a, FIRMWARE_READ);   // read whole: what this firmware lacks is not looked for again (addMissingFonts)
             else Log.e("peanuts", "Firmware import failed: rc=" + r + ", source=" + source + ", output=" + out.getPath() + ", error=" + err);
             if (deleteAfter != null) deleteAfter.delete();
-            UI.post(() -> { fontsState = r == 0 ? null : "Firmware not added: " + (err == null || err.isEmpty() ? "the importer rejected this firmware" : err)
-                    + "\n" + KEYS_FIRMWARE_GUIDANCE; fontsLanded(a); });
-        }, "peanuts-fonts").start();
+            final String result = r == 0 ? null : firmwareFailure(err);
+            UI.post(() -> { fontsState = result; fontsLanded(a); });
     }
+
+    /** Use the importer's actual error, never claim a version mismatch when a folder or archive was unreadable. */
+    private static String firmwareFailure(String err) {
+        if (err == null || err.trim().isEmpty()) return "Firmware not added: the importer did not provide an error.";
+        String lower = err.toLowerCase(Locale.ROOT);
+        if (lower.contains("not found among") || lower.contains("no nca files"))
+            return "Firmware not added: the selected source contains no readable system font archives. Select the extracted firmware's Contents/registered folder or a firmware ZIP containing its NCA files.\n" + err;
+        if (lower.contains("cannot open") || lower.contains("cannot inspect") || lower.contains("permission denied") || lower.contains("access denied"))
+            return "Firmware not added: Android could not read the selected firmware source. Check folder access and choose the firmware folder again.\n" + err;
+        if (lower.contains("not an nca") || lower.contains("wrong header key") || lower.contains("cannot read font") || lower.contains("key_area_key") || lower.contains("titlekek") || lower.contains("no ticket"))
+            return "Firmware not added: the selected firmware files could not be decrypted with the loaded keys. Verify that prod.keys is complete and matches this firmware.\n" + err;
+        if (lower.contains("zip:") || lower.contains("central directory") || lower.contains("zip64") || lower.contains("inflate"))
+            return "Firmware not added: the selected ZIP is invalid, incomplete, or uses an unsupported compression method. Try the extracted firmware folder.\n" + err;
+        return "Firmware not added: the importer rejected this source.\n" + err;
+    }
+
 
     private static boolean triedMoreFonts;
 

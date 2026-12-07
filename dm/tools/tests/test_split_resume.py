@@ -194,8 +194,8 @@ class Resume(unittest.TestCase):
         self.assertEqual(set(keys), {'aa', 'bb'})
         self.assertEqual(keys['aa'][0], '/game/second')
         self.assertEqual(pairs, {('v1', 'p1'), ('v2', 'p2')})
-        self.assertEqual(per_src['game'], 2)
-        self.assertEqual(per_src['aoc'], -1)
+        self.assertEqual(per_src['/game'], 2)
+        self.assertEqual(per_src['/aoc'], -1)
 
     def test_spilled_index_refuses_corrupt_records(self):
         with tempfile.TemporaryDirectory() as d:

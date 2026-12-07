@@ -475,6 +475,10 @@ public final class LibrarySettings {
                 Library.changed(a);
                 return true;
             }
+            if (isFirmwareZip(a, u)) {
+                pickedFirmwareZip(a, u);
+                return true;
+            }
             final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
                 try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
@@ -488,6 +492,17 @@ public final class LibrarySettings {
         String p = Upstream.treeToPath(u);
         if (p == null) { error(a, "That folder is not on the phone's storage (a cloud provider, say). Pick one on the phone or its SD card."); return true; }
         return true;
+    }
+
+    private static boolean isFirmwareZip(Activity a, Uri u) {
+        String name = displayName(a, u);
+        String mime = null;
+        try { mime = a.getContentResolver().getType(u); }
+        catch (RuntimeException ignored) { /* document provider may omit MIME metadata */ }
+        return (name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))
+                || (mime != null && (mime.equalsIgnoreCase("application/zip")
+                || mime.equalsIgnoreCase("application/x-zip-compressed")
+                || mime.equalsIgnoreCase("application/x-zip")));
     }
 
     /** Copies an OEM-selected firmware folder via SAF. Uses DocumentsContract for normal trees and
@@ -666,7 +681,8 @@ public final class LibrarySettings {
     private static void extractFonts(Activity a, String source, File deleteAfter) {
         ImporterPort imp = ImporterPort.get();
         if (!imp.available()) {
-            fontsState = "The importer is not in this build: the firmware is read when it is.";
+            fontsState = "Firmware not added: the native importer is missing from this APK.";
+            Log.e("peanuts", fontsState + " source=" + source);
             refreshRows();
             if (deleteAfter != null) deleteAfter.delete();
             return;
@@ -680,14 +696,17 @@ public final class LibrarySettings {
             // loaded" unless prod.keys had been picked in the same session), and a plain line when there are none
             if (!ImporterPort.ensureKeys(a)) {
                 if (deleteAfter != null) deleteAfter.delete();
-                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The firmware is read then; choose it again if it is not."; fontsLanded(a); });
+                String why = imp.lastError();
+                Log.e("peanuts", "Firmware import blocked because prod.keys are missing or rejected: " + why);
+                UI.post(() -> { fontsState = "Firmware not added: prod.keys are missing or rejected. Add your own console keys matching this firmware."; fontsLanded(a); });
                 return;
             }
             int r = imp.firmwareFonts(source, out.getPath());
             String err = imp.lastError();
             if (r == 0) PeanutsPrefs.firmwareRead(a, FIRMWARE_READ);   // read whole: what this firmware lacks is not looked for again (addMissingFonts)
+            else Log.e("peanuts", "Firmware import failed: rc=" + r + ", source=" + source + ", output=" + out.getPath() + ", error=" + err);
             if (deleteAfter != null) deleteAfter.delete();
-            UI.post(() -> { fontsState = r == 0 ? null : "Firmware not added: " + err
+            UI.post(() -> { fontsState = r == 0 ? null : "Firmware not added: " + (err == null || err.isEmpty() ? "the importer rejected this firmware" : err)
                     + "\n" + KEYS_FIRMWARE_GUIDANCE; fontsLanded(a); });
         }, "peanuts-fonts").start();
     }

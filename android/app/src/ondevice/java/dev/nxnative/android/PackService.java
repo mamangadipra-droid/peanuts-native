@@ -1276,7 +1276,11 @@ public final class PackService extends Service {
         // through the linker (an app may not execute a file of its own storage) with the APK's libpython3.14.so on their library path: shader_split.py DM_SPLIT_WORKER, split_pool.py.
         // J=1 in env.txt puts the scan back in this process
         String pyLib = engine.simulated() ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");   // PEANUTS: …/base.apk!/lib/arm64-v8a/libpython3.14.so
-        PackEngine.setenv("J", s.equals("split") ? String.valueOf(pyLib == null ? 1 : shaderWorkers) : String.valueOf(workers));   // PEANUTS
+        // L.A. Noire's base RomFS scan was killed while two split workers were active (Android exit -9 / PipePool EOF).
+        // Its provisional profile has no validated shader map, so the scan cannot use the targeted path; run this title's full scan
+        // in the parent interpreter and let DM_SPLIT_RESUME preserve completed RomFS files between retries.
+        int splitWorkerCount = j.titleId().equals("0100830004FB6000") ? 1 : shaderWorkers;
+        PackEngine.setenv("J", s.equals("split") ? String.valueOf(pyLib == null ? 1 : splitWorkerCount) : String.valueOf(workers));   // PEANUTS
         if (s.equals("split")) Log.i(TAG, "split workers: libpython " + pyLib + ", J " + (pyLib == null ? 1 : shaderWorkers));   // PEANUTS
         PackEngine.setenv("DM_SPLIT_WORKER", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath());   // PEANUTS
         PackEngine.setenv("PN_REWRITE_J", String.valueOf(pyLib == null ? 1 : mem.workers));   // PEANUTS: the rewrite's module in that worker, its x18 and spin phases on this many fast cores (pack_android.py pn_rewrite_worker, issue #120)

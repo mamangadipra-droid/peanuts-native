@@ -835,3 +835,26 @@ This guard improves input completeness; it does not convert the scaffold into a 
 A separate `game.tsv` is now present for a first packaging/loader experiment. Its known inputs are the surveyed main/module Build IDs, module set, `version.txt` RomFS marker, and classifier-derived memory values. The displayed build version is intentionally `UNVERIFIED`; the `v0` token is a provisional pack identifier only, not a claim that the dump is application version 1.0.0.
 
 `device_api` is intentionally omitted because the exact main-binary NVN API requirement has not been proven. No SDK patch rows, title-specific code patches, shader map, or shader binaries are fabricated. The profile is not release-ready and does not imply that the game will render. The next test should determine whether Gradle can compile the host and whether the on-device packer accepts the surveyed dump; any failures must be logged rather than hidden.
+
+
+## Android device log: first Prepare attempt (2026-12-08 01:26 WIB)
+
+The uploaded device log from the Android 17 / vivo I2508 test confirms the launcher reaches Prepare and the build fails at the shader stage, not at application startup or due to memory exhaustion.
+
+- Input: `L.A. Noire.nup`, 14 GB; no update is present; the job is `version: 0` (base-only dump).
+- The app explicitly reports this as L.A. Noire 1.0, not the 1.2 build the current profile says it was tested with. The tester selected “Build anyway”.
+- Main Build ID reported during rewrite: `ea92897a5be7ae42838b00eeb7a63415`.
+- Current `game.tsv` only registers `v131072 / 1.2` with main `40f973ce3b5ec8d79551bfd61fdd4301`; that row must not be used for the base-only v0 dump.
+- Rewrite completed 1000/1000 and split 80/80 (6 offline keys: 5 pixel, 1 vertex; one pair; no compute answers). Device had about 5.9 GB free, no process kills, and 329 GB free storage.
+- Shader stage then failed closed because `shader_map.tsv` is absent. No shader-map bypass or placeholder was attempted.
+- The rewrite log warns that build-gated cuts do not apply to main ID `ea92897a...` because that ID is not registered by the 1.2 profile.
+
+### Required correction before the next device attempt
+
+1. Do not choose “Build anyway” with this v0/1.0 base dump while the APK/profile is configured for 1.2.
+2. Run a complete read-only survey against the exact v0 dump, and verify all six module IDs (`main`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, `subsdk2`) plus RomFS inventory. The uploaded job log only gives the main ID, so the other five IDs must not be guessed or copied from the 1.2 row.
+3. Add a separate `build v0` row only after all module IDs and its base RomFS identity are verified. Keep the existing v1.2 row distinct.
+4. Shader table generation remains deferred by the user's current scope. Therefore the Prepare pipeline must continue to report that shader work is blocked; it must not synthesize an empty `shader_map.tsv`, omit required facts/pairs, or claim the pack is playable.
+5. When a matching 1.2 dump/update is supplied, test it with the 1.2 profile separately; do not reuse the v0 attempt's outputs.
+
+This checkpoint does not establish boot, menu, or gameplay. PR #20 remains Draft and the title remains excluded from the release catalogue.

@@ -32,7 +32,7 @@ public final class RuntimeShaderMap {
         boolean marker = false, runtime = false;
         try {
             for (String line : java.nio.file.Files.readAllLines(game.toPath(), StandardCharsets.UTF_8)) {
-                if (line.startsWith("# NOT RELEASE-READY.")) marker = true;
+                if (line.startsWith("# NOT RELEASE-READY")) marker = true;
                 String[] c = line.split("\\t", 2);
                 if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
             }
@@ -55,7 +55,7 @@ public final class RuntimeShaderMap {
                 gameFound = true;
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
                 for (String line; (line = r.readLine()) != null; ) {
-                    if (line.startsWith("# NOT RELEASE-READY.")) marker = true;
+                    if (line.startsWith("# NOT RELEASE-READY")) marker = true;
                     String[] c = line.split("\\t", 2);
                     if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
                 }

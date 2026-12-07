@@ -519,16 +519,16 @@ class Launcher(unittest.TestCase):
     def test_lanoire_provisional_empty_first_pass_is_capture_only(self):
         """The no-map L.A. Noire scaffold may enter capture with no file shaders; normal profiles still fail closed."""
         d = self.tmp / '0100830004FB6000'; d.mkdir(exist_ok=True)
-        (d / 'game.tsv').write_text('# NOT RELEASE-READY. Experimental only.\\n'
-                                    'title_id\\t0100830004FB6000\\n'
-                                    'shader_note\\tRuntime GLSLC expected; no validated shader map/capture yet\\n')
+        (d / 'game.tsv').write_text('# NOT RELEASE-READY. Experimental only.\n'
+                                    'title_id\t0100830004FB6000\n'
+                                    'shader_note\tRuntime GLSLC expected; no validated shader map/capture yet\n')
         self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime true')
-        (d / 'shader_map.tsv').write_text('package\\tindex\\tstage\\tdm_ctl_sha16\\tsource\\n'
-                                          'vs_0.bin\\t0\\tvs\\t00000000000000aa\\t/romfs/static.bin\\n')
+        (d / 'shader_map.tsv').write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n'
+                                          'vs_0.bin\t0\tvs\t00000000000000aa\t/romfs/static.bin\n')
         self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime false',
                          'a real file-backed split must not be classified as all-runtime')
         (d / 'shader_map.tsv').unlink()
-        (d / 'game.tsv').write_text('title_id\\t0100830000000000\\n')
+        (d / 'game.tsv').write_text('title_id\t0100830000000000\n')
         self.assertEqual(self.java('allruntime', d, '0100000000000000'), 'allruntime false',
                          'no other title may use the provisional empty-first-pass rule')
 

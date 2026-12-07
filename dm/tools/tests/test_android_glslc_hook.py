@@ -31,5 +31,13 @@ class AndroidGlslcHook(unittest.TestCase):
         self.assertIn("0x19866891", source)
 
 
+    def test_android_hook_logs_compile_and_capture_outcomes(self):
+        source = HOOK.read_text(encoding="utf-8")
+        self.assertIn("glslc_capture: attempt", source)
+        self.assertIn("glslc_capture: captured", source)
+        self.assertIn("glslc_capture: rejected", source)
+        self.assertIn("glslc_capture: write_failed", source)
+
+
 if __name__ == "__main__":
     unittest.main()

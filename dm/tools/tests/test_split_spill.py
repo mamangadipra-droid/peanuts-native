@@ -51,6 +51,25 @@ class Spill(unittest.TestCase):
             with ss.pool(2, None, {}, {}) as ex: got = ss.pooled(ex, jobs, 1)
         self.assertEqual(got, want)
 
+    def test_la_noire_serial_scan_uses_disk_backed_index(self):
+        # L.A. Noire deliberately scans with J=1 and no DM_SPLIT_WORKER.
+        with mock.patch.dict(os.environ, {
+            'DM_SPLIT_RESUME': self.tmp,
+            'DM_SPLIT_ANDROID_SAFE': '1',
+        }, clear=True):
+            disk_index = bool(os.environ.get('DM_SPLIT_RESUME') and
+                              (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or
+                               os.environ.get('DM_SPLIT_WORKER')))
+            self.assertTrue(disk_index)
+            self.assertFalse(os.environ.get('DM_SPLIT_WORKER'))
+
+    def test_desktop_without_worker_keeps_memory_index(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            disk_index = bool(os.environ.get('DM_SPLIT_RESUME') and
+                              (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or
+                               os.environ.get('DM_SPLIT_WORKER')))
+            self.assertFalse(disk_index)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -5206,10 +5206,55 @@ def scan_jobs(files, want=None, mains=(), nros=()):
     if want is not None: big, files = [j for j in big if j[1] in want], [f for f in files if f[1] in want]
     return big, files
 
+def _merge_shader_key(keys, per_src, key, v):
+    if key in keys:
+        old = keys[key]
+        if old[4][0] != v[4][0]: red(f'key {key} is the same but the control section or code area differs ({v[0]} / {old[0]})')
+        if old[0].startswith('/aoc/') and not v[0].startswith('/aoc/'):
+            per_src[group(old[0])] -= 1
+            keys[key] = v
+            per_src[group(v[0])] += 1
+        return
+    keys[key] = v
+    per_src[group(v[0])] += 1
+
+
+def _write_split_results(directory, results):
+    """Write completed scan-result batches atomically before the aggregate shader index is built."""
+    os.makedirs(directory, exist_ok=True)
+    import glob
+    for old in glob.glob(os.path.join(directory, '*.pkl')):
+        os.unlink(old)
+    for index, result in enumerate(results):
+        path = os.path.join(directory, f'{index:08d}.pkl')
+        tmp = path + '.tmp'
+        with open(tmp, 'wb') as f:
+            pickle.dump({0: result}, f, pickle.HIGHEST_PROTOCOL)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+
+
+def _iter_spilled_scan_results(directory):
+    import glob
+    for path in sorted(glob.glob(os.path.join(directory, '*.pkl'))):
+        try:
+            with open(path, 'rb') as f:
+                part = ResultUnpickler(f).load()
+        except Exception as e:
+            red(f'{path}: cannot read split spill ({e})')
+        if not isinstance(part, dict) or set(part) != {0}:
+            red(f'{path}: invalid split spill')
+        yield part[0]
+
+
 def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=False, direct=None):   # PEANUTS: direct= on-device split support (see file header)
     """Scans the jobs (results: main's, which come first) → the split's outputs, the tables as text: {'keys', 'order', 'rows', 'map', 'facts', 'pairs', 'pso', 'files', 'npairs', 'bad', 'summary'}.
     targeted: Fallback when a Unity serialized file wants a type tree, which a bundle the scan left out may lend. direct: the files read at their recorded containers (direct_targets, DIRECT)"""
     keys = {}
+    # The Android worker must not retain every per-file result in the app process while indexing shaders.
+    disk_index = bool(os.environ.get('DM_SPLIT_WORKER') and os.environ.get('DM_SPLIT_RESUME'))
+    spill_dir = os.path.join(os.environ.get('DM_SPLIT_RESUME', ''), 'results')
     # First pass: every file; Unity bundles carry type trees, and the Shader trees are collected on the way. Second pass: Unity serialized files without type trees are scanned again with the borrowed trees
     pnm = pn_split()   # PEANUTS: split_reuse.py (issue #120): the plain files' kept results
     pn = pnm.Context(common, zdicts, direct, KEEP, digest_sources(), ResultUnpickler) if pnm else None   # PEANUTS
@@ -5251,17 +5296,22 @@ def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=
     bad = [extra[1] for *_, extra in results if isinstance(extra, tuple) for _ in range(extra[2] if len(extra) > 2 else 1)]   # pyright: ignore[reportGeneralTypeIssues]  # PEANUTS: scan_file/ue_packages emit only ('unreadable', reason[, count]) tuples
     scanned = {r for _, r, *_ in big + files}
     holding = list(dict.fromkeys(rel for rel, uniq, pr, _ in results if (uniq or pr) and rel in scanned))   # the files any shader was found in (DM_SPLIT_FILES), in scan order
+    if disk_index:
+        stage('spilling scan results to disk')
+        _write_split_results(spill_dir, results)
+        results = []
     per_src = collections.Counter(); pairs = set()
-    for rel, uniq, pr, _ in results:
-        pairs |= pr
-        for key, v in uniq.items():
-            if key in keys:
-                old = keys[key]
-                if old[4][0] != v[4][0]: red(f'key {key} is the same but the control section or code area differs ({v[0]} / {old[0]})')
-                if old[0].startswith('/aoc/') and not v[0].startswith('/aoc/'): per_src[group(old[0])] -= 1; keys[key] = v; per_src[group(v[0])] += 1
-                continue
-            keys[key] = v; per_src[group(v[0])] += 1
-    del results
+    if disk_index:
+        for rel, uniq, pr, _ in _iter_spilled_scan_results(spill_dir):
+            pairs |= pr
+            for key, v in uniq.items():
+                _merge_shader_key(keys, per_src, key, v)
+    else:
+        for rel, uniq, pr, _ in results:
+            pairs |= pr
+            for key, v in uniq.items():
+                _merge_shader_key(keys, per_src, key, v)
+        del results
     mesh_pairs = {x for x in pairs if x[2:] in (('mesh',), ('task',))}; pairs -= mesh_pairs
     prog = {(a, b) for a, b, *t in pairs if t} - pairs; pairs = {x for x in pairs if len(x) == 2}
     sp, cover = separable_pairs(keys); pairs |= sp

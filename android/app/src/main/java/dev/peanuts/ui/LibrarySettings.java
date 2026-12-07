@@ -513,7 +513,7 @@ public final class LibrarySettings {
     private static void copyDocumentTree(Activity a, Uri tree, File out, int[] count) throws IOException {
         android.database.Cursor c = null;
         try {
-            String children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
             c = a.getContentResolver().query(children,
                     new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE},
                     null, null, null);

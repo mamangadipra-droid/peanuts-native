@@ -100,6 +100,17 @@ public final class ShaderLibsJvmTest {
             case "nonvn":
                 System.out.println("nonvn " + ShaderLibs.noNvnShaders(new File(a[1])));
                 break;
+            case "provisional":
+                System.out.println("provisional " + dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]));
+                break;
+            case "capturekeys":
+                try {
+                    System.out.println("capturekeys " + String.join(",", new java.util.TreeSet<>(
+                            dev.peanuts.build.RuntimeShaderMap.capturedKeys(new File(a[1])))));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
             // PEANUTS end
             case "missing": {   // PEANUTS: the keys a split lacks and the files they come from
                 java.util.Map<String, String> m;

@@ -72,15 +72,37 @@ final class RuntimeShaders {
      * sources (/glslc_capture/ paths, dm/games/README.md). A pack can miss shaders for other reasons (a game version the map was not made from: Mario Kart 8 Deluxe's 135),
      * and those no game run can capture
      */
-    static boolean compilesAtRunTime(Context c, String titleId) throws IOException {
-        // PackEngine has no repo() method; PackNative.repo() also starts CPython and belongs in :pack only.
-        return RuntimeShaderMap.compilesAtRunTime(Kits.tables(c, titleId), titleId);
+    static boolean provisionalRuntimeExpected(Context c, String titleId) throws IOException {
+        return RuntimeShaderMap.provisionalRuntimeExpected(Kits.tables(c, titleId), titleId);
     }
 
-    static int missingInPack(Context c, String titleId, File pack) throws IOException {
-        File library = new File(pack, "shaders/v-" + dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN + "/dmsh_vk.lib");
-        return RuntimeShaderMap.missing(Kits.tables(c, titleId), titleId, library);
+    static boolean compilesAtRunTime(Context c, String titleId) throws IOException {
+        // PackEngine has no repo() method; PackNative.repo() also starts CPython and belongs in :pack only.
+        try {
+            return RuntimeShaderMap.compilesAtRunTime(Kits.tables(c, titleId), titleId);
+        } catch (IOException e) {
+            // L.A. Noire's explicitly non-release scaffold has no checked-in map yet. Its game.tsv
+            // marks runtime GLSLC as expected, so it gets one bounded first-boot capture sweep.
+            if (provisionalRuntimeExpected(c, titleId)) return true;
+            throw e;
+        }
     }
+
+    static int missingInPack(Context c, String titleId, File pack, File work) throws IOException {
+        File library = new File(pack, "shaders/v-" + dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN + "/dmsh_vk.lib");
+        try {
+            return RuntimeShaderMap.missing(Kits.tables(c, titleId), titleId, library);
+        } catch (IOException e) {
+            if (!provisionalRuntimeExpected(c, titleId)) throw e;
+            File splitMap = new File(new File(work, "ondevice/split"), "shader_map.tsv");
+            java.util.Set<String> captured = RuntimeShaderMap.capturedKeys(splitMap);
+            if (captured(dirFor(work)).isEmpty() && captured.isEmpty()) return 0;
+            if (captured.isEmpty()) throw new IOException("The boot capture produced GLSLC files, but the full-scan shader table did not record any /glslc_capture/ entries: " + splitMap, e);
+            return RuntimeShaderMap.missingCaptured(splitMap, titleId, library);
+        }
+    }
+
+    private static File dirFor(File work) { return captureDir(work); }
 
     /** The buttons the title's capture boot presses (RuntimeShaderMap.captureKeys), "" for none or an APK without the profile */
     static String captureKeys(Context c, String titleId) {
@@ -101,7 +123,8 @@ final class RuntimeShaders {
      */
     boolean capture(String titleId, File work, File game, File pack, int need, Prepare.Progress p, java.util.function.BooleanSupplier cancelled) throws IOException {
         File dir = captureDir(work);
-        if (captured(dir) >= need) return true;
+        boolean openEnded = need <= 0;   // the one provisional profile has unknown runtime shader count; sweep until game exit or CAPTURE_MS
+        if (!openEnded && captured(dir) >= need) return true;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Finishing graphics setup could not make its folder. " + Prepare.RETRY_SHARE + "\n" + dir);
         // A game already running (the player's, perhaps another title) would count as this capture's start, and endGame() would then end it, unsaved
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
@@ -122,19 +145,24 @@ final class RuntimeShaders {
                 int have = captured(dir);
                 boolean alive = gameAlive();
                 seen |= alive;
-                if (have >= need) { p.on(100, "Finishing graphics setup"); break; }
+                if (!openEnded && have >= need) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
-                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + " of " + need); break; }
+                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + (openEnded ? " runtime shaders" : " of " + need)); break; }
                 if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
-                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + " of " + need + " after " + t / 1000 + " s"); break; }
-                p.on((int) Math.min(95, 5 + have * 90L / Math.max(1, need)), String.format(java.util.Locale.ROOT, "Finishing graphics setup: %,d of %,d", have, need));
+                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + (openEnded ? " runtime shaders" : " of " + need) + " after " + t / 1000 + " s"); break; }
+                int pct = openEnded ? (int) Math.min(95, 5 + t * 90 / CAPTURE_MS)
+                        : (int) Math.min(95, 5 + have * 90L / Math.max(1, need));
+                String detail = openEnded
+                        ? String.format(java.util.Locale.ROOT, "Finishing graphics setup: captured %,d runtime shaders", have)
+                        : String.format(java.util.Locale.ROOT, "Finishing graphics setup: %,d of %,d", have, need);
+                p.on(pct, detail);
             }
         } finally {
             endGame();   // also on cancellation, a start failure or timeout
         }
         File error = ShaderCapture.error(dir);
         if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
-        return captured(dir) >= need;
+        return openEnded ? captured(dir) > 0 : captured(dir) >= need;
     }
 
     /** Points the packer's tools at the capture folder and sets the job back to its split step, so Prepare resumes it from there */

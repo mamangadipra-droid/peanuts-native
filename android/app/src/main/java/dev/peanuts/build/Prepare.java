@@ -255,23 +255,6 @@ final class Prepare {
         BuildLogShare.remember(c, id, file.getParentFile() == null ? null : file.getParentFile().getParentFile());
         percent.before(stepStates(job));   // a resumed or adopted job's steps done before count with their time (BuildPercent)
         boolean relaxed = false;   // one restart with the checks relaxed when the job fails for something Try anyway skips
-        // L.A. Noire has no validated shader_map.tsv yet: its first split scans every RomFS file.
-        // Store a packer-readable per-job environment override so the first scan uses one-file batches.
-        if ("0100830004FB6000".equals(id)) {
-            File env = new File(file.getParentFile(), "env.txt");
-            try {
-                String previous = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
-                StringBuilder next = new StringBuilder();
-                for (String row : previous.split("\\r?\\n")) {
-                    if (!row.isEmpty() && !row.startsWith("DM_SPLIT_ANDROID_SAFE=")) next.append(row).append('\n');
-                }
-                next.append("DM_SPLIT_ANDROID_SAFE=1").append('\n');
-                Files.write(env.toPath(), next.toString().getBytes(StandardCharsets.UTF_8));
-                log("prepare: enabled low-memory single-file shader split for L.A. Noire");
-            } catch (IOException e) {
-                log("prepare: could not set L.A. Noire low-memory split override: " + e.getMessage());
-            }
-        }
         // The translator calls at once (4 on a phone with 14 GB or more, 2 on an 8 GB one) are set by PackService from the phone's memory (BuildMemory), not by a line here:
         // a fixed 4 in env.txt ran an 8 GB phone out of memory (Fire Emblem Engage on a Thor Base, issue #10). A line env.txt has still applies, up to that count
         // 4. the service, as the panel starts it (once it runs no other job)

@@ -1,33 +1,46 @@
-# Experimental L.A. Noire profile scaffold for Android bring-up.
-# NOT RELEASE-READY. Build identity and module set use the surveyed ExeFS data.
-# The user's classifier output supplied memory guesses; device_api is unverified.
-# No shader_map.tsv is supplied. This profile is only to let the build/loader path be tested.
-# Do not add this title to the public release catalogue until profile, shaders and gameplay are validated.
+# L.A. Noire 1.2 (v131072), Nintendo SDK 1.3.1, NVN.
+# Profile supplied for the user's L.A. Noire 1.2 dump.
+# Research/bring-up profile; not yet runtime-validated or release-ready.
+# The shader grouping below is a RomFS split hint, not proof that shader_map.tsv exists.
 
 # ---- Identity ----
 title_id	0100830004FB6000
 program_id	0100830004FB6000
+
+# ---- App ----
 name	L.A. Noire
-ipa	LANoire-Experimental
+ipa	LANoire.ipa
+app_category	public.app-category.games
 
 # ---- Versions ----
-# Version label is provisional; RomFS version.txt alone is not an application version.
-# Main NSO build ID is verified from the user's ExeFS survey.
-build	v0	UNVERIFIED	main=ea92897a5be7ae42838b00eeb7a63415	rtld=9d59969f4f93db2ffea727e959f69990	sdk=69eb4c1f08de11d8f4e9bbfb596b8472	subsdk0=c088cd66c9ca894455dbb31cb9ecb92d	subsdk1=307c150782376a71627df9307a618005	subsdk2=46359884e57ca335974c8c2c3bec549f
-package	v0
+build	v131072	1.2	main=40f973ce3b5ec8d79551bfd61fdd4301	subsdk0=c088cd66c9ca894455dbb31cb9ecb92d	subsdk1=307c150782376a71627df9307a618005	subsdk2=46359884e57ca335974c8c2c3bec549f	sdk=69eb4c1f08de11d8f4e9bbfb596b8472
+package	v131072
+shader_versions	v131072
 
 # ---- Files ----
+# subsdk0 exports GLSLC, subsdk1 NVN and subsdk2 nn::sf (as supplied).
 modules	main subsdk0 subsdk1 subsdk2 sdk
-romfs_marker	version.txt
+romfs_marker	final/nx/populated.bd.big.nx
+zip_store	.nx:.metallib
 
-# ---- Memory: classifier guesses; not device-tested ----
+# ---- Memory ----
+# Reported Mac observation; not yet validated on Android.
 mem_reserve	0x100000000
 mem_alias	0x10000000
 mem_stack	0x10000000
 app_pool	0xCD500000
 sys_resource	0x0
 
-# ---- NVN / shader status ----
-# device_api intentionally omitted: actual main-binary NVN API requirement is not proven.
-# Shader map intentionally absent; runtime GLSLC capture still requires development capture integration.
-shader_note	Runtime GLSLC expected; no validated shader map/capture yet
+# ---- Graphics ----
+fps_target	60
+
+# ---- Shader split ----
+shader_groups	/final/=final
+shader_note	L.A. Noire shaders
+
+# ---- Validation status ----
+# Build IDs, package version, marker path and memory settings are based on supplied profile data.
+# The earlier survey recorded a different main build ID (ea92897a5be7ae42838b00eeb7a63415);
+# this v1.2 main ID must be re-verified against the exact v1.2 ExeFS before using rewritten modules.
+# No shader_map.tsv, shader_facts.tsv or runtime-generated GLSL capture table is currently included.
+# Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.

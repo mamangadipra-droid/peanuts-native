@@ -171,7 +171,10 @@ public final class RuntimeShaderMap {
      * one at least. Its game files hold no shader, so the first pass of an on-device build splits none: that pass builds an empty library and Build's capture boot
      * (RuntimeShaders) feeds the second pass (PackService.emptySplit, the shaders step; vk_android_delta.py package_keys). A map with one file-based row is not
      */
-    public static boolean allRuntime(File profileMap) throws IOException {
+    /** The provisional no-map profile has no expected key list until its first scan/capture.
+     *  Only its explicit marker may enter the capture bootstrap; no other profile can do so. */
+    public static boolean allRuntime(File profileMap, boolean provisionalWithoutMap) throws IOException {
+        if (provisionalWithoutMap && !profileMap.isFile()) return true;
         boolean any = false;
         try (BufferedReader r = java.nio.file.Files.newBufferedReader(profileMap.toPath(), StandardCharsets.UTF_8)) {
             for (String line; (line = r.readLine()) != null; ) {

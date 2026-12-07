@@ -1148,8 +1148,11 @@ public final class PackService extends Service {
                 // writes the library without the shaders this build of the game lacks, counted in one [RED] line of shaders.log
                 // PEANUTS begin: a split that read no shader makes an empty library, and a pack that cannot draw: stopped here, with or without Try anyway, unless
                 // the profile says the game has no NVN shaders (scripts/pack_android.py empty_split is the same stop on the PC)
+                File provisionalProfile = new File(PackNative.repo(), "dm/games/" + j.titleId());
+                boolean provisionalNoMap = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(provisionalProfile, j.titleId());
                 String empty = emptySplit(j, split);
-                if (empty != null) return empty;
+                if (empty != null && !provisionalNoMap) return empty;
+                if (empty != null) Log.i(TAG, "shaders: provisional no-map scan has no file-backed NVN rows; runtime GLSLC capture is the only permitted continuation");
                 // PEANUTS end
                 String bad = j.tryAnyway() ? null : splitMatchesProfile(j, split);
                 if (bad != null) return bad;
@@ -1159,8 +1162,8 @@ public final class PackService extends Service {
                 selected = selection(j);
                 // a split without some of the profile's optional shaders (shader_optional.tsv, splitMatchesProfile): the key list is the map's (or the selection's) other
                 // keys, so vk_android_build.py with DMSH_VK_REQUIRE_ALL=1 neither stops on them nor passes a shader that did not build
-                File profileDir = new File(PackNative.repo(), "dm/games/" + j.titleId());
-                boolean provisionalMap = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(profileDir, j.titleId());
+                File profileDir = provisionalProfile;
+                boolean provisionalMap = provisionalNoMap;
                 List<String> absent = j.tryAnyway() || engine.simulated() || provisionalMap ? null
                         : ShaderLibs.absentOptional(profileDir, new File(split, "shader_map.tsv"), j.version());   // PEANUTS: j.version(): also the shaders only another listed version of the game has (ShaderLibs.otherVersionKeys)
                 if (absent == null && !j.tryAnyway() && !engine.simulated() && !provisionalMap) absent = dev.peanuts.build.RuntimeShaderMap.missingRuntime(   // PEANUTS: translate all file-based shaders before internal runtime capture
@@ -1549,7 +1552,9 @@ public final class PackService extends Service {
     // PEANUTS begin: a profile whose every shader is a GLSLC run-time capture (RuntimeShaderMap.allRuntime); false when its map does not read
     private boolean allRuntime(Job j) {
         try {
-            return dev.peanuts.build.RuntimeShaderMap.allRuntime(new File(PackNative.repo(), "dm/games/" + j.titleId() + "/shader_map.tsv"));
+            File profile = new File(PackNative.repo(), "dm/games/" + j.titleId());
+            boolean provisional = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(profile, j.titleId());
+            return dev.peanuts.build.RuntimeShaderMap.allRuntime(new File(profile, "shader_map.tsv"), provisional);
         } catch (IOException | RuntimeException e) {
             return false;
         }

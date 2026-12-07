@@ -522,11 +522,12 @@ class Launcher(unittest.TestCase):
         (d / 'game.tsv').write_text('# NOT RELEASE-READY. Experimental only.\n'
                                     'title_id\t0100830004FB6000\n'
                                     'shader_note\tRuntime GLSLC expected; no validated shader map/capture yet\n')
-        self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime true')
+        self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime true',
+                         'the explicitly provisional no-map profile has no trusted key list before capture')
         (d / 'shader_map.tsv').write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n'
                                           'vs_0.bin\t0\tvs\t00000000000000aa\t/romfs/static.bin\n')
         self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime false',
-                         'a real file-backed split must not be classified as all-runtime')
+                         'once an actual map exists, file-backed rows are not treated as runtime-only')
         (d / 'shader_map.tsv').unlink()
         (d / 'game.tsv').write_text('title_id\t0100830000000000\n')
         self.assertEqual(self.java('allruntime', d, '0100000000000000'), 'allruntime false',

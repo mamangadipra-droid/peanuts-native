@@ -1142,19 +1142,29 @@ public final class BuildService extends Service {
             log("runtime shaders: " + e);
             return pack;
         }
-        int need = RuntimeShaders.missing(jobFile);
         if (!jobFile.isFile()) return pack;
+        boolean provisionalRuntime;
+        try { provisionalRuntime = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId); }
+        catch (IOException e) { provisionalRuntime = false; log("runtime shaders: could not read the provisional capture marker (" + e.getMessage() + ")"); }
+        int need = RuntimeShaders.missing(jobFile);
         boolean runtime;
         try { runtime = RuntimeShaders.compilesAtRunTime(this, r.titleId); }
         catch (IOException e) { log("runtime shaders: cannot tell whether " + name + " compiles shaders at run time (" + e.getMessage() + "); no capture"); return pack; }   // an APK without this title's profile: as before the detector, the build goes on
         if (!runtime) { log("runtime shaders: " + need + " missing from the pack of " + name + ", but the title compiles none at run time: nothing to capture"); return pack; }
-        need = Math.max(need, RuntimeShaders.missingInPack(this, r.titleId, pack));
-        if (need <= 0) return pack;
-        log("runtime shaders: " + need + " missing from the pack of " + name + ": capturing");
+        need = Math.max(need, RuntimeShaders.missingInPack(this, r.titleId, pack, work));
+        if (need <= 0 && !provisionalRuntime) return pack;
+        if (provisionalRuntime) log("runtime shaders: no checked-in map yet; collecting boot-time GLSLC outputs for this experimental profile");
+        else log("runtime shaders: " + need + " missing from the pack of " + name + ": capturing");
         int before = RuntimeShaders.captured(RuntimeShaders.captureDir(work));   // captures an earlier build already made
-        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, need, (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail), () -> cancelled);
+        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, provisionalRuntime ? 0 : need,
+                (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail), () -> cancelled);
         if (cancelled) throw new IOException("Build cancelled.");
-        if (!enough) {
+        if (provisionalRuntime) {
+            int have = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+            if (have == 0) throw new IOException("Finishing graphics setup could not capture any boot-time GLSLC shaders for this experimental profile. "
+                    + "The game may compile them only after input or during gameplay. " + Prepare.RETRY_SHARE);
+            log("runtime shaders: captured " + have + " boot-time GLSLC output(s); re-running the split and shader build with their actual keys");
+        } else if (!enough) {
             int have = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
             if (have == 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped before it got any of the %,d shaders it needs. ", need) + Prepare.RETRY_SHARE);
             log("runtime shaders: only " + have + " of " + need + " captured; re-running the job with those");
@@ -1163,7 +1173,7 @@ public final class BuildService extends Service {
         progress("prepare", percent.finish(BuildPercent.CAPTURE, SystemClock.elapsedRealtime()), "Finishing graphics setup");
         File rebuilt = stepPrepare(r, dump);
         int left = RuntimeShaders.missing(jobFile);
-        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt);
+        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt, work);
         if (runtimeLeft > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d shaders still missing, so some text or graphics may not show. ", runtimeLeft) + Prepare.RETRY_SHARE);
         // Shaders still missing after the capture: when the capture made a difference (fewer missing), or its captures were already there from an earlier
         // build, the rest are not run-time shaders (no game run makes them, as Mario Kart 8 Deluxe's 135 of another version): the pack is kept, with a log

@@ -123,6 +123,8 @@ final class RuntimeShaders {
             return true;
         } catch (JSONException e) {
             throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);
         }
     }
 

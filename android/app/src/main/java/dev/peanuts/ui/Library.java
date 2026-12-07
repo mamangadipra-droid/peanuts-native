@@ -582,60 +582,103 @@ public final class Library {
         if (scanning) return;
         scanning = true;
         render();
-        new Thread(() -> { try {
-            List<LibraryScanner.Title> t = new LibraryScanner(a).scan();
-            // a scanned game that is ready and not in upstream's list goes into it: its card is then Banana's own
-            List<Upstream.Entry> list = Upstream.games(a);
-            staleGames(list, a);
-            for (LibraryScanner.Title x : t) {
-                if (x.status != LibraryScanner.Status.READY || x.launch == null || x.packDir == null || listedIn(list, x)) continue;
-                if (!listed.add(x.launch.getPath())) continue;
-                Upstream.addToList(a, x.launch, x.packDir, x.titleId, x.name);
-            }
-            // the games show as soon as the folders are read; the companion catalog (network: a slow or failing GitHub held the whole library empty for a minute)
-            // follows in its own post, and only its badges wait for it
-            UI.post(() -> {
-                lastTitles = t; everScanned = true;
-                dev.peanuts.ctl.Ctl.libraryChanged();
-                dev.peanuts.launch.FrontendFolder.changed(a);   // a Rescan brings the Frontend folder up to date too
-                if (current != this) return;
-                titles = t; gen++; scanning = false; companions.clear();
-                everScannedHere = true;
-                kits();
-                if (box != null && box.isAttachedToWindow()) refresh.run(); else render();   // upstream's list again too (Prepare and the add above put games into it)
-                PackImportUi.scanned(a);   // a pack picked while Android made the process anew (GitHub issue #44) goes on now that the game is known
-                LibrarySettings.scanned();   // Settings › Library › Rescan says what it found
-            });
-            for (LibraryScanner.Title x : t) {   // the icons not kept yet (preloadIcons has the others), before anything slow: the catalog and the build ids below
-                if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }   // a .nup without an icon of its own gets this one beside it (issue #158)
-                File f = LibraryScanner.icon(a, x);
-                Bitmap b = f == null ? null : BitmapFactory.decodeFile(f.getPath());
-                if (b == null) continue;
-                UI.post(() -> { icons.put(x.titleId, b); BottomScreen.icon(x.titleId, b); TextView tile = tiles.get(x.titleId); if (tile != null) Motion.cover(tile, b); });
-            }
-            GamePictures.sync(a, t, list);   // the frontend's covers and banners (Settings › Library › Frontend pictures), after the game's own are kept
-            if (!catalogFetched) {
-                List<CompanionPort.Item> c = CompanionPort.fetch();
+        new Thread(() -> {
+            try {
+                // Only filesystem discovery, archive probing, and game grouping gate the library.
+                // Once this returns, publish the rows immediately; icons, artwork, the remote
+                // catalog and per-game environment preparation are non-essential follow-up work.
+                List<LibraryScanner.Title> t = new LibraryScanner(a).scan();
+                List<Upstream.Entry> list;
+                try { list = Upstream.games(a); }
+                catch (RuntimeException e) { Log.w("peanuts", "library: upstream list unavailable after scan: " + e); list = Collections.emptyList(); }
+                final List<Upstream.Entry> known = list;
                 UI.post(() -> {
-                    catalog = c; catalogFetched = true;
-                    if (current != this) return;
-                    companions.clear();
-                    if (box != null && box.isAttachedToWindow()) refresh.run(); else render();
+                    lastTitles = t;
+                    everScanned = true;
+                    dev.peanuts.ctl.Ctl.libraryChanged();
+                    if (current == this) {
+                        titles = t;
+                        gen++;
+                        scanning = false;
+                        companions.clear();
+                        everScannedHere = true;
+                        kits();
+                        if (box != null && box.isAttachedToWindow()) refresh.run(); else render();
+                    }
+                    PackImportUi.scanned(a);
+                    LibrarySettings.scanned();
+                });
+
+                // Keep a ready scanned title in the launcher's list, but never hold the scan
+                // indicator up while updating that list or checking stale entries.
+                try {
+                    staleGames(known, a);
+                    for (LibraryScanner.Title x : t) {
+                        if (x.status != LibraryScanner.Status.READY || x.launch == null || x.packDir == null || listedIn(known, x)) continue;
+                        if (!listed.add(x.launch.getPath())) continue;
+                        Upstream.addToList(a, x.launch, x.packDir, x.titleId, x.name);
+                    }
+                } catch (RuntimeException e) { Log.w("peanuts", "library: upstream list sync: " + e); }
+
+                // The remainder is cosmetic/optional. Isolate each operation so one bad cover,
+                // frontend folder or network request cannot strand the UI in its scanning state.
+                for (LibraryScanner.Title x : t) {
+                    try {
+                        if (icons.containsKey(x.titleId)) { LibraryScanner.keep(a, x); continue; }
+                        File f = LibraryScanner.icon(a, x);
+                        Bitmap b = f == null ? null : BitmapFactory.decodeFile(f.getPath());
+                        if (b == null) continue;
+                        UI.post(() -> {
+                            icons.put(x.titleId, b);
+                            BottomScreen.icon(x.titleId, b);
+                            TextView tile = tiles.get(x.titleId);
+                            if (tile != null) Motion.cover(tile, b);
+                        });
+                    } catch (RuntimeException e) { Log.w("peanuts", "library: icon " + x.titleId + ": " + e); }
+                }
+                try { GamePictures.sync(a, t, known); }
+                catch (RuntimeException e) { Log.w("peanuts", "library: frontend pictures: " + e); }
+                if (!catalogFetched) {
+                    try {
+                        List<CompanionPort.Item> c = CompanionPort.fetch();
+                        UI.post(() -> {
+                            catalog = c; catalogFetched = true;
+                            if (current != this) return;
+                            companions.clear();
+                            if (box != null && box.isAttachedToWindow()) refresh.run(); else render();
+                        });
+                    } catch (RuntimeException e) { Log.w("peanuts", "library: companion catalog: " + e); }
+                }
+                for (LibraryScanner.Title x : t) {
+                    if (x.status != LibraryScanner.Status.READY || x.launch == null) continue;
+                    try { GameEnv.ensureFonts(a, x.titleId); }
+                    catch (RuntimeException e) { Log.w("peanuts", "library: fonts " + x.titleId + ": " + e); }
+                    try { GameEnv.ensureBuildId(a, x.titleId, x.launch); }
+                    catch (RuntimeException e) { Log.w("peanuts", "library: build ID " + x.titleId + ": " + e); }
+                }
+            } catch (RuntimeException e) {
+                Log.e("peanuts", "library: scan failed", e);
+                UI.post(() -> {
+                    scanning = false;
+                    if (current == this) render();
+                    PackImportUi.scanned(a);
+                    LibrarySettings.scanned();
+                });
+            } finally {
+                // A synchronous exception anywhere in scan setup or publication must not leave
+                // Home permanently displaying "Looking in ... folder".
+                UI.post(() -> {
+                    if (scanning && current == this) {
+                        scanning = false;
+                        render();
+                        PackImportUi.scanned(a);
+                        LibrarySettings.scanned();
+                    }
                 });
             }
-            for (LibraryScanner.Title x : t)   // the fonts and build id every ready game's env needs (GameEnv)
-                if (x.status == LibraryScanner.Status.READY && x.launch != null) { GameEnv.ensureFonts(a, x.titleId); GameEnv.ensureBuildId(a, x.titleId, x.launch); }
-        } catch (RuntimeException e) {   // a failed scan must not leave the library "scanning" for good
-            UI.post(() -> { scanning = false; if (current == this) { render(); PackImportUi.scanned(a); LibrarySettings.scanned(); } });   // a waiting pick: its checks say what is wrong
-        } }, "peanuts-scan").start();
+        }, "peanuts-scan").start();
     }
 
-    /**
-     * The lightweight half of {@link #scan()}, run on its own by {@link #staleTick} (round 5): only reads upstream's own Game list
-     * ({@link Upstream#games}, no filesystem walk of the whole library) and runs {@link #staleGames} on it, which itself stats only a handful of
-     * paths per entry whose file does not plainly {@code exists()}. Cheap enough to run on a timer; a full {@link #scan()} already does this too, so
-     * this is skipped while one is running rather than duplicating the work
-     */
     private void staleCheck() {
         if (scanning || staleChecking) return;
         staleChecking = true;

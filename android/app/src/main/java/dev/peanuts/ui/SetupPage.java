@@ -528,7 +528,13 @@ final class SetupPage {
             body.addView(access, PUi.wrap());
             firstChoice = access;
         } else if (state != null && state.startsWith("Firmware not added")) {
-            body.addView(chip(a, "warning", "Not read. Pick your own console's firmware, the same version as your keys", null, Chip.WARN, null), PUi.wrap());
+            // Show the actual importer/copy failure. The old generic line falsely implied a
+            // firmware/key version mismatch for every failure (including missing NCA files,
+            // inaccessible Storage Access Framework trees and malformed ZIPs).
+            body.addView(chip(a, "warning", "Firmware not added", null, Chip.WARN, null), PUi.wrap());
+            TextView detail = PUi.text(a, state, 13, R.color.bn_text_2, 400);
+            detail.setTextIsSelectable(true);
+            PUi.add(body, detail, 8);
         }
         LinearLayout tiles = new LinearLayout(a);
         tiles.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);

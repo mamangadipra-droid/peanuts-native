@@ -74,7 +74,7 @@ class ProvisionalProfileTests(unittest.TestCase):
             )
 
     def test_rejects_conflicting_build_ids_in_survey(self):
-        survey = "main build_id=40f973ce3b5ec8d79551bfd61fdd4301\\nmain build_id=ea92897a5be7ae42838b00eeb7a63415\\n"
+        survey = "main build_id=40f973ce3b5ec8d79551bfd61fdd4301\nmain build_id=ea92897a5be7ae42838b00eeb7a63415\n"
         with self.assertRaisesRegex(ValueError, "conflicting build IDs"):
             MODULE.extract_module_build_ids(survey)
 

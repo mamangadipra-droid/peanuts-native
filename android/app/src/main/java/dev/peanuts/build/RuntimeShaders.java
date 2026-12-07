@@ -93,16 +93,15 @@ final class RuntimeShaders {
         try {
             return RuntimeShaderMap.missing(Kits.tables(c, titleId), titleId, library);
         } catch (IOException e) {
-            if (!provisionalRuntimeExpected(c, titleId)) throw e;
+            if (!provisionalRuntimeExpected(c, titleId) || e.getMessage() == null
+                    || !e.getMessage().contains("The app's list for this game is missing")) throw e;
             File splitMap = new File(new File(work, "ondevice/split"), "shader_map.tsv");
-            java.util.Set<String> captured = RuntimeShaderMap.capturedKeys(splitMap);
-            if (captured(dirFor(work)).isEmpty() && captured.isEmpty()) return 0;
-            if (captured.isEmpty()) throw new IOException("The boot capture produced GLSLC files, but the full-scan shader table did not record any /glslc_capture/ entries: " + splitMap, e);
+            java.util.Set<String> captureKeys = RuntimeShaderMap.capturedKeys(splitMap);
+            if (captured(captureDir(work)) == 0 && captureKeys.isEmpty()) return 0;
+            if (captureKeys.isEmpty()) throw new IOException("The boot capture produced GLSLC files, but the full-scan shader table did not record any /glslc_capture/ entries: " + splitMap, e);
             return RuntimeShaderMap.missingCaptured(splitMap, titleId, library);
         }
     }
-
-    private static File dirFor(File work) { return captureDir(work); }
 
     /** The buttons the title's capture boot presses (RuntimeShaderMap.captureKeys), "" for none or an APK without the profile */
     static String captureKeys(Context c, String titleId) {

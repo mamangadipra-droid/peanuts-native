@@ -47,7 +47,7 @@ class Games(unittest.TestCase):
         self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
         self.assertTrue(any(row.startswith('build\t') for row in rows))
         self.assertFalse((profile / 'shader_map.tsv').exists())
-        self.assertIn('NOT RELEASE-READY', '\\n'.join(rows[:4]))
+        self.assertIn('not yet runtime-validated', '\n'.join(rows[:4]))
 
 
 if __name__ == '__main__':

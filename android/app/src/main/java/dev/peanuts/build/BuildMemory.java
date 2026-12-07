@@ -52,10 +52,6 @@ public final class BuildMemory {
         }
         int k = Math.min(Math.max(kills, 0), 3);
         for (int i = 0; i < k; i++) { w = Math.max(1, w / 2); x = Math.max(1, x / 2); }
-        // L.A. Noire's first full RomFS scan is unusually expensive: it scans 80 large proprietary archives
-        // without a validated shader_map.tsv. Keep the on-device split single-worker from the first attempt
-        // (the retry backoff alone still left it >1 worker on a 12 GB device), while retaining normal
-        // translator sizing and all other titles' existing memory plan.
         return new Plan(w, x, "memory " + totalMb + " MB, free " + availMb + " MB, " + k + " earlier kills: " + w + " workers, " + x + " translator calls");
     }
 

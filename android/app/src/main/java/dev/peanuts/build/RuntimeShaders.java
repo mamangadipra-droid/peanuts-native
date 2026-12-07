@@ -77,15 +77,14 @@ final class RuntimeShaders {
     }
 
     /**
-     * The temporary no-map capture is allowed only for the exact profile build identity.
-     * PackService records the successfully rewritten module names in job.json; the build IDs
-     * are read from the pack's per-module .android.key files, as emitted by pack_android.py.
+     * Allows the experimental L.A. Noire capture only when the prepared job is the
+     * base v0 dump and every rewritten code-module key matches the v0 identity row.
      */
     static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
         if (!"0100830004FB6000".equalsIgnoreCase(titleId) || jobFile == null || !jobFile.isFile()) return false;
         try {
             JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
-            if (job.optLong("version", -1) != 131072) return false; // only the registered 1.2 build
+            if (job.optLong("version", -1) != 0) return false;
             File pack = new File(job.optString("pack", ""));
             if (!pack.isDirectory()) return false;
             JSONObject expected = new JSONObject();
@@ -93,11 +92,11 @@ final class RuntimeShaders {
             try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Kits.tables(c, titleId))) {
                 for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
                     if (!gameName.equals(e.getName())) continue;
-                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
-                    for (String line; (line = r.readLine()) != null; ) {
-                        if (!line.startsWith("build\t")) continue;
+                    java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
+                    for (String line; (line = reader.readLine()) != null; ) {
+                        if (!line.startsWith("build\\t")) continue;
                         String[] fields = line.split("\\t");
-                        if (fields.length < 4 || !"v131072".equals(fields[1])) continue;
+                        if (fields.length < 4 || !"v0".equals(fields[1])) continue;
                         for (int i = 3; i < fields.length; i++) {
                             String[] pair = fields[i].split("=", 2);
                             if (pair.length == 2) expected.put(pair[0], pair[1]);
@@ -121,10 +120,8 @@ final class RuntimeShaders {
             for (String module : new String[] {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"})
                 if (!seen.contains(module)) return false;
             return true;
-        } catch (JSONException e) {
-            throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);
-        } catch (RuntimeException e) {
-            throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);
+        } catch (JSONException | RuntimeException e) {
+            throw new IOException("Cannot verify the L.A. Noire v0 capture build identity: " + e.getMessage(), e);
         }
     }
 

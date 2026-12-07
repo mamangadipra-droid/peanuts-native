@@ -463,22 +463,104 @@ public final class LibrarySettings {
             if (GameSheet.current != null) GameSheet.current.picked(request, new File(p));
             return true;
         }
+        // The firmware picker may return a SAF content URI (not a filesystem path), especially on OEM file pickers.
+        // Keep its persisted read grant and copy the selected tree into app-private storage so the native importer can
+        // read it by an ordinary path. This avoids requiring MANAGE_EXTERNAL_STORAGE just to import firmware.
+        if (request == REQ_FIRMWARE) {
+            try {
+                final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                    try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                    catch (SecurityException ignored) { /* temporary grant remains valid for this copy */ }
+                }
+                fontsState = "Copying firmware folder…";
+                refreshRows();
+                new Thread(() -> copyFirmwareTree(a, u), "peanuts-firmware-tree-copy").start();
+            } catch (RuntimeException e) {
+                fontsState = "Firmware not added: could not open the selected folder (" + e.getMessage() + ")";
+                refreshRows();
+            }
+            return true;
+        }
         String p = Upstream.treeToPath(u);
         if (p == null) { error(a, "That folder is not on the phone's storage (a cloud provider, say). Pick one on the phone or its SD card."); return true; }
-        switch (request) {
-            case REQ_FIRMWARE:
-                PeanutsPrefs.firmwareDir(a, p);
-                // The importer opens the folder by its path, which needs All files access. Without it the read failed here, the dialog below asked for the
-                // access, and nothing read the firmware again once it was given: the row stayed at "not added" (GitHub issue #42). The read now waits for it
-                if (Environment.isExternalStorageManager()) extractFonts(a, p, null);
-                else { firmwareTried = null; fontsState = "Waiting for file access: allow All files access for the app, and the firmware is read."; }
-                break;
-            default: return true;
-        }
-        if (!Environment.isExternalStorageManager()) askAccess(a, "The app needs All files access to read " + p + ". Allow it, then come back.");
-        refreshRows();
-        Library.changed(a);
         return true;
+    }
+
+    /** Copy the SAF-selected firmware tree to private storage for the native importer, which accepts a filesystem path. */
+    private static void copyFirmwareTree(Activity a, Uri tree) {
+        File dest = new File(a.getFilesDir(), "firmware/imported");
+        File temp = new File(a.getFilesDir(), "firmware/imported.tmp");
+        deleteTree(temp);
+        if (!temp.mkdirs() && !temp.isDirectory()) {
+            UI.post(() -> { fontsState = "Firmware not added: could not create the private firmware folder"; refreshRows(); });
+            return;
+        }
+        int[] count = {0};
+        try {
+            copyDocumentTree(a, tree, temp, count);
+            if (count[0] == 0) throw new IOException("the selected folder contains no files");
+            deleteTree(dest);
+            if (!temp.renameTo(dest)) throw new IOException("could not finalize the copied firmware folder");
+            PeanutsPrefs.firmwareDir(a, dest.getAbsolutePath());
+            UI.post(() -> extractFonts(a, dest.getAbsolutePath(), null));
+        } catch (Exception e) {
+            deleteTree(temp);
+            UI.post(() -> { fontsState = "Firmware not added: " + e.getMessage(); refreshRows(); Library.changed(a); });
+        }
+    }
+
+    private static void copyDocumentTree(Activity a, Uri tree, File out, int[] count) throws IOException {
+        android.database.Cursor c = null;
+        try {
+            String children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            c = a.getContentResolver().query(children,
+                    new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE},
+                    null, null, null);
+            if (c == null) throw new IOException("the file picker did not return the folder contents");
+            while (c.moveToNext()) {
+                String id = c.getString(0), name = safeFileName(c.getString(1));
+                String mime = c.getString(2);
+                if (name.isEmpty() || name.equals(".") || name.equals("..")) continue;
+                Uri child = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+                File target = new File(out, name);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (!target.mkdirs() && !target.isDirectory()) throw new IOException("could not create " + name);
+                    copyDocumentTree(a, child, target, count);
+                } else {
+                    try (InputStream in = a.getContentResolver().openInputStream(child);
+                         OutputStream stream = new FileOutputStream(target)) {
+                        if (in == null) throw new IOException("could not read " + name);
+                        byte[] buffer = new byte[1 << 20];
+                        int n;
+                        while ((n = in.read(buffer)) > 0) {
+                            stream.write(buffer, 0, n);
+                            if (++count[0] % 64 == 0) {
+                                String progress = "Copying firmware folder… " + count[0] + " files";
+                                UI.post(() -> { if (fontsState != null && fontsState.startsWith("Copying firmware folder")) { fontsState = progress; refreshRows(); } });
+                            }
+                        }
+                    }
+                    if (++count[0] > 100000) throw new IOException("too many firmware files");
+                }
+            }
+        } catch (SecurityException e) {
+            throw new IOException("Android denied access to a file in the selected folder", e);
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    private static String safeFileName(String name) {
+        if (name == null) return "";
+        return name.replace("/", "_").replace("\\\\", "_").replace("..", "_").trim();
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] children = f.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        f.delete();
     }
 
     /**

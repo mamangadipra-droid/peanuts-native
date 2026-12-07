@@ -63,7 +63,13 @@ class ProvisionalProfileTests(unittest.TestCase):
             MODULE.validate_inputs(MODULE.TITLE_ID, "40f973ce3b5ec8d79551bfd61fdd4301", self.complete_ids("40f973ce3b5ec8d79551bfd61fdd4301"))
 
     def test_rejects_survey_main_mismatch(self):
-        ids = self.complete_ids("ea92897a5be7ae42838b00eeb7a63415")
+        ids = self.complete_ids("40f973ce3b5ec8d79551bfd61fdd4301")
+        with self.assertRaisesRegex(ValueError, "main build ID mismatch"):
+            MODULE.validate_inputs(MODULE.TITLE_ID, MODULE.MAIN_BUILD, ids)
+
+    def test_rejects_missing_survey_main_build_id(self):
+        ids = self.complete_ids()
+        ids.pop("main")
         with self.assertRaisesRegex(ValueError, "main build ID mismatch"):
             MODULE.validate_inputs(MODULE.TITLE_ID, MODULE.MAIN_BUILD, ids)
 

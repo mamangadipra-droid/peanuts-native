@@ -23,6 +23,7 @@ import java.util.List;
  * addon &lt;missing&gt; &lt;absent&gt; &lt;add-ons&gt; &lt;listed versions, comma-separated or -&gt; &lt;dump version&gt; → "addon true|false" (ShaderLibs.addonCase; PEANUTS)
  * maylack &lt;profile dir&gt; &lt;dump version&gt;                 → "maylack &lt;keys, sorted, comma-separated&gt;" (ShaderLibs.mayLack; PEANUTS)
  * nonvn &lt;profile dir&gt;                                   → "nonvn true|false" (ShaderLibs.noNvnShaders; PEANUTS)
+ * provisional-runtime &lt;tools.zip&gt; &lt;title ID&gt;             → "provisional-runtime true|false" (RuntimeShaderMap; PEANUTS)
  * </pre>
  */
 public final class ShaderLibsJvmTest {

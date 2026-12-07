@@ -9,18 +9,22 @@
 
 static void capture(const void *obj) {
     static const char *dir; static int init;
-    if (!init) { init = 1; dir = getenv("DM_GLSLC_CAPTURE"); if (dir) { mkdir(dir, 0755); LOG("glslc: run-time compile outputs are saved to %s", dir); } }
+    if (!init) { init = 1; dir = getenv("DM_GLSLC_CAPTURE"); if (dir) { mkdir(dir, 0755); LOG("glslc_capture: armed dir=%s", dir); } }
     if (!dir) return;
+    LOG("glslc_capture: attempt obj=%p", obj);
+    if (!obj) { LOG("glslc_capture: rejected null compile object"); return; }
     const uint8_t *const *res = *(const uint8_t *const *const *)obj;
-    if (!res || !res[0] || !res[1] || !res[0][0xc] || res[0][0xd]) return;
+    if (!res || !res[0] || !res[1]) { LOG("glslc_capture: rejected missing result/status/output ptr"); return; }
+    if (!res[0][0xc] || res[0][0xd]) { LOG("glslc_capture: rejected compile status success=%u allocation_error=%u", res[0][0xc], res[0][0xd]); return; }
     const uint8_t *out = res[1]; uint32_t n = *(const uint32_t *)(out + 0x44);
-    if (*(const uint32_t *)out != 0x19866891 || n < 0x48 || n > (64u << 20)) { LOG("[RED] glslc: unknown output header (magic %#x length %#x), not saved", *(const uint32_t *)out, n); return; }
+    if (*(const uint32_t *)out != 0x19866891 || n < 0x48 || n > (64u << 20)) { LOG("glslc_capture: rejected header magic=%#x length=%#x", *(const uint32_t *)out, n); return; }
     uint64_t h = 0xcbf29ce484222325ull; for (uint32_t i = 0; i < n; i++) h = (h ^ out[i]) * 0x100000001b3ull;
     char path[1024]; snprintf(path, sizeof path, "%s/%016llx.glslc", dir, (unsigned long long)h);
-    struct stat st; if (!stat(path, &st)) return;
-    FILE *f = fopen(path, "wb"); if (!f) { LOG("[RED] glslc: cannot write %s", path); return; }
-    fwrite(out, 1, n, f); fclose(f);
-    LOG("glslc: saved a run-time compile output %s (%u bytes)", path, n);
+    struct stat st; if (!stat(path, &st)) { LOG("glslc_capture: duplicate key=%016llx", (unsigned long long)h); return; }
+    FILE *f = fopen(path, "wb"); if (!f) { LOG("glslc_capture: write_failed path=%s", path); return; }
+    size_t wrote = fwrite(out, 1, n, f); int closed = fclose(f);
+    if (wrote != n || closed != 0) { remove(path); LOG("glslc_capture: write_failed path=%s wrote=%zu expected=%u close=%d", path, wrote, n, closed); return; }
+    LOG("glslc_capture: captured path=%s bytes=%u key=%016llx", path, n, (unsigned long long)h);
 }
 
 // The GPU code version the game's own GLSLC writes (glslcGetVersion returns GLSLCversion {apiMajor, apiMinor, gpuCodeVersionMajor, gpuCodeVersionMinor, package, …}, 0x34 bytes, through x8),

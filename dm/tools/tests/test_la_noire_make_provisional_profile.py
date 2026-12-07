@@ -35,7 +35,7 @@ class ProvisionalProfileTests(unittest.TestCase):
     def test_extracts_exact_module_build_ids_from_survey_table(self):
         survey = """| Module | Build ID | BSS |
 |---|---|---:|
-| main | 40f973ce3b5ec8d79551bfd61fdd4301 | 7.2 MB |
+| main | ea92897a5be7ae42838b00eeb7a63415 | 7.2 MB |
 | rtld | 9d59969f4f93db2ffea727e959f69990 | 0.0 MB |
 | sdk | 69eb4c1f08de11d8f4e9bbfb596b8472 | 0.6 MB |
 | subsdk0 | c088cd66c9ca894455dbb31cb9ecb92d | 0.0 MB |
@@ -44,9 +44,9 @@ class ProvisionalProfileTests(unittest.TestCase):
 """
         found = MODULE.extract_module_build_ids(survey)
         self.assertEqual(set(found), set(MODULE.MODULES))
-        self.assertEqual(found["main"], MODULE.MAIN_BUILD)
+        self.assertEqual(found["main"], "ea92897a5be7ae42838b00eeb7a63415")
 
-    def test_accepts_explicit_earlier_main_build_without_mislabeling_it(self):
+    def test_accepts_v0_main_build(self):
         earlier = "ea92897a5be7ae42838b00eeb7a63415"
         ids = self.complete_ids(earlier)
         MODULE.validate_inputs(MODULE.TITLE_ID, earlier, ids)
@@ -59,6 +59,8 @@ class ProvisionalProfileTests(unittest.TestCase):
             MODULE.validate_inputs("0100000000000000", MODULE.MAIN_BUILD, ids)
         with self.assertRaises(ValueError):
             MODULE.validate_inputs(MODULE.TITLE_ID, "0" * 32, ids)
+        with self.assertRaises(ValueError):
+            MODULE.validate_inputs(MODULE.TITLE_ID, "40f973ce3b5ec8d79551bfd61fdd4301", self.complete_ids("40f973ce3b5ec8d79551bfd61fdd4301"))
 
     def test_rejects_survey_main_mismatch(self):
         ids = self.complete_ids("ea92897a5be7ae42838b00eeb7a63415")

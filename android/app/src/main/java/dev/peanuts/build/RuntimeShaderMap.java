@@ -173,6 +173,11 @@ public final class RuntimeShaderMap {
      */
     /** The provisional no-map profile has no expected key list until its first scan/capture.
      *  Only its explicit marker may enter the capture bootstrap; no other profile can do so. */
+    /** Keep the one-argument entry point used by the app's existing JVM tests and callers. */
+    public static boolean allRuntime(File profileMap) throws IOException {
+        return allRuntime(profileMap, false);
+    }
+
     public static boolean allRuntime(File profileMap, boolean provisionalWithoutMap) throws IOException {
         if (provisionalWithoutMap && !profileMap.isFile()) return true;
         boolean any = false;

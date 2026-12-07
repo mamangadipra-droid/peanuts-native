@@ -191,18 +191,19 @@ class Resume(unittest.TestCase):
             for rel, uniq, pr, _ in ss._iter_spilled_scan_results(d):
                 pairs |= pr
                 for key, value in uniq.items(): ss._merge_shader_key(keys, per_src, key, value)
+        # Compare the spilled index against the same merge performed directly
+        # from the original in-memory scan results. This preserves the configured
+        # profile grouping and the duplicate-key source-preference behavior.
+        plain_keys, plain_src, plain_pairs = {}, collections.Counter(), set()
+        for rel, uniq, pr, _ in items:
+            plain_pairs |= pr
+            for key, value in uniq.items():
+                ss._merge_shader_key(plain_keys, plain_src, key, value)
+        self.assertEqual(keys, plain_keys)
+        self.assertEqual(per_src, plain_src)
+        self.assertEqual(pairs, plain_pairs)
         self.assertEqual(set(keys), {'aa', 'bb'})
         self.assertEqual(keys['aa'][0], '/game/second')
-        self.assertEqual(pairs, {('v1', 'p1'), ('v2', 'p2')})
-        # This test imports shader_split with the default profile (01007BB017812000),
-        # whose shader_groups do not match the synthetic /game and /aoc paths.
-        # The spill path must preserve the same grouping behavior as the regular index path.
-        expected = collections.Counter()
-        for rel, uniq, pr, _ in items:
-            for key, value in uniq.items():
-                ss._merge_shader_key({}, expected, key, value)
-        self.assertEqual(per_src, expected)
-        self.assertEqual(per_src['other'], 1)
 
     def test_spilled_index_refuses_corrupt_records(self):
         with tempfile.TemporaryDirectory() as d:

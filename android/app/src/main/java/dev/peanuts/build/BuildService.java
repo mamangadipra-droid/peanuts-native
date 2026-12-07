@@ -698,37 +698,39 @@ public final class BuildService extends Service {
             File pack = null;
             IOException prepareFailed = null;
             try {
-                // Prepare must create/validate the job before we can verify the actual
-                // code-module identities. The earlier preflight attempted to read job.json too soon.
                 pack = stepPrepare(r, dump);
                 if (!cancelled) {
-                    File work = Upstream.workOf(dump, r.titleId);
-                    File jobFile = Upstream.jobFileOf(work);
-                    boolean provisionalCapture = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId);
-                    if (provisionalCapture && jobFile.isFile()) {
-                        if (!RuntimeShaders.profileMatchesDump(this, r.titleId, dump, jobFile)) {
-                            throw new IOException("L.A. Noire runtime capture is blocked: the prepared dump does not match the v0 experimental profile. "
-                                    + "Survey all module Build IDs and matching RomFS before capture.");
+                    try {
+                        File work = Upstream.workOf(dump, r.titleId);
+                        File jobFile = Upstream.jobFileOf(work);
+                        boolean provisionalCapture = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId);
+                        if (provisionalCapture && jobFile.isFile()) {
+                            if (!RuntimeShaders.profileMatchesDump(this, r.titleId, dump, jobFile)) {
+                                throw new IOException("L.A. Noire runtime capture is blocked: the prepared dump does not match the v0 experimental profile. "
+                                        + "Survey all module Build IDs and matching RomFS before capture.");
+                            }
+                            File preparedPack = Upstream.jobPack(Upstream.jobRead(jobFile));
+                            int captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                            if (captured == 0) {
+                                log("runtime shaders: v0 provisional boot capture; collecting actual GLSLC outputs");
+                                new RuntimeShaders(this).capture(r.titleId, work, dump, preparedPack, 0,
+                                        (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail),
+                                        () -> cancelled);
+                                captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                            }
+                            log("runtime shaders: v0 capture files=" + captured);
+                            if (captured > 0) {
+                                RuntimeShaders.rerunForCapture(work, jobFile);
+                                pack = stepPrepare(r, dump);
+                            } else {
+                                throw new IOException("No runtime GLSLC outputs were captured for the v0 dump. The game may compile shaders after input or during gameplay. "
+                                        + Prepare.RETRY_SHARE);
+                            }
+                        } else if (jobFile.isFile()) {
+                            pack = stepRuntimeShaders(r, dump, pack);
                         }
-                        File preparedPack = Upstream.jobPack(Upstream.jobRead(jobFile));
-                        int captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
-                        if (captured == 0) {
-                            log("runtime shaders: v0 provisional boot capture; collecting actual GLSLC outputs");
-                            new RuntimeShaders(this).capture(r.titleId, work, dump, preparedPack, 0,
-                                    (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail),
-                                    () -> cancelled);
-                            captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
-                        }
-                        log("runtime shaders: v0 capture files=" + captured);
-                        if (captured > 0) {
-                            RuntimeShaders.rerunForCapture(work, jobFile);
-                            pack = stepPrepare(r, dump);
-                        } else {
-                            throw new IOException("No runtime GLSLC outputs were captured for the v0 dump. The game may compile shaders after input or during gameplay. "
-                                    + Prepare.RETRY_SHARE);
-                        }
-                    } else if (jobFile.isFile()) {
-                        pack = stepRuntimeShaders(r, dump, pack);
+                    } catch (ReflectiveOperationException e) {
+                        throw new IOException("Cannot inspect the prepared L.A. Noire v0 job identity: " + e.getMessage(), e);
                     }
                 }
             } catch (IOException e) {

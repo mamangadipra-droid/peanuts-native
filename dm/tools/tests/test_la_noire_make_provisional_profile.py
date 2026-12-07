@@ -21,12 +21,12 @@ class ProvisionalProfileTests(unittest.TestCase):
             "subsdk2": "46359884e57ca335974c8c2c3bec549f",
         }
 
-    def test_v12_identity_scaffold_uses_versioned_main_id(self):
+    def test_v0_identity_scaffold_uses_base_main_id(self):
         ids = self.complete_ids()
         text = MODULE.render_profile(MODULE.TITLE_ID, MODULE.MAIN_BUILD, ids)
         self.assertIn("# title_id: 0100830004FB6000", text)
         self.assertIn("# program_id: 0100830004FB6000", text)
-        self.assertIn("# main_build: 40f973ce3b5ec8d79551bfd61fdd4301", text)
+        self.assertIn("# main_build: ea92897a5be7ae42838b00eeb7a63415", text)
         self.assertIn("# subsdk0_build: c088cd66c9ca894455dbb31cb9ecb92d", text)
         self.assertIn("NOT A RUNNABLE GAME PROFILE", text)
         self.assertIn("No guessed game.tsv keys", text)
@@ -51,7 +51,7 @@ class ProvisionalProfileTests(unittest.TestCase):
         ids = self.complete_ids(earlier)
         MODULE.validate_inputs(MODULE.TITLE_ID, earlier, ids)
         text = MODULE.render_profile(MODULE.TITLE_ID, earlier, ids)
-        self.assertIn("earlier surveyed executable (version unconfirmed)", text)
+        self.assertIn("L.A. Noire base v0 (no update)", text)
 
     def test_rejects_wrong_title_or_unknown_main_build(self):
         ids = self.complete_ids()

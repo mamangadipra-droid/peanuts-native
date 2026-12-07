@@ -463,23 +463,26 @@ public final class LibrarySettings {
             if (GameSheet.current != null) GameSheet.current.picked(request, new File(p));
             return true;
         }
-        // The firmware picker may return a SAF content URI (not a filesystem path), especially on OEM file pickers.
-        // Keep its persisted read grant and copy the selected tree into app-private storage so the native importer can
-        // read it by an ordinary path. This avoids requiring MANAGE_EXTERNAL_STORAGE just to import firmware.
+        // OEM file pickers do not all return a standard DocumentsProvider tree URI.
+        // A native filesystem path is still the fastest route when available. Otherwise copy
+        // through ContentResolver using the URI grant instead of relying on provider tree APIs.
         if (request == REQ_FIRMWARE) {
-            try {
-                final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
-                    try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-                    catch (SecurityException ignored) { /* temporary grant remains valid for this copy */ }
-                }
-                fontsState = "Copying firmware folder…";
+            String local = Upstream.treeToPath(u);
+            if (local != null && new File(local).isDirectory()) {
+                PeanutsPrefs.firmwareDir(a, local);
+                extractFonts(a, local, null);
                 refreshRows();
-                new Thread(() -> copyFirmwareTree(a, u), "peanuts-firmware-tree-copy").start();
-            } catch (RuntimeException e) {
-                fontsState = "Firmware not added: could not open the selected folder (" + e.getMessage() + ")";
-                refreshRows();
+                Library.changed(a);
+                return true;
             }
+            final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch (SecurityException ignored) { /* some OEM pickers grant temporary access only */ }
+            }
+            fontsState = "Copying firmware folder…";
+            refreshRows();
+            new Thread(() -> copyFirmwareUri(a, u), "peanuts-firmware-uri-copy").start();
             return true;
         }
         String p = Upstream.treeToPath(u);
@@ -487,65 +490,67 @@ public final class LibrarySettings {
         return true;
     }
 
-    /** Copy the SAF-selected firmware tree to private storage for the native importer, which accepts a filesystem path. */
-    private static void copyFirmwareTree(Activity a, Uri tree) {
-        File dest = new File(a.getFilesDir(), "firmware/imported");
-        File temp = new File(a.getFilesDir(), "firmware/imported.tmp");
+    /** Copies an OEM-selected firmware folder via SAF. Uses DocumentsContract for normal trees and
+     * a best-effort child-document traversal; never treats a content URI as a local path. */
+    private static void copyFirmwareUri(Activity a, Uri tree) {
+        File base = new File(a.getFilesDir(), "firmware");
+        File dest = new File(base, "imported");
+        File temp = new File(base, "imported.tmp");
         deleteTree(temp);
         if (!temp.mkdirs() && !temp.isDirectory()) {
-            UI.post(() -> { fontsState = "Firmware not added: could not create the private firmware folder"; refreshRows(); });
+            UI.post(() -> { fontsState = "Firmware not added: cannot create private firmware storage"; refreshRows(); });
             return;
         }
         int[] count = {0};
         try {
-            copyDocumentTree(a, tree, temp, count);
-            if (count[0] == 0) throw new IOException("the selected folder contains no files");
+            if (!DocumentsContract.isTreeUri(tree)) throw new IOException("This picker did not return a folder permission. Choose the firmware folder with the system Files app, or choose its .zip instead.");
+            copyDocumentTree(a, tree, DocumentsContract.getTreeDocumentId(tree), temp, count);
+            if (count[0] == 0) throw new IOException("the selected folder is empty or its provider did not expose files");
             deleteTree(dest);
-            if (!temp.renameTo(dest)) throw new IOException("could not finalize the copied firmware folder");
+            if (!temp.renameTo(dest)) throw new IOException("could not finalize the copied folder");
             PeanutsPrefs.firmwareDir(a, dest.getAbsolutePath());
             UI.post(() -> extractFonts(a, dest.getAbsolutePath(), null));
         } catch (Exception e) {
             deleteTree(temp);
-            UI.post(() -> { fontsState = "Firmware not added: " + e.getMessage(); refreshRows(); Library.changed(a); });
+            String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            UI.post(() -> { fontsState = "Firmware not added: " + why + ". Try selecting the firmware .zip instead."; refreshRows(); Library.changed(a); });
         }
     }
 
-    private static void copyDocumentTree(Activity a, Uri tree, File out, int[] count) throws IOException {
+    private static void copyDocumentTree(Activity a, Uri tree, String parentId, File out, int[] count) throws IOException {
         android.database.Cursor c = null;
         try {
-            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
             c = a.getContentResolver().query(children,
                     new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE},
                     null, null, null);
-            if (c == null) throw new IOException("the file picker did not return the folder contents");
+            if (c == null) throw new IOException("the selected provider returned no folder listing");
             while (c.moveToNext()) {
                 String id = c.getString(0), name = safeFileName(c.getString(1));
                 String mime = c.getString(2);
                 if (name.isEmpty() || name.equals(".") || name.equals("..")) continue;
-                Uri child = DocumentsContract.buildDocumentUriUsingTree(tree, id);
                 File target = new File(out, name);
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
-                    if (!target.mkdirs() && !target.isDirectory()) throw new IOException("could not create " + name);
-                    copyDocumentTree(a, child, target, count);
+                    if (!target.mkdirs() && !target.isDirectory()) throw new IOException("cannot create " + name);
+                    copyDocumentTree(a, tree, id, target, count);
                 } else {
-                    try (InputStream in = a.getContentResolver().openInputStream(child);
+                    try (InputStream in = a.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id));
                          OutputStream stream = new FileOutputStream(target)) {
-                        if (in == null) throw new IOException("could not read " + name);
-                        byte[] buffer = new byte[1 << 20];
-                        int n;
-                        while ((n = in.read(buffer)) > 0) {
-                            stream.write(buffer, 0, n);
-                            if (++count[0] % 64 == 0) {
-                                String progress = "Copying firmware folder… " + count[0] + " files";
-                                UI.post(() -> { if (fontsState != null && fontsState.startsWith("Copying firmware folder")) { fontsState = progress; refreshRows(); } });
-                            }
-                        }
+                        if (in == null) throw new IOException("cannot read " + name);
+                        byte[] buffer = new byte[1 << 20]; int n;
+                        while ((n = in.read(buffer)) > 0) stream.write(buffer, 0, n);
+                    } catch (SecurityException e) {
+                        throw new IOException("Android denied access to " + name, e);
                     }
-                    if (++count[0] > 100000) throw new IOException("too many firmware files");
+                    if (++count[0] > 100000) throw new IOException("too many files in the selected folder");
+                    if (count[0] % 64 == 0) {
+                        String progress = "Copying firmware folder… " + count[0] + " files";
+                        UI.post(() -> { if (fontsState != null && fontsState.startsWith("Copying firmware folder")) { fontsState = progress; refreshRows(); } });
+                    }
                 }
             }
         } catch (SecurityException e) {
-            throw new IOException("Android denied access to a file in the selected folder", e);
+            throw new IOException("Android denied access to the selected folder", e);
         } finally {
             if (c != null) c.close();
         }
@@ -553,7 +558,8 @@ public final class LibrarySettings {
 
     private static String safeFileName(String name) {
         if (name == null) return "";
-        return name.replace("/", "_").replace("\\\\", "_").replace("..", "_").trim();
+        String clean = name.replace("/", "_").replace("\\\\", "_").replace("..", "_").trim();
+        return clean.length() > 180 ? clean.substring(0, 180) : clean;
     }
 
     private static void deleteTree(File f) {

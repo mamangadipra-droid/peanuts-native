@@ -858,3 +858,29 @@ The uploaded device log from the Android 17 / vivo I2508 test confirms the launc
 5. When a matching 1.2 dump/update is supplied, test it with the 1.2 profile separately; do not reuse the v0 attempt's outputs.
 
 This checkpoint does not establish boot, menu, or gameplay. PR #20 remains Draft and the title remains excluded from the release catalogue.
+
+## Android runtime-capture log follow-up (2026-12-08)
+
+Device log archive: `build-log-0100830004FB6000-20261208-015320-47744270d9674e85816a6ac4775843d5.zip`.
+
+Observed on the tested base-only v0 dump (`main` Build ID `ea92897a5be7ae42838b00eeb7a63415`):
+- Code rewrite completed 1000/1000 for the five modules attempted: main, subsdk0, subsdk1, subsdk2, sdk.
+- Full RomFS split completed 80/80 files. It found 6 offline NVN shader keys: 5 pixel, 1 vertex; 1 pair; 0 compute answers.
+- `shader_split.py` reported that `base/glslc_capture` does not exist / contains no captured GLSLC outputs. Thus actual runtime capture count remains zero.
+- Prepare stopped at the shader-build stage because the profile's `shader_map.tsv`, `shader_facts.tsv`, and `shader_pairs.tsv` are absent. This is the configured fail-closed guard; no Vulkan shader translation started and there was no OOM or application crash in this log.
+- The rewrite warns that the v0 main Build ID is not in the profile's only registered v1.2 row (`40f973ce3b5ec8d79551bfd61fdd4301`). Build-gated cuts did not apply.
+
+### Capture pipeline diagnosis
+
+The APK contains a post-Prepare `BuildService.stepRuntimeShaders()` hook, but the observed failure occurs inside `Prepare.run()` before `stepPrepare()` returns. Because `BuildService` calls `stepRuntimeShaders()` only after `stepPrepare()` returns, that runtime capture hook is unreachable in this current no-map first-pass failure. The configured provisional marker alone therefore cannot bootstrap the capture in this state.
+
+The next implementation should add a strictly experimental, L.A. Noire-only capture bootstrap before the ordinary shader-table gate (or an equivalent PackService preflight hook), but only after the v0 identity is complete and validated. It must:
+- verify the exact v0 IDs for all required modules (`main`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, `subsdk2`) and the matching RomFS identity; do not borrow IDs from v1.2;
+- start the internal capture session with `DM_GLSLC_CAPTURE` pointing to an isolated per-title/per-dump directory, allow the game to boot, and persist a bounded time window;
+- report compile attempts, hook successes, file writes, rejected outputs and capture counts separately;
+- pass actual `.glslc` captures to `shader_split.py`, which must derive real keys and sources from the bytes;
+- keep the normal Vulkan map/facts/pairs validation strict and fail closed if the runtime capture is empty or tables do not validate.
+
+The existing 150-second automatic boot sweep only covers shaders emitted during the boot window. If the game's GLSLC calls occur only after a button press or during gameplay, add an explicit controlled input/interactive capture mode; do not treat an empty boot sweep as evidence that runtime compilation never happens.
+
+Current status after this log: runtime GLSLC outputs captured = 0; no validated L.A. Noire shader tables; no claim of compatibility. The user will continue to provide device logs after APK retests.

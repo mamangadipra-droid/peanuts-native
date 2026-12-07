@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("survey", type=Path, help="completed survey.md from the official survey tool")
     parser.add_argument("--out", type=Path, required=True, help="separate provisional output directory (must not be dm/games)")
     parser.add_argument("--title-id", default=TITLE_ID)
-    parser.add_argument("--main-build", default=MAIN_BUILD)
+    parser.add_argument("--main-build", default="ea92897a5be7ae42838b00eeb7a63415")
     args = parser.parse_args(argv)
     try:
         text = read_survey(args.survey)

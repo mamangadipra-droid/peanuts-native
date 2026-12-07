@@ -13,7 +13,7 @@ from pathlib import Path
 
 TITLE_ID = "0100830004FB6000"
 KNOWN_MAIN_BUILDS = {
-    "ea92897a5be7ae42838b00eeb7a63415": "earlier surveyed executable (version unconfirmed)",
+    "ea92897a5be7ae42838b00eeb7a63415": "L.A. Noire base v0 (no update)",
     "40f973ce3b5ec8d79551bfd61fdd4301": "L.A. Noire 1.2 (v131072)",
 }
 MAIN_BUILD = "40f973ce3b5ec8d79551bfd61fdd4301"

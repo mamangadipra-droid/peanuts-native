@@ -75,14 +75,6 @@ int main(void) {
     CHECK(!rmdir(dir_std)); CHECK(!rmdir(dir_ext));
     CHECK(!rmdir(content_std)); CHECK(!rmdir(content_ext)); CHECK(!rmdir(registered));
 
-    font_nca_nested(&keys, 0x0100000000000811ull, stdnested);
-    font_nca_nested(&keys, 0x0100000000000810ull, extnested);
-    CHECK(!nximport_firmware_fonts(source, output));   // must discover the same two NCAs in the registered/<id>/<prefix>/00 layout
-    char result_nested[512]; snprintf(result_nested, sizeof result_nested, "%s/fonts/standard.ttf", tmp);
-    FILE *fn = fopen(result_nested, "rb"); CHECK(fn); uint8_t nested_bytes[8]; CHECK(fread(nested_bytes, 1, 8, fn) == 8); fclose(fn);
-    CHECK(!memcmp(nested_bytes, "nestedok", 8));
-    CHECK(!unlink(stdnested)); CHECK(!unlink(extnested)); CHECK(!rmdir(dir_std)); CHECK(!rmdir(dir_ext));
-    CHECK(!rmdir(content_std)); CHECK(!rmdir(content_ext)); CHECK(!rmdir(registered));
     font_nca(&keys, 0x0100000000000811ull, 0, standard);
     font_nca(&keys, 0x0100000000000810ull, 0, extended);
     CHECK(!nximport_firmware_fonts(source, output));

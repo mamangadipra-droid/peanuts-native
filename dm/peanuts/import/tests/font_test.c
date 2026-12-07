@@ -51,16 +51,19 @@ int main(void) {
     snprintf(standard, sizeof standard, "%s/firmware/standard.nca", tmp);
     snprintf(extended, sizeof extended, "%s/firmware/extended.nca", tmp);
     FxKeys keys; fx_keys_make(&keys, keys_path); CHECK(!nximport_keys(keys_path));
-    // Standard extracted firmware layout: Contents/registered/<content-id>/<first-two-hex>/00.
-    char registered[512], content_std[600], content_ext[600], dir_std[640], dir_ext[640], stdnested[680], extnested[680];
-    snprintf(registered, sizeof registered, "%s/firmware/Contents/registered", tmp);
+    // Standard extracted firmware layout: create every parent directory first.
+    char contents[512], registered[560], content_std[640], content_ext[640];
+    char dir_std[680], dir_ext[680], stdnested[720], extnested[720];
+    snprintf(contents, sizeof contents, "%s/firmware/Contents", tmp);
+    snprintf(registered, sizeof registered, "%s/registered", contents);
     snprintf(content_std, sizeof content_std, "%s/0100000000000811ABCDEF0123456789", registered);
     snprintf(content_ext, sizeof content_ext, "%s/0100000000000810ABCDEF0123456789", registered);
     snprintf(dir_std, sizeof dir_std, "%s/01", content_std);
     snprintf(dir_ext, sizeof dir_ext, "%s/01", content_ext);
     snprintf(stdnested, sizeof stdnested, "%s/00", dir_std);
     snprintf(extnested, sizeof extnested, "%s/00", dir_ext);
-    CHECK(!mkdir(registered, 0700)); CHECK(!mkdir(content_std, 0700)); CHECK(!mkdir(content_ext, 0700));
+    CHECK(!mkdir(contents, 0700)); CHECK(!mkdir(registered, 0700));
+    CHECK(!mkdir(content_std, 0700)); CHECK(!mkdir(content_ext, 0700));
     CHECK(!mkdir(dir_std, 0700)); CHECK(!mkdir(dir_ext, 0700));
     font_nca_nested(&keys, 0x0100000000000811ull, stdnested);
     font_nca_nested(&keys, 0x0100000000000810ull, extnested);

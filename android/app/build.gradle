@@ -680,6 +680,8 @@ if (nxPackEngine == 'native') {
             include 'dm/games/*/patches.py'   // every profile's rewriter patches: patch_nso.py lists them all in build_src.sha256, as on the Mac
             exclude 'dm/games/*/mod_ports/**'   // PEANUTS: a mod port comes as its mod kit (nxModKitsAssets below), never with the packer's tools
             include 'dm/gfx/tools/*.py', 'dm/gfx/tools/*.lock', 'dm/gfx/tools/*.metal', 'dm/gfx/tools/*.tsv', 'dm/gfx/tools/dmsh_xlate/Program.cs', 'dm/gfx/tools/dmsh_xlate/*.csproj'
+            // DMSH_CHAIN fingerprints every tool file at its exact repository-relative path. Keep nested files and vendored sources inside tools.zip too; otherwise the phone hashes a different tree than the APK host header was built from.
+            include 'dm/gfx/tools/**/*.py', 'dm/gfx/tools/**/*.lock', 'dm/gfx/tools/**/*.metal', 'dm/gfx/tools/**/*.tsv', 'dm/gfx/tools/dmsh_xlate/**/*'
             // the other files DMSH_CHAIN hashes (dmsh_chain.py FILES): vk_android_build.py recomputes the version on the phone
             include 'dm/ios/tools/ios_metal.py', 'dm/third_party/ryujinx/src/**/*.cs', 'dm/third_party/ryujinx/src/**/*.csproj'
             // and the translator library's own sources: xlate_tree.py checks libdmsh_xlate.so was built from this tree

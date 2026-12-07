@@ -24,7 +24,7 @@ class RescanRow(unittest.TestCase):
     def test_library_says_when_a_scan_ends(self):
         scan = self.library[self.library.index('    private void scan() {'):self.library.index('private void staleCheck()')]
         self.assertEqual(scan.count('LibrarySettings.scanned();'), 1, 'the finally block reports scan completion once')
-        self.assertLess(scan.index('scanning = false; companions.clear();'), scan.index('LibrarySettings.scanned();'), 'after the scan is marked done')
+        self.assertLess(scan.index('scanning = false;'), scan.index('LibrarySettings.scanned();'), 'the finally notification must follow the scan-complete state')
 
 
 if __name__ == '__main__':

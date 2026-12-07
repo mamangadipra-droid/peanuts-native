@@ -874,15 +874,30 @@ def int_inputs(src):
 
 # Both pair tables feed pipelines, so both must feed padding, build order and shader cache keys.
 def load_pairs(game, package):
+    """Load shader/pipeline pairs from the profile, falling back to the current split's exact table.
+
+    Experimental no-map profiles (e.g. L.A. Noire bring-up) have no checked-in
+    shader_pairs.tsv. shader_split.py writes the dump-derived table beside pkg;
+    use that evidence rather than failing before translation or inventing pairs.
+    """
     pairs = collections.defaultdict(set)
+    split_dir = os.path.dirname(os.path.abspath(package))
     for table in ('shader_pairs.tsv', 'pso_pairs.tsv'):
         path = str(game.table(table))
-        if table == 'pso_pairs.tsv' and not os.path.isfile(path):
-            path = os.path.join(os.path.dirname(os.path.abspath(package)), table)   # the split's copy for profiles predating this table
-        if table == 'pso_pairs.tsv' and not os.path.isfile(path): continue
-        with open(path) as f:
+        if not os.path.isfile(path):
+            path = os.path.join(split_dir, table)
+        if not os.path.isfile(path):
+            if table == 'shader_pairs.tsv' and os.path.isfile(str(game.table('shader_map.tsv'))):
+                raise FileNotFoundError(path)
+            continue
+        with open(path, encoding='utf-8') as f:
             for ln in f:
-                if ln.strip() and not ln.startswith('#'): v, p = ln.split(); pairs[v].add(p)
+                if ln.strip() and not ln.lstrip().startswith('#'):
+                    cols = ln.split()
+                    if len(cols) != 2:
+                        raise ValueError(f'bad {table} row: {ln.rstrip()}')
+                    v, p = cols
+                    pairs[v].add(p)
     return pairs
 
 PAIRS = load_pairs(GAME, dm_dir)

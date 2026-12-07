@@ -14,9 +14,8 @@ from pathlib import Path
 TITLE_ID = "0100830004FB6000"
 KNOWN_MAIN_BUILDS = {
     "ea92897a5be7ae42838b00eeb7a63415": "L.A. Noire base v0 (no update)",
-    "40f973ce3b5ec8d79551bfd61fdd4301": "L.A. Noire 1.2 (v131072)",
 }
-MAIN_BUILD = "40f973ce3b5ec8d79551bfd61fdd4301"
+MAIN_BUILD = "ea92897a5be7ae42838b00eeb7a63415"
 MODULES = ("main", "rtld", "sdk", "subsdk0", "subsdk1", "subsdk2")
 BUILD_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 

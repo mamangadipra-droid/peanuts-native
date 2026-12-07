@@ -76,6 +76,53 @@ final class RuntimeShaders {
         return RuntimeShaderMap.provisionalRuntimeExpected(Kits.tables(c, titleId), titleId);
     }
 
+    /**
+     * The temporary no-map capture is allowed only for a dump whose complete loaded-module
+     * build-ID set matches the profile's selected build and whose version is known by the job.
+     */
+    static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
+        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || jobFile == null || !jobFile.isFile()) return false;
+        try {
+            JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
+            if (job.optLong("version", -1) != 131072) return false; // only the registered 1.2 build
+            JSONObject profile = new JSONObject();
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Kits.tables(c, titleId))) {
+                for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                    if (!("dm/games/" + titleId + "/game.tsv").equals(e.getName())) continue;
+                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
+                    for (String line; (line = r.readLine()) != null; ) {
+                        if (!line.startsWith("build\\t")) continue;
+                        String[] fields = line.split("\\t");
+                        if (fields.length < 4 || !"v131072".equals(fields[1])) continue;
+                        for (int i = 3; i < fields.length; i++) {
+                            String[] pair = fields[i].split("=", 2);
+                            if (pair.length == 2) profile.put(pair[0], pair[1]);
+                        }
+                    }
+                }
+            }
+            String[] modules = {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"};
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            // Use the exact rewritten module inventory recorded by PackService.
+            File pack = new File(job.optString("pack", ""));
+            File modulesFile = new File(new File(pack, "code"), "modules.tsv");
+            if (!modulesFile.isFile()) modulesFile = new File(pack, "modules.tsv");
+            if (!modulesFile.isFile()) return false;
+            for (String line : Files.readAllLines(modulesFile.toPath(), StandardCharsets.UTF_8)) {
+                String[] p = line.split("\\t");
+                if (p.length >= 2) {
+                    String expected = profile.optString(p[0], "");
+                    if (expected.isEmpty() || !expected.equalsIgnoreCase(p[1])) return false;
+                    seen.add(p[0]);
+                }
+            }
+            for (String module : modules) if (!seen.contains(module)) return false;
+            return true;
+        } catch (JSONException e) {
+            throw new IOException("Cannot verify the L.A. Noire capture build identity: " + e.getMessage(), e);
+        }
+    }
+
     static boolean compilesAtRunTime(Context c, String titleId) throws IOException {
         // PackEngine has no repo() method; PackNative.repo() also starts CPython and belongs in :pack only.
         try {

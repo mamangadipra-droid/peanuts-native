@@ -884,3 +884,13 @@ The next implementation should add a strictly experimental, L.A. Noire-only capt
 The existing 150-second automatic boot sweep only covers shaders emitted during the boot window. If the game's GLSLC calls occur only after a button press or during gameplay, add an explicit controlled input/interactive capture mode; do not treat an empty boot sweep as evidence that runtime compilation never happens.
 
 Current status after this log: runtime GLSLC outputs captured = 0; no validated L.A. Noire shader tables; no claim of compatibility. The user will continue to provide device logs after APK retests.
+## Preflight capture and build-ID diagnostics update (2026-12-08)
+
+- Added an L.A. Noire-only preflight entry before `Prepare` so the development capture flow is attempted before the first no-map shader-stage guard.
+- Added a strict identity gate: only registered v1.2 (`job.version=131072`) and its exact five rewritten module identities may enter this provisional capture. The base-only v0/1.0 dump seen in the 2026-12-08 log remains intentionally blocked until its own exact profile row and module identities are verified.
+- The GLSLC host hook now logs compile attempts, rejected status/header, duplicate output keys, write failures, and verified successful `.glslc` writes separately.
+- Added source regression tests for those diagnostics and included them in the dedicated hook workflow.
+- Capture still uses the bounded boot window. It cannot prove or collect later gameplay-only compiles unless a controlled interactive capture mode is added; zero output after boot must be reported as zero, not as successful completion.
+- The normal shader table and Vulkan validation gates remain unchanged; no placeholder `shader_map.tsv`, facts, or pairs were created.
+
+Current next gate: workflow must pass, then run on a matching 1.2 dump to confirm the capture preflight actually invokes GLSLC and stores files. The known base-only v0 dump must not be forced through the v1.2 profile.

@@ -95,7 +95,7 @@ final class RuntimeShaders {
                     if (!gameName.equals(e.getName())) continue;
                     java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
                     for (String line; (line = r.readLine()) != null; ) {
-                        if (!line.startsWith("build\\t")) continue;
+                        if (!line.startsWith("build\t")) continue;
                         String[] fields = line.split("\\t");
                         if (fields.length < 4 || !"v131072".equals(fields[1])) continue;
                         for (int i = 3; i < fields.length; i++) {

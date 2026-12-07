@@ -194,8 +194,15 @@ class Resume(unittest.TestCase):
         self.assertEqual(set(keys), {'aa', 'bb'})
         self.assertEqual(keys['aa'][0], '/game/second')
         self.assertEqual(pairs, {('v1', 'p1'), ('v2', 'p2')})
-        self.assertEqual(per_src['/game'], 2)
-        self.assertEqual(per_src['/aoc'], -1)
+        # This test imports shader_split with the default profile (01007BB017812000),
+        # whose shader_groups do not match the synthetic /game and /aoc paths.
+        # The spill path must preserve the same grouping behavior as the regular index path.
+        expected = collections.Counter()
+        for rel, uniq, pr, _ in items:
+            for key, value in uniq.items():
+                ss._merge_shader_key({}, expected, key, value)
+        self.assertEqual(per_src, expected)
+        self.assertEqual(per_src['other'], 1)
 
     def test_spilled_index_refuses_corrupt_records(self):
         with tempfile.TemporaryDirectory() as d:

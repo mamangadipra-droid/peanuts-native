@@ -4,6 +4,8 @@
 # Research/bring-up profile; not yet runtime-validated or release-ready.
 # Device log 2026-12-08: the tested .nup has no update (version v0) and main Build ID ea92897a5be7ae42838b00eeb7a63415.
 # Do not use this profile row for that v0 dump. Exact v0 module IDs and matching RomFS must be surveyed first.
+# Runtime GLSLC expected for this experimental title: the Android app may use its bounded boot-capture flow when the full-scan split is present.
+# This does NOT create shader_map.tsv/facts/pairs. The packer keeps failing closed until a real validated map is generated.
 # The shader grouping below is a RomFS split hint, not proof that shader_map.tsv exists.
 
 # ---- Identity ----
@@ -39,7 +41,7 @@ fps_target	60
 
 # ---- Shader split ----
 shader_groups	/final/=final
-shader_note	L.A. Noire shaders
+shader_note	Runtime GLSLC expected; L.A. Noire shaders
 
 # ---- Validation status ----
 # Build IDs, package version, marker path and memory settings are based on supplied profile data.

@@ -5219,6 +5219,7 @@ def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=
         # PEANUTS: Android's app process can be killed while a batch holds the results of 16 RomFS files.
         # Keep each on-device file result independently spillable and checkpointable; the scan order and
         # generated shader tables remain identical. Desktop behavior retains the existing batch size.
+        # On-device worker batches are bounded to one RomFS file after repeated Android low-memory kills.
         file_chunk = 1 if os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' else 16
         try: results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache, pn=pn)
         except Exception as e:

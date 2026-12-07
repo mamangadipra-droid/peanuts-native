@@ -166,6 +166,35 @@ final class RuntimeShaders {
         return openEnded ? captured(dir) > 0 : captured(dir) >= need;
     }
 
+    /**
+     * Resets a failed first pass after a successful provisional capture, allowing the full
+     * RomFS split to run again with DM_GLSLC_CAPTURE set. The ordinary shader stage still
+     * enforces its real profile map/facts/pairs guard.
+     */
+    static void rerunForCapture(File work, File jobFile) throws IOException {
+        File od = jobFile.getParentFile();
+        File env = new File(od, "env.txt");
+        String text = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
+        Files.write(env.toPath(), withLine(text, ENV + "=" + captureDir(work).getPath()).getBytes(StandardCharsets.UTF_8));
+        try {
+            JSONObject o = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
+            JSONObject steps = o.optJSONObject("steps");
+            if (steps == null) throw new IOException("The provisional capture cannot resume: job.json has no steps: " + jobFile);
+            for (String s : new String[] {"split", "shaders", "pack"}) {
+                JSONObject st = steps.optJSONObject(s);
+                if (st == null) { st = new JSONObject(); steps.put(s, st); }
+                st.put("state", "pending").put("done", 0).put("total", 0).put("stage", "");
+            }
+            o.put("state", "pending").put("step", "split").put("reason", "").put("error", "");
+            o.remove("shaders_missing");
+            o.remove("shaders_failed");
+            o.remove("shader_cache");
+            Files.write(jobFile.toPath(), o.toString(1).getBytes(StandardCharsets.UTF_8));
+        } catch (JSONException e) {
+            throw new IOException("The provisional capture cannot resume: job.json cannot be reset: " + e.getMessage());
+        }
+    }
+
     /** Points the packer's tools at the capture folder and sets the job back to its split step, so Prepare resumes it from there */
     static void rerun(File work, File jobFile) throws IOException {
         File od = jobFile.getParentFile();

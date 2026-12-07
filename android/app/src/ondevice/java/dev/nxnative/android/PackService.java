@@ -1276,11 +1276,8 @@ public final class PackService extends Service {
         // through the linker (an app may not execute a file of its own storage) with the APK's libpython3.14.so on their library path: shader_split.py DM_SPLIT_WORKER, split_pool.py.
         // J=1 in env.txt puts the scan back in this process
         String pyLib = engine.simulated() ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");   // PEANUTS: …/base.apk!/lib/arm64-v8a/libpython3.14.so
-        // L.A. Noire's base RomFS scan was killed while two split workers were active (Android exit -9 / PipePool EOF).
-        // Its provisional profile has no validated shader map, so the scan cannot use the targeted path; run this title's full scan
-        // in the parent interpreter and let DM_SPLIT_RESUME preserve completed RomFS files between retries.
-        // L.A. Noire had its base RomFS scan killed while split workers were active. Keep its
-        // resumable scan in-process; other titles retain the device memory plan.
+        // L.A. Noire's unindexed 80-file RomFS needs a full scan; run serially to avoid the worker-pool
+        // copies that caused repeated Android low-memory kills. DM_SPLIT_RESUME keeps completed files.
         int splitWorkerCount = j.titleId().equals("0100830004FB6000") ? 1 : shaderWorkers;
         int effectiveSplitWorkers = pyLib == null ? 1 : splitWorkerCount;
         PackEngine.setenv("J", s.equals("split") ? String.valueOf(effectiveSplitWorkers) : String.valueOf(workers));   // PEANUTS

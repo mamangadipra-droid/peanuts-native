@@ -29,12 +29,6 @@ public final class BuildMemory {
 
     private BuildMemory() {}
 
-    /** L.A. Noire's initial scan is a full scan because it has no validated shader_map.tsv. */
-    public static Plan planForTitle(String titleId, long totalMb, long availMb, int kills, int cpuWorkers) {
-        Plan p = plan(totalMb, availMb, kills, cpuWorkers);
-        if (!"0100830004FB6000".equals(titleId)) return p;
-        return new Plan(1, p.xlate, p.why + "; L.A. Noire full shader scan: 1 worker");
-    }
 
 
     /** The counts for a phone with totalMb / availMb (0 or less: not known: the CPU's counts stay) and kills earlier kills of the job's process; cpuWorkers is CpuCores' count */

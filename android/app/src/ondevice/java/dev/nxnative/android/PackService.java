@@ -1455,7 +1455,14 @@ public final class PackService extends Service {
     private String splitMatchesProfile(Job j, File split) {
         if (engine.simulated()) return null;
         File have = new File(split, "shader_map.tsv");
-        File profile = new File(PackNative.repo(), "dm/games/" + j.titleId());
+        final File repo;
+        try { repo = PackNative.repo(); }
+        catch (IOException e) {
+            String why = "cannot open the packer's profile tree: " + e.getMessage();
+            failure = new PrepareText.Failure("The app could not open its game profile. Install the app again, then tap Retry.", why, PrepareText.FIX_RETRY);
+            return why;
+        }
+        File profile = new File(repo, "dm/games/" + j.titleId());
         File want = new File(profile, "shader_map.tsv");
         // Only the explicitly marked L.A. Noire bring-up profile may use this dump's actual
         // full-scan map as provisional input. A checked-in map always follows the strict path.

@@ -4419,16 +4419,18 @@ def scan_file_in(args):
     # PEANUTS(upstream-candidate) end
     # Large L.A. Noire .big.nx archives are not decoded by the current member readers.
     # Search raw signatures through a read-only map; do not allocate a whole-archive bytes object.
-    # For populated.bd, the .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads remain unsupported.
+    # A raw-only scan is incomplete coverage, not a failed read: returning an unreadable
+    # result makes Prepare tell the user to redump a valid archive. Keep this limitation
+    # visible as a warning while decoder support is developed per archive family.
     if rel.endswith('.big.nx') and os.path.getsize(path) >= LARGE_FILE:
         import romfs as _romfs
         with open(path, 'rb') as f:
             with _romfs.mmap.mmap(f.fileno(), 0, access=_romfs.mmap.ACCESS_READ) as data:
                 scan_blob(data, '/' + rel, found)
-        why = f'{rel}: raw memory-mapped signature scan only; large .big.nx archive members are not decoded'
+        why = f'{rel}: incomplete shader coverage; large .big.nx raw signature scan only, archive members are not decoded'
         if rel.endswith('populated.bd.big.nx'):
             why += '; .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads are not decoded'
-        return rel, uniq_keys(found), var_pairs(found), ('unreadable', why)
+        return rel, uniq_keys(found), var_pairs(found), ('unsupported', why)
     # a file read whole: one of LARGE_FILE bytes or more is read by one worker at a time (LARGE_LOCK). Orbitals Deluxe Edition has a 6.4 GB IoStore container and
     # 0.1 to 0.9 GB videos; with every worker holding one, its full scan ran a 32 GB PC out of memory. Their shader markers occur in them by chance, so they are read
     large = head[:4] != ZSTD_MAGIC and LARGE_LOCK is not None and os.path.getsize(path) >= LARGE_FILE

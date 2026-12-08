@@ -60,6 +60,8 @@ class OutputsThatWent(unittest.TestCase):
         self.assertIn('cache versions:', post_tool)
         self.assertIn('headerText(header, 24, 16)', post_tool)
         self.assertIn('headerText(header, 40, 16)', post_tool)
+        self.assertIn('j.tryAnyway()', post_tool)
+        self.assertIn('Do not continue to Pack with this fallback result', post_tool)
         fake = (SRC.parent / 'FakeEngine.java').read_text(encoding='utf-8')
         self.assertIn('".android.key"', fake, 'the simulated rewrite writes the key the check looks for')
 

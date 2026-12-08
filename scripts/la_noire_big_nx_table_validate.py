@@ -167,3 +167,15 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+# Evidence scope note (2026-12-08)
+#
+# The trailer-table formula in this helper is documented from a Switch-specific
+# unpacker and was confirmed by the user's prior full-row check on props.big.nx
+# (5,606/5,606 sidecar offsets). It is NOT validated for populated.bd.big.nx.
+#
+# For populated.bd.big.nx (8,472,138,912 bytes; 7,722 sidecar rows; trailer
+# 0x11a50), the assumed candidate record addresses mismatch the first rows.
+# A bounded search over the first 0x100 bytes after EOF-0x11a50 tested strides
+# 0x10, 0x14, 0x18 and 0x20 and found no candidate matching >=3 sampled rows.
+# This is an unresolved format/index-layout difference, not evidence of archive
+# corruption. No extraction or member decoder is implemented here.

@@ -44,11 +44,11 @@ class Games(unittest.TestCase):
         self.assertNotIn(title, release_titles())
         profile = REPO / 'dm/games' / title
         rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
-        self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
-        self.assertTrue(any(row.startswith('build\t') for row in rows))
-        # Experimental map may be present for manual APK trials; title remains excluded from release.
+        self.assertTrue(any(row.startswith('title_id\\t' + title) for row in rows))
+        self.assertTrue(any(row.startswith('build\\t') for row in rows))
+        # An experimental shader_map.tsv is allowed for manual APK trials; release lists remain unchanged.
+        self.assertTrue((profile / 'shader_map.tsv').is_file())
         self.assertIn('NOT RELEASE-READY', rows[0])
-
 
 if __name__ == '__main__':
     unittest.main()

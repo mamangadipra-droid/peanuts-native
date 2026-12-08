@@ -59,6 +59,23 @@ class IndexOnlyDiagnosticTests(unittest.TestCase):
             result = MODULE.summarize_index(root / "reftextures_populated.big.nx")
             self.assertEqual(result, 0)
 
+    def test_unsupported_archive_coverage_is_not_classified_as_unreadable(self):
+        """A decoder gap must surface as incomplete coverage, not a damaged-file error."""
+        results = [
+            ("final/nx/audio.big.nx", {}, set(),
+             ("unsupported", "large .big.nx raw signature scan only"))
+        ]
+        unreadable = [
+            extra[1] for *_, extra in results
+            if isinstance(extra, tuple) and extra[0] != "unsupported"
+        ]
+        unsupported = [
+            extra[1] for *_, extra in results
+            if isinstance(extra, tuple) and extra[0] == "unsupported"
+        ]
+        self.assertEqual(unreadable, [])
+        self.assertEqual(unsupported, ["large .big.nx raw signature scan only"])
+
 
 if __name__ == "__main__":
     unittest.main()

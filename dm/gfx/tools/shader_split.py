@@ -4421,7 +4421,7 @@ def scan_file_in(args):
     # Search raw signatures through a read-only map; do not allocate a whole-archive bytes object.
     # For populated.bd, the .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads remain unsupported.
     if rel.endswith('.big.nx') and os.path.getsize(path) >= LARGE_FILE:
-        with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        import romfs as _romfs\n        with open(path, 'rb') as f, _romfs.mmap.mmap(f.fileno(), 0, access=_romfs.mmap.ACCESS_READ) as data:
             scan_blob(data, '/' + rel, found)
         why = f'{rel}: raw memory-mapped signature scan only; large .big.nx archive members are not decoded'
         if rel.endswith('populated.bd.big.nx'):

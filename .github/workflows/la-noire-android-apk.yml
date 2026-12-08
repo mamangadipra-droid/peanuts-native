@@ -52,7 +52,21 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+
+          # NDK downloads can be truncated by transient runner/CDN failures.
+          # Retry the package install and discard a partial NDK directory before retrying.
+          for attempt in 1 2 3; do
+            if "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Android SDK component installation failed after 3 attempts"
+              exit 1
+            fi
+            rm -rf "$ANDROID_HOME/ndk/28.2.13676358"
+            sleep $((attempt * 15))
+          done
+          test -x "$ANDROID_HOME/ndk/28.2.13676358/ndk-build"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       - name: Build on-device packer stage

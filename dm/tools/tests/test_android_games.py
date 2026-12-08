@@ -46,8 +46,8 @@ class Games(unittest.TestCase):
         rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
         self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
         self.assertTrue(any(row.startswith('build\t') for row in rows))
-        self.assertFalse((profile / 'shader_map.tsv').exists())
-        self.assertIn('not yet runtime-validated', '\n'.join(rows[:4]))
+        # Experimental map may be present for manual APK trials; title remains excluded from release.
+        self.assertIn('NOT RELEASE-READY', rows[0])
 
 
 if __name__ == '__main__':

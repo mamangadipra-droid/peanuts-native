@@ -100,12 +100,10 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path,
                     f"record #{index} packed extent outside archive: "
                     f"offset=0x{member_offset:x} packed={packed_size} size={size}"
                 )
-            raw_start = member_offset + packed_size
-            if raw_size and (raw_start > size or raw_size > size - raw_start):
-                raise FormatError(
-                    f"record #{index} raw extent outside archive: "
-                    f"offset=0x{raw_start:x} raw={raw_size} size={size}"
-                )
+            # The 0x14-byte trailer record stores the data page, packed size,
+            # and unpacked size. A nonzero raw_size describes the decoded
+            # member size; its bytes are not a second adjacent extent in the
+            # archive. Do not validate raw_start against EOF.
             records.append(Record(
                 index=index,
                 table_record_offset=record_at,

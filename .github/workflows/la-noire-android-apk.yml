@@ -77,7 +77,7 @@ jobs:
           source = pathlib.Path("dm/games/0100830004FB6000/shader_map.tsv")
           data = source.read_bytes()
           digest = hashlib.sha256(data).hexdigest()
-          rows = [line for line in data.decode("utf-8").splitlines() if line and not line.startswith("#") and line.split("\\t", 1)[0] != "package"]
+          rows = [line for line in data.decode("utf-8").splitlines() if line and not line.startswith("#") and line.split("\t", 1)[0] != "package"]
           if len(rows) != 4486:
               raise SystemExit(f"expected 4486 shader rows, got {len(rows)}")
           if digest != "d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299":

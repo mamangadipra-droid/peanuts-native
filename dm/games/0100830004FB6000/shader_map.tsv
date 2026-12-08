@@ -1,3 +1,13 @@
-# L.A. Noire experimental shader map - derived from user-supplied lanoire_shader_tables.zip
-# Columns: package<TAB>record_index<TAB>stage<TAB>dm_ctl_sha16<TAB>source
-# This data is byte-validated against the matching user-supplied package records; v0 dump/runtime identity still requires device validation.
+# kind: evidence  L.A. Noire shaders (GLSLC in RomFS + main) → control section + code area keys (dm/gfx/tools/shader_split.py)
+# column 5 names the chosen source of each key, a copy in the game before one in an add-on; no PC shader pairing supplied
+package	index	stage	dm_ctl_sha16	source
+vs_final.bin	0	vertex	efee6dd805995c63	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x1028b4
+ps_final.bin	0	pixel	857648f7bab4b2bd	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x1029d4
+vs_final.bin	1	vertex	f5e6e88397252c0f	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x102af4
+ps_final.bin	1	pixel	e10e4b539435cd28	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x102c14
+vs_final.bin	2	vertex	1515a0c0c8fd7f6f	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x102d34
+ps_final.bin	2	pixel	2d31ff22045a6ff9	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x102e54
+ps_final.bin	3	pixel	e1a2c72cbb28c1a8	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x102f74
+vs_final.bin	3	vertex	defd67d041571ef6	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x103094
+ps_final.bin	4	pixel	f623677473299ef4	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x1031b4
+ps_final.bin	5	pixel	5b

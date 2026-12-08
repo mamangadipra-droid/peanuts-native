@@ -908,3 +908,17 @@ A read-only validation of the user's `lanoire_shader_tables.zip` against the exa
 - The pair file contains exactly two valid two-column rows and explicitly identifies them as single-stage padding pairs. The production pair loader accepts the two-column format; they will be retained as limited evidence, not represented as complete pipeline pairing.
 
 Integration gate: before using this table in the Android packer, the profile must have a verified v0 module identity set matching the user's base-only dump. The existing game profile only confirms the main build ID; the other module IDs and full RomFS identity have not been independently verified. The native package/map validation must therefore not be mistaken for build identity validation. Keep all uploaded originals unchanged, do not add release support, and continue to fail closed on an unrelated build.
+
+
+## Base v0 ExeFS module identity — 2026-12-08
+
+The supplied `exefs.zip` was inspected directly. All six NSO module Build IDs are now recorded in the provisional v0 build row in `game.tsv`:
+
+- main: `ea92897a5be7ae42838b00eeb7a63415`
+- rtld: `9d59969f4f93db2ffea727e959f69990`
+- sdk: `69eb4c1f08de11d8f4e9bbfb596b8472`
+- subsdk0: `c088cd66c9ca894455dbb31cb9ecb92d`
+- subsdk1: `307c150782376a71627df9307a618005`
+- subsdk2: `46359884e57ca335974c8c2c3bec549f`
+
+These are read from the NSO headers at offset `0x40`. This closes the module-ID inventory gap for the supplied ExeFS ZIP only. It does not yet independently bind the supplied shader package's RomFS source paths to this same base dump or confirm the base application's version metadata. Therefore the shader tables are not copied into the profile in this commit, and the title remains experimental / excluded from release support.

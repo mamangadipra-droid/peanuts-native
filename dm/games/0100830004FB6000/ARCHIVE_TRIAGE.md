@@ -1,42 +1,35 @@
-# L.A. Noire archive triage notes (read-only)
+# L.A. Noire archive triage and Prepare blocker
 
-The current standard shader splitter only reports large BIG.NX files as raw mmap signature scans. The supplied Termux split found six GLSLC outputs in ExeFS main, not the final archive package sources.
+## Latest device evidence — 2026-12-09
 
-## Next safe diagnostic pass
+The user-supplied build log from APK `0.1-bringup` shows:
+- Code rewrite succeeded: 1,000/1,000; all five modules (main, subsdk0, subsdk1, subsdk2, sdk) reported done.
+- Prepare reached 92% and failed at the shader stage after enumerating 80/80 RomFS files.
+- Full scan found 6 shaders in ExeFS main only (5 pixel, 1 vertex).
+- No captured files existed in `base/glslc_capture`, so runtime GLSLC shaders had no translation.
+- 11 large BIG.NX archives were classified as unreadable because the current splitter performs only a raw mmap signature scan and does not decode archive members. This is a known decoder-coverage gap, not proof of dump corruption. Do not recommend a redump based only on this diagnostic.
 
-Run the repository's read-only RomFS inventory against the existing extracted tree and retain stdout:
-```sh
-cd ~/peanuts-native
-ROMFS="$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx"
-python scripts/la_noire_romfs_inventory.py "$ROMFS" --top 60 | tee "$HOME/la-noire-romfs-inventory.txt"
-```
+Affected archives:
+`audio.big.nx`, `cases_1_1.big.nx`, `da.big.nx`, `dlc.dlc1.big.nx`, `moviesfirstchunk.big.nx`, `populated.bd.big.nx`, `populated.lowlodenv.big.nx`, `populated.navmesh.dev.big.nx`, `props.big.nx`, `props.high.big.nx`, `reftextures_populated.big.nx`.
 
-Then locate exact archive and sidecar paths without changing files:
-```sh
-find "$ROMFS" -type f \( \
-  -iname 'out.wad.nx' -o \
-  -iname 'out.wad.nx.offsets.txt' -o \
-  -iname 'out.wad.nx.marker' -o \
-  -iname '*.wad.nx' -o \
-  -iname '*.wad.nx.offsets.txt' \
-\) -print
-```
+## Existing evidence to reuse
 
-For each exact archive path returned, inspect only metadata and its sidecar (read-only):
-```sh
-python scripts/la_noire_archive_metadata.py "$ROMFS" --archive out.wad.nx
-```
+- The native profile shader map has 4,486 rows and decompressed SHA-256 `d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299`.
+- Four tracked package BINs have passed byte-level map-key/index consistency checks and the dedicated APK workflow's presence/non-empty/contiguous-index checks.
+- The full map's sources point into `/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@...`; the user's inventory has confirmed the outer `out.wad.nx` exists. This does not itself decode the other BIG.NX containers.
+- Earlier `populated.bd.big.nx.offsets.txt` sidecar has 7,722 parsed rows and no malformed non-empty lines; inner paths include nested `.chunkpack.nx` / `.chunk.nx`. Preserve and reuse the original archive, sidecars, survey and checkpoints.
 
-Finally inspect the specific file that the checked-in map names as a source. First resolve its exact path:
-```sh
-find "$ROMFS" -type f -path '*out.wad.nx*' -o -type f -name 'programs.vfp.nx'
-```
+## Work plan
 
-Do not assume .wad.nx is itself a conventional archive or reuse the BIG.NX trailer formula. No decoder has been established yet for the nested BIG.NX chunkpack/PVScell payloads. The inventory and byte-context tools are observation-only. No extracted BIN should be treated as validated until its record layout, map indices, and control keys match.
+1. Do not retry unchanged Prepare: it deterministically repeats the same unsupported-archive scan.
+2. Implement a read-only, bounds-checked BIG.NX decoder based on verified archive metadata and sidecar structure. Keep unknown/compressed member payloads explicitly unsupported until their codec/container is established.
+3. Add synthetic unit fixtures for table bounds, duplicate offsets, invalid lengths, compressed/uncompressed member paths and malformed/truncated archives.
+4. Connect supported decoded shader records to the retained full map and package assets; validate every row/key/index against the matching v0 source.
+5. Separately capture actual runtime GLSLC outputs through a research-only/manual capture route; the absence of `base/glslc_capture` is a distinct coverage gap.
+6. Rebuild APK and repeat on-device Prepare only after decoder and capture validation pass.
 
-## Known constraints
-- Profile shader_map.tsv has 4,486 entries, SHA-256 d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299.
-- The Termux generator has so far found 5 pixel and 1 vertex shaders in main only.
-- It warned no runtime GLSLC capture exists at final/glslc_capture.
-- The large BIG.NX archive members are not decoded by current scan path.
-- Preserve the original ROMFS, EXEFS, and shader recovery resume/checkpoint data.
+## Safety and release status
+
+Keep this workflow read-only with respect to the original dump. Do not label archive parse failures as dump corruption without independent integrity evidence. Keep title `0100830004FB6000` out of release support and PR #20 draft until device Prepare, launch, menu and gameplay are demonstrated.
+
+The standard shader splitter currently treats large `.big.nx` archives as raw mmap signature scans only; this note records the actual blocker, not a claim that the format has already been decoded.

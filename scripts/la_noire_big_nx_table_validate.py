@@ -101,13 +101,8 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path,
                     f"offset=0x{member_offset:x} packed={packed_size} size={size}"
                 )
             # The 0x14-byte trailer record stores the data page, packed size,
-            # and unpacked size. A nonzero raw_size describes the decoded
-            # member size; its bytes are not a second adjacent extent in the
-            # archive. Do not validate raw_start against EOF.
-            # raw_size is the decompressed output size. Since chunk
-            # payloads are expanded in memory / to a streaming sink, raw_size
-            # is not a second adjacent stored extent in this archive.
-            # Report impossible decode sizes separately from archive bounds.
+            # and decompressed size. The latter is not a second adjacent
+            # stored extent in this archive.
             if raw_size > (1 << 34):
                 raise FormatError(
                     f"record #{index} decoded size exceeds safety cap: {raw_size}"

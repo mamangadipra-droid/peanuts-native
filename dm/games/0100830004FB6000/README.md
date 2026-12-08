@@ -922,3 +922,11 @@ The supplied `exefs.zip` was inspected directly. All six NSO module Build IDs ar
 - subsdk2: `46359884e57ca335974c8c2c3bec549f`
 
 These are read from the NSO headers at offset `0x40`. This closes the module-ID inventory gap for the supplied ExeFS ZIP only. It does not yet independently bind the supplied shader package's RomFS source paths to this same base dump or confirm the base application's version metadata. Therefore the shader tables are not copied into the profile in this commit, and the title remains experimental / excluded from release support.
+
+
+## User-approved experimental shader-table integration scope — 2026-12-08
+
+The user explicitly approved including the uploaded shader package/table files now and testing them in the experimental application. Apply the user's supplied map and package as v0 experimental data, retaining the strict title/build gate and keeping the title out of release support. The user's app test is the next validation step for dump/profile correspondence; a successful APK build is not a gameplay claim.
+
+The upload's native map/package layout passed byte-level integrity checks: 4,486 rows, 4,486 matching `BTCDBTCD` records, every recomputed `sha256(key_ctl(control)+code)[:16]` equals its map key, 920 vertex and 3,566 pixel. Facts has no data rows and is permitted to be empty by `dmsh_facts.py`; pairs has two valid explicit padding-pair rows and will be preserved as supplied. Do not infer any additional facts or pairs.
+

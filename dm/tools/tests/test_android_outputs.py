@@ -52,7 +52,7 @@ class OutputsThatWent(unittest.TestCase):
         job = (SRC.parent / 'Job.java').read_text(encoding='utf-8')
         self.assertIn('USES = {null, {PACK}, null, {PACK}, null}', job)
         self.assertIn('Outputs.codeComplete(pack(), codeModules())', job)
-        self.assertIn('Outputs.libraryComplete(shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN)', job)
+        self.assertIn('Outputs.libraryComplete(shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN, titleId())', job)
         post_tool = s[s.index('Log.i(TAG, s + ": exit " + code);'):s.index('if (s.equals("pack") && !checking)')]
         self.assertIn('if (s.equals("shaders") && !checking', post_tool)
         self.assertIn('Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN)', post_tool)

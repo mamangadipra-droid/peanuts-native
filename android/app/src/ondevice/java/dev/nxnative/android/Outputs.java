@@ -86,9 +86,10 @@ final class Outputs {
      * Whether a folder of shader libraries (the shaders step's ondevice/lib, or a pack's shaders/) holds a usable library
      * for chain version v. A zero-byte/truncated file, or a library stamped for another chain/game, is not an output.
      */
-    static boolean libraryComplete(File cache, String v) {
+    static boolean libraryComplete(File cache, String v, String titleId) {
+        if (v == null || !v.matches("[0-9a-f]{12}") || titleId == null || !titleId.matches("[0-9A-Fa-f]{16}")) return false;
         File lib = new File(new File(cache, "v-" + v), "dmsh_vk.lib");
-        if (v == null || !v.matches("[0-9a-f]{12}") || !lib.isFile() || lib.length() < 128) return false;
+        if (!lib.isFile() || lib.length() < 128) return false;
         try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(lib, "r")) {
             byte[] h = new byte[128];
             f.readFully(h);
@@ -98,8 +99,7 @@ final class Outputs {
             String chain = headerText(h, 8, 16);
             String vkChain = headerText(h, 24, 16);
             String game = headerText(h, 40, 16);
-            return chain.matches("[0-9a-f]{12,16}") && v.equals(vkChain)
-                    && game.matches("[0-9A-Fa-f]{16}");
+            return chain.matches("[0-9a-f]{12,16}") && v.equals(vkChain) && titleId.equalsIgnoreCase(game);
         } catch (IOException e) {
             return false;
         }

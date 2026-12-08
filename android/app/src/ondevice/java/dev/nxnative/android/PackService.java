@@ -1399,7 +1399,7 @@ public final class PackService extends Service {
         if (s.equals("shaders") && !checking && !engine.simulated() && !Pack.guestVulkan(j.titleId())) {
             File expectedDir = new File(j.shaderCache(), "v-" + BuildConfig.NX_DMSH_VK_CHAIN);
             File expectedLib = new File(expectedDir, dev.peanuts.build.ShaderUpgrade.LIB);
-            if (!Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN)) {
+            if (!Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN, j.titleId())) {
                 String why = "shader tool returned success, but its library is not a valid " + BuildConfig.NX_DMSH_VK_CHAIN
                         + " library for " + j.titleId() + ": " + expectedLib.getAbsolutePath()
                         + " (exists=" + expectedLib.isFile() + ", bytes=" + (expectedLib.isFile() ? expectedLib.length() : 0)

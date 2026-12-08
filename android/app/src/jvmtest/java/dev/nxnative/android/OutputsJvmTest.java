@@ -72,7 +72,7 @@ public final class OutputsJvmTest {
         check(!Outputs.codeComplete(pack, mods) && Outputs.codeModules(pack).equals(java.util.Collections.singletonList("main")), "a module without its key is not complete (a rewrite cut short)");
         File library = new File(lib, "v-abc/dmsh_vk.lib");
         write(library, "lib");
-        check(!Outputs.libraryComplete(lib, "abc"), "a short library is not complete");
+        check(!Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a short library is not complete");
         byte[] header = new byte[128];
         java.nio.ByteBuffer h = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         h.putInt(0x4B56534D).putInt(1);
@@ -81,26 +81,26 @@ public final class OutputsJvmTest {
         putText(header, 40, 16, "0100830004FB6000");
         putText(header, 56, 16, "5dd843bed8d1");
         write(library, new String(header, StandardCharsets.ISO_8859_1));
-        check(Outputs.libraryComplete(lib, "abc"), "a complete header for the expected chain/game is accepted");
-        check(!Outputs.libraryComplete(lib, "def"), "a library is not accepted under another chain");
+        check(Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a complete header for the expected chain/game is accepted");
+        check(!Outputs.libraryComplete(lib, "def", "0100830004FB6000"), "a library is not accepted under another chain");
         putText(header, 40, 16, "0100000000001000");
         write(library, new String(header, StandardCharsets.ISO_8859_1));
-        check(!Outputs.libraryComplete(lib, "abc"), "a library for another game is not accepted");
+        check(!Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a library for another game is not accepted");
         putText(header, 40, 16, "0100830004FB6000");
         putText(header, 24, 16, "def");
         write(library, new String(header, StandardCharsets.ISO_8859_1));
-        check(!Outputs.libraryComplete(lib, "abc"), "a mismatched header chain is not accepted");
+        check(!Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a mismatched header chain is not accepted");
         putText(header, 24, 16, "abc");
         header[0] = 0;
         write(library, new String(header, StandardCharsets.ISO_8859_1));
-        check(!Outputs.libraryComplete(lib, "abc"), "a corrupt library magic is not accepted");
+        check(!Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a corrupt library magic is not accepted");
 
         // the issue: identify, rewrite, split and shaders done (shaders finished later, after the reinstall), the pack folder gone
         Outputs.deleteTree(pack);
         boolean[] done = flags(0, REWRITE, 2, SHADERS);
         boolean[] present = flags(0, 2, PACK);
         present[REWRITE] = Outputs.codeComplete(pack, mods);
-        present[SHADERS] = Outputs.libraryComplete(lib, "abc");
+        present[SHADERS] = Outputs.libraryComplete(lib, "abc", "0100830004FB6000");
         check(!present[REWRITE] && present[SHADERS], "the pack folder went, the library is there");
         check(names(Outputs.redo(done, present, USES)).equals("rewrite"), "rewrite recorded done, its code gone: the rewrite runs again, the shaders are kept");
 

@@ -93,7 +93,7 @@ class BigNxTableTests(unittest.TestCase):
             struct.pack_into("<III", raw, 0x34, 2, 8, 0x100000)
             struct.pack_into("<I", raw, 0x7c, 0x5c)
             archive.write_bytes(raw)
-            sidecar.write_text("16 : : decoded.chunk.nx\n", encoding="utf-8")
+            sidecar.write_text("32 : : decoded.chunk.nx\n", encoding="utf-8")
             report, records = MODULE.inspect_archive(archive, sidecar)
             self.assertEqual(report["record_count"], 1)
             self.assertEqual(records[0].data_offset, 16)

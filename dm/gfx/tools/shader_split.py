@@ -87,7 +87,7 @@
 import base64, collections, concurrent.futures as cf, functools, glob, hashlib, json, os, pickle, posixpath, re, struct, subprocess, sys, time, zlib   # PEANUTS(upstream-candidate): posixpath for pak paths on Windows
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
 from typing import NoReturn, cast   # PEANUTS(upstream-candidate): profile_files validates the targeted main build IDs
-from romfs import os, open, is_image
+from romfs import os, open, is_image, mmap
 import nup
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games')); import game as _game
 from profile_guess import glsl_sources
@@ -3724,13 +3724,13 @@ def scan_blob(d, label, out, depth=0, left=None):
         if m.start() + 0x20 > len(d): continue   # too near the end for a BNSH header
         size = struct.unpack_from('<I', d, m.start() + 0x1c)[0]
         if m.start() + size <= len(d) and d[m.start() + 0x60:m.start() + 0x64] == b'grsc': out.extend(bnsh_shaders(d, m.start(), label))
-    if MGFX in d: out.extend(mgfx_shaders(d, label))
-    if NEEDLE in d: out.extend(needle_shaders(d, label))
-    if SUMO_NX in d or NVNSH in d: out.extend(sumo_shaders(d, label))
+    if d.find(MGFX) >= 0: out.extend(mgfx_shaders(d, label))
+    if d.find(NEEDLE) >= 0: out.extend(needle_shaders(d, label))
+    if d.find(SUMO_NX) >= 0 or d.find(NVNSH) >= 0: out.extend(sumo_shaders(d, label))
     # PEANUTS(upstream-candidate): Big Ant Studios' shader blob (Tiebreak), read only where no other reader found a shader and the blob holds no BNSH file or GLSLC output, so other games' tables stay as they were.
     # Never in main, which has its own readers after this one (raw_shaders, glslc_shaders): in Xenoblade Chronicles: Definitive Edition's main it paired one more control section
     # beside the six of its SLCT, the split's table then differed from the profile's and every phone build stopped (#1381)
-    if len(out) == had and not label.startswith('main') and CTL_MAGIC in d and b'BNSH\0\0\0\0' not in d and b'\x91\x68\x86\x19' not in d: out.extend(bigant_shaders(d, label))
+    if len(out) == had and not label.startswith('main') and d.find(CTL_MAGIC) >= 0 and d.find(b'BNSH\0\0\0\0') < 0 and d.find(b'\x91\x68\x86\x19') < 0: out.extend(bigant_shaders(d, label))
 
 def group(label):
     """source group (second half of the package file name)"""
@@ -4417,6 +4417,16 @@ def scan_file_in(args):
             found += rdhs_shaders(path, '/' + rel)
             return rel, uniq_keys(found), var_pairs(found), trees
     # PEANUTS(upstream-candidate) end
+    # Large L.A. Noire .big.nx archives are not decoded by the current member readers.
+    # Search raw signatures through a read-only map; do not allocate a whole-archive bytes object.
+    # For populated.bd, the .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads remain unsupported.
+    if rel.endswith('.big.nx') and os.path.getsize(path) >= LARGE_FILE:
+        with open(path, 'rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            scan_blob(data, '/' + rel, found)
+        why = f'{rel}: raw memory-mapped signature scan only; large .big.nx archive members are not decoded'
+        if rel.endswith('populated.bd.big.nx'):
+            why += '; .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads are not decoded'
+        return rel, uniq_keys(found), var_pairs(found), ('unreadable', why)
     # a file read whole: one of LARGE_FILE bytes or more is read by one worker at a time (LARGE_LOCK). Orbitals Deluxe Edition has a 6.4 GB IoStore container and
     # 0.1 to 0.9 GB videos; with every worker holding one, its full scan ran a 32 GB PC out of memory. Their shader markers occur in them by chance, so they are read
     large = head[:4] != ZSTD_MAGIC and LARGE_LOCK is not None and os.path.getsize(path) >= LARGE_FILE
@@ -4701,7 +4711,9 @@ class ScanCache:
                 _remove(os.path.join(d, f)); continue
             except Exception:   # cut by a reboot: its jobs are scanned again
                 _remove(os.path.join(d, f)); continue
-            self.have.update(part); self.seq = max(self.seq, int(stem) + 1)
+            path = os.path.join(d, f)
+            self.have.update({k: (path, k) for k in part}); self.seq = max(self.seq, int(stem) + 1)
+            del part
 
     def _off(self, e):
         print(f'[RED] the split cannot keep its results in {self.d} ({e}): it goes on, but a stop will start it over', flush=True)
@@ -4725,14 +4737,28 @@ class ScanCache:
                 try: ResultUnpickler(__import__('io').BytesIO(data)).load()
                 except Refused as e: self._off(f'{e}: ResultUnpickler.ALLOWED must take it'); return
                 self.checked = True
-            try: self._write(f'{self.seq}.pkl', data)
+            name = f'{self.seq}.pkl'
+            try: self._write(name, data)
             except OSError as e: self._off(e); return
-            self.have.update(self.new); self.new, self.seq = {}, self.seq + 1
+            path = os.path.join(self.d, name)
+            self.have.update({k: (path, k) for k in self.new}); self.new, self.seq = {}, self.seq + 1
         self.last = time.monotonic()
 
-    def cached(self, first, n):   # the results of jobs first .. first + n - 1 when all of them are kept, else None
-        if not all(first + i in self.have for i in range(n)): return None
-        return [self.have[first + i] for i in range(n)]
+    def cached(self, first, n):   # load only this batch; on-disk references avoid retaining all scan results in RAM
+        indexes = [first + i for i in range(n)]
+        if not all(i in self.have for i in indexes): return None
+        loaded, out = {}, []
+        for i in indexes:
+            entry = self.have[i]
+            # split_reuse.fill() may put an already-loaded result directly in have.
+            if isinstance(entry, tuple) and len(entry) == 2 and isinstance(entry[0], str) and isinstance(entry[1], int):
+                path, key = entry
+                if path not in loaded:
+                    with open(path, 'rb') as f: loaded[path] = ResultUnpickler(f).load()
+                out.append(loaded[path][key])
+            else:
+                out.append(entry)
+        return out
 
 def _remove(p):   # a file, or a folder with what is in it
     if os.path.isdir(p) and not os.path.islink(p): __import__('shutil').rmtree(p)
@@ -4783,37 +4809,63 @@ def pn_split():   # PEANUTS: dm/peanuts/reuse/split_reuse.py (issue #120): the s
     import split_reuse
     return split_reuse
 
-def pooled(ex, jobs, total, start=0, chunk=1, cache=None, pn=None):   # PEANUTS: pn (split_reuse.Context)
-    """scan_file over jobs in the pool, the results in job order, with a 'progress: <done>/<total>' line at most twice a second (the NSP script shows it as
-    the stage's count). The count is of the jobs finished in any order: counted in order it would stall behind one slow archive range while the others finish.
-    start is the index of the first job among all the split's jobs (the count's start and ScanCache's keys); batches the cache holds whole are not scanned again"""
+def pooled(ex, jobs, total, start=0, chunk=1, cache=None, pn=None, stream=False):   # PEANUTS: stream completed Android-safe batches to ScanCache
+    """scan_file over jobs. stream=True checkpoints every completed batch and releases its result
+    payload from RAM; the resume index keeps only file references. None preserves desktop behavior."""
     cache = cache or ScanCache(None)
-    if pn: pn.fill(cache, jobs, start, chunk)   # PEANUTS: kept results of unchanged files into the cache (split_reuse.py)
-    batches = pn.batches(jobs, start, chunk, cache) if pn and not pn.off else [(start + i, jobs[i:i + chunk]) for i in range(0, len(jobs), chunk)]   # PEANUTS: pn: each kept job a batch of its own
-    kept = {first: r for first, b in batches if (r := cache.cached(first, len(b))) is not None}
-    done, shown = start + sum(len(r) for r in kept.values()), 0.0
-    if kept: print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
-    todo = [(first, b) for first, b in batches if first not in kept]
+    if stream and pn: raise RuntimeError('Android streaming cannot be combined with PN_REUSE_DIR')
+    if stream and not cache.d: red('Android-safe streaming requires a writable DM_SPLIT_RESUME directory')
+    if pn: pn.fill(cache, jobs, start, chunk)
+    batches = pn.batches(jobs, start, chunk, cache) if pn and not pn.off else [(start + i, jobs[i:i + chunk]) for i in range(0, len(jobs), chunk)]
+    kept = {}
+    done, shown, todo = start, 0.0, []
+    for first, batch in batches:
+        cached = cache.cached(first, len(batch))
+        if cached is not None:
+            done += len(cached)
+            if not stream: kept[first] = cached
+        else:
+            todo.append((first, batch))
+    if done > start:
+        print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
     try:
         if isinstance(ex, InProcess):
             global AT
-            for first, b in todo:
+            for first, batch in todo:
                 AT = (done, total)
-                kept[first] = r = scan_batch(b); cache.add(first, r); done += len(b)
-                if done == start + len(jobs) or time.monotonic() - shown >= 0.5: print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
+                result = scan_batch(batch)
+                cache.add(first, result)
+                if stream:
+                    cache.flush()
+                    if not cache.d: red('Android-safe checkpoint write failed; stopping before RAM usage grows')
+                else:
+                    kept[first] = result
+                done += len(result)
+                if done == start + len(jobs) or time.monotonic() - shown >= 0.5:
+                    print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
         else:
-            futures = {ex.submit(scan_batch_spilled, b): first for first, b in todo}
+            futures = {ex.submit(scan_batch_spilled, batch): (first, batch) for first, batch in todo}
             pending = set(futures)
-            while pending:   # a timed wait, not as_completed: the count is shown every half second even while one slow range is all that is left
+            while pending:
                 finished, pending = cf.wait(pending, timeout=0.5, return_when=cf.FIRST_COMPLETED)
-                for f in finished:   # each result into the cache as it comes
-                    kept[futures[f]] = r = unspill(f.result()); cache.add(futures[f], r); done += len(r)
-                if not pending or time.monotonic() - shown >= 0.5: print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
+                for future in finished:
+                    first, batch = futures[future]
+                    result = unspill(future.result())
+                    cache.add(first, result)
+                    if stream:
+                        cache.flush()
+                        if not cache.d: red('Android-safe checkpoint write failed; stopping before RAM usage grows')
+                    else:
+                        kept[first] = result
+                    done += len(result)
+                if not pending or time.monotonic() - shown >= 0.5:
+                    print(f'progress: {done}/{total}', flush=True); shown = time.monotonic()
     finally:
         AT = None
-        cache.flush()   # also on an interrupt (KeyboardInterrupt): what finished is kept
-    out = [r for first, _ in batches for r in kept[first]]   # PEANUTS: named, for pn below
-    if pn: pn.store(jobs, out, start)   # PEANUTS: the new results kept; split_reuse.Stale when a file scanned to check differs from its kept result
+        cache.flush()
+    if stream: return []
+    out = [r for first, batch in batches for r in kept[first]]
+    if pn: pn.store(jobs, out, start)
     return out
 
 
@@ -5248,73 +5300,123 @@ def _iter_spilled_scan_results(directory):
         yield part[0]
 
 
-def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=False, direct=None):   # PEANUTS: direct= on-device split support (see file header)
-    """Scans the jobs (results: main's, which come first) → the split's outputs, the tables as text: {'keys', 'order', 'rows', 'map', 'facts', 'pairs', 'pso', 'files', 'npairs', 'bad', 'summary'}.
-    targeted: Fallback when a Unity serialized file wants a type tree, which a bundle the scan left out may lend. direct: the files read at their recorded containers (direct_targets, DIRECT)"""
+def _iter_spilled_records(directory):
+    import glob
+    for path in sorted(glob.glob(os.path.join(directory, '*.pkl'))):
+        with open(path, 'rb') as f: part = ResultUnpickler(f).load()
+        if not isinstance(part, dict) or set(part) != {0}: red(f'{path}: invalid split spill')
+        yield part[0]
+
+
+def split_tables(results, big, files, dumps, J, common, zdicts, cache, targeted=False, direct=None):   # PEANUTS: direct= on-device split support
+    """Scans jobs in stable order; Android-safe CLI mode stores and reloads one job result at a time."""
     keys = {}
-    # Android's pack process must not retain every per-file result while indexing shaders.
-    # L.A. Noire's low-memory path intentionally runs with J=1, so no worker marker
-    # exists in that mode; the explicit Android-safe flag must still select disk indexing.
     disk_index = bool(os.environ.get('DM_SPLIT_RESUME') and
                       (os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or os.environ.get('DM_SPLIT_WORKER')))
     spill_dir = os.path.join(os.environ.get('DM_SPLIT_RESUME', ''), 'results')
-    # First pass: every file; Unity bundles carry type trees, and the Shader trees are collected on the way. Second pass: Unity serialized files without type trees are scanned again with the borrowed trees
-    pnm = pn_split()   # PEANUTS: split_reuse.py (issue #120): the plain files' kept results
-    pn = pnm.Context(common, zdicts, direct, KEEP, digest_sources(), ResultUnpickler) if pnm else None   # PEANUTS
-    with pool(J, common, {}, zdicts, direct) as ex:   # PEANUTS: direct param above
+    pnm = pn_split()
+    pn = pnm.Context(common, zdicts, direct, KEEP, digest_sources(), ResultUnpickler) if pnm else None
+    stream_android = disk_index and pn is None
+    if stream_android and not cache.d: red('Android-safe streaming requires a writable DM_SPLIT_RESUME directory')
+    main_results = list(results)
+    with pool(J, common, {}, zdicts, direct) as ex:
         n = len(big) + len(files)
-        results += pooled(ex, big, n, cache=cache)   # PEANUTS begin: the files with pn; when a file scanned to check differs, all of them scanned again
-        # PEANUTS: Android's app process can be killed while a batch holds the results of 16 RomFS files.
-        # Keep each on-device file result independently spillable and checkpointable; the scan order and
-        # generated shader tables remain identical. Desktop behavior retains the existing batch size.
-        # On-device worker batches are bounded to one RomFS file after repeated Android low-memory kills.
-        # DM_SPLIT_WORKER is set only by PackService for the Android on-device worker pool.
-        file_chunk = 1 if os.environ.get('DM_SPLIT_WORKER') else 16
-        try: results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache, pn=pn)
-        except Exception as e:
-            if not (pnm and isinstance(e, pnm.Stale)): raise
-            pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache)   # PEANUTS end
+        if stream_android:
+            pooled(ex, big, n, cache=cache, stream=True)
+            pooled(ex, files, n, len(big), chunk=1, cache=cache, stream=True)
+        else:
+            results += pooled(ex, big, n, cache=cache)
+            file_chunk = 1 if os.environ.get('DM_SPLIT_ANDROID_SAFE') == '1' or os.environ.get('DM_SPLIT_WORKER') else 16
+            try: results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache, pn=pn)
+            except Exception as e:
+                if not (pnm and isinstance(e, pnm.Stale)): raise
+                pn.forget(cache); results += pooled(ex, files, n, len(big), chunk=file_chunk, cache=cache)
+    def scan_results():
+        if stream_android:
+            yield from main_results
+            total = len(big) + len(files)
+            for index in range(total):
+                batch = cache.cached(index, 1)
+                if batch is None: red(f'Android-safe checkpoint is missing scan job {index} of {total}')
+                yield batch[0]
+        else:
+            yield from results
     stage('sorting the shaders found')
     trees, defer = {}, []
-    for rel, uniq, pr, extra in results:
+    for rel, uniq, pr, extra in scan_results():
         if extra == 'defer': defer.append(rel)
         elif isinstance(extra, dict): trees.update(extra)
-    # PEANUTS: targeted, the second pass is tried too (Fire Emblem Engage's unity default resources borrow a tree the targeted bundles or KNOWN_TREES hold: the targeted scan was
-    # abandoned for all 206,874 files); only a file still without a tree falls back, and the tables are compared with the profile's afterwards as always (profile_differs)
+    deferred_dir = os.path.join(spill_dir, 'deferred')
     if defer:
-        # a hash no bundle supplied takes the layout unityfs.py has for it (KNOWN_TREES); only here, so files a bundle lends a tree to keep their place in the tables (Ace Attorney's built-ins)
         import unityfs
         for k in unityfs.KNOWN_TREES: trees.setdefault(k, unityfs.known_tree(*k))
         byrel = {r: p for p, r in files}
-        with pool(J, common, trees, zdicts) as ex: again = ([scan_file((byrel[r], r)) for r in defer] if isinstance(ex, InProcess) else   # workers' large results through a file (scan_batch_spilled)
-                     [x for v in ex.map(scan_batch_spilled, [[(byrel[r], r)] for r in defer]) for x in unspill(v)])
-        for rel, uniq, pr, extra in again:
-            if extra == 'defer' and targeted: raise Fallback(f'found Unity serialized files without type trees ({rel}), whose trees may come from files it left out')   # PEANUTS: targeted (above)
-            if extra == 'defer': red(f'{rel}: Unity serialized file without type trees, and no bundle has a Shader type tree of the same hash to borrow')
-        results = [r for r in results if r[3] != 'defer'] + again
+        if stream_android:
+            os.makedirs(deferred_dir, exist_ok=True)
+            with pool(J, common, trees, zdicts) as ex:
+                for index, rel in enumerate(defer):
+                    batch = [(byrel[rel], rel)]
+                    if isinstance(ex, InProcess): item = scan_batch(batch)[0]
+                    else: item = unspill(next(ex.map(scan_batch_spilled, [batch])))[0]
+                    if item[3] == 'defer' and targeted: raise Fallback(f'found Unity serialized files without type trees ({rel}), whose trees may come from files it left out')
+                    if item[3] == 'defer': red(f'{rel}: Unity serialized file without type trees, and no bundle has a Shader type tree of the same hash to borrow')
+                    path = os.path.join(deferred_dir, f'{index:08d}.pkl'); tmp = path + '.tmp'
+                    with open(tmp, 'wb') as f:
+                        pickle.dump({0: item}, f, pickle.HIGHEST_PROTOCOL); f.flush(); os.fsync(f.fileno())
+                    os.replace(tmp, path)
+        else:
+            with pool(J, common, trees, zdicts) as ex:
+                again = ([scan_file((byrel[r], r)) for r in defer] if isinstance(ex, InProcess) else
+                         [x for v in ex.map(scan_batch_spilled, [[(byrel[r], r)] for r in defer]) for x in unspill(v)])
+            for rel, uniq, pr, extra in again:
+                if extra == 'defer' and targeted: raise Fallback(f'found Unity serialized files without type trees ({rel}), whose trees may come from files it left out')
+                if extra == 'defer': red(f'{rel}: Unity serialized file without type trees, and no bundle has a Shader type tree of the same hash to borrow')
+            results = [r for r in results if r[3] != 'defer'] + again
+    def final_file_results():
+        if stream_android:
+            for record in scan_results():
+                if record[3] != 'defer': yield record
+            if defer:
+                yield from _iter_spilled_records(deferred_dir)
+        else:
+            yield from results
+    dump_result = None
     if dumps:
-        have = {k for _, uniq, _, _ in results for k in uniq}
+        have = {k for _, uniq, _, _ in final_file_results() for k in uniq}
         dumps = [d for d in dumps if skey(d[2], d[3]) not in have]
-        results.append(('nvn_shdump', last_entries(dumps), var_pairs(dumps), {}))
-    bad = [extra[1] for *_, extra in results if isinstance(extra, tuple) for _ in range(extra[2] if len(extra) > 2 else 1)]   # pyright: ignore[reportGeneralTypeIssues]  # PEANUTS: scan_file/ue_packages emit only ('unreadable', reason[, count]) tuples
+        dump_result = ('nvn_shdump', last_entries(dumps), var_pairs(dumps), {})
+        if not stream_android: results.append(dump_result)
+    bad, holding = [], []
     scanned = {r for _, r, *_ in big + files}
-    holding = list(dict.fromkeys(rel for rel, uniq, pr, _ in results if (uniq or pr) and rel in scanned))   # the files any shader was found in (DM_SPLIT_FILES), in scan order
-    if disk_index:
-        stage('spilling scan results to disk')
-        _write_split_results(spill_dir, results)
-        results = []
+    seen_holding = set()
     per_src = collections.Counter(); pairs = set()
-    if disk_index:
-        for rel, uniq, pr, _ in _iter_spilled_scan_results(spill_dir):
+    if stream_android:
+        for rel, uniq, pr, extra in final_file_results():
+            if isinstance(extra, tuple): bad.extend([extra[1]] * (extra[2] if len(extra) > 2 else 1))
+            if (uniq or pr) and rel in scanned and rel not in seen_holding:
+                holding.append(rel); seen_holding.add(rel)
             pairs |= pr
-            for key, v in uniq.items():
-                _merge_shader_key(keys, per_src, key, v)
+            for key, value in uniq.items(): _merge_shader_key(keys, per_src, key, value)
+        if dump_result:
+            rel, uniq, pr, extra = dump_result
+            pairs |= pr
+            for key, value in uniq.items(): _merge_shader_key(keys, per_src, key, value)
     else:
-        for rel, uniq, pr, _ in results:
-            pairs |= pr
-            for key, v in uniq.items():
-                _merge_shader_key(keys, per_src, key, v)
-        del results
+        bad = [extra[1] for *_, extra in results if isinstance(extra, tuple) for _ in range(extra[2] if len(extra) > 2 else 1)]
+        holding = list(dict.fromkeys(rel for rel, uniq, pr, _ in results if (uniq or pr) and rel in scanned))
+        if disk_index:
+            stage('spilling scan results to disk')
+            _write_split_results(spill_dir, results)
+            results = []
+        if disk_index:
+            for rel, uniq, pr, _ in _iter_spilled_scan_results(spill_dir):
+                pairs |= pr
+                for key, value in uniq.items(): _merge_shader_key(keys, per_src, key, value)
+        else:
+            for rel, uniq, pr, _ in results:
+                pairs |= pr
+                for key, value in uniq.items(): _merge_shader_key(keys, per_src, key, value)
+            del results
     mesh_pairs = {x for x in pairs if x[2:] in (('mesh',), ('task',))}; pairs -= mesh_pairs
     prog = {(a, b) for a, b, *t in pairs if t} - pairs; pairs = {x for x in pairs if len(x) == 2}
     sp, cover = separable_pairs(keys); pairs |= sp

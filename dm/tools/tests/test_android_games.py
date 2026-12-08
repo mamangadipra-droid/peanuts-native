@@ -45,7 +45,7 @@ class Games(unittest.TestCase):
         profile = REPO / 'dm/games' / title
         rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
         self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
-        build_rows = [row.split('\\t') for row in rows if row.startswith('build\\t')]
+        build_rows = [row.split('\t') for row in rows if row.startswith('build\t')]
         self.assertEqual(len(build_rows), 1, 'the experimental profile must register exactly its base build')
         build = build_rows[0]
         self.assertEqual(build[1:3], ['v0', '0'], 'build row must keep version and display version in separate TSV fields')

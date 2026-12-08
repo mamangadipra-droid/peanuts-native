@@ -942,3 +942,12 @@ Two additional user uploads were inspected: `lanoire_spv_all.zip` and `lanoire_s
 - The JSON resource maps are useful translator/descriptor reflection input but are not the Switch-native package records expected by `shader_map.tsv` or the package reader. They must not be placed in `shaders.pkg/` or represented as fresh runtime GLSLC captures.
 
 The upload is recorded as additional candidate evidence for the later Vulkan/translator validation stage. Existing profile shader map is still only a placeholder until the original full native table is committed; keep the title experimental and excluded from release.
+
+
+## Experimental application test payload — source completeness check
+
+The source uploads were re-opened from the original ZIPs on 2026-12-08. Native inputs contain 4,486 shader-map entries (920 vertex, 3,566 pixel), four package binaries, an empty facts table with a loader-supported comment-only header, and two explicit padding-pair rows. The map and all four BINs were read and recomputed locally: every package/index/key matches its package record; no trailing package bytes were found.
+
+The SPIR-V archive contains 4,486 `.spv` and 4,486 matching `.res.json` files. The modules have SPIR-V 1.3 header words and passed a complete instruction word-count/bounds walk with no malformed modules; their resource metadata reports 920 `vs` and 3,566 `ps`. This does not replace the project's `spirv-val --target-env vulkan1.3` and translator/library build checks.
+
+**Important:** the checked-in `shader_map.tsv` is not yet the full source table. The published branch copy was re-read and contains only a short partial prefix. It must not be used as evidence of a complete Prepare profile. The native package BIN files and SPIR-V modules have also not been committed as application inputs. Keep this profile experimental until full files are uploaded and the APK's Prepare step consumes them.

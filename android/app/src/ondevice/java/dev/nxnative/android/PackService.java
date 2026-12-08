@@ -1425,10 +1425,16 @@ public final class PackService extends Service {
         File cache = j.shaderCache();   // before the check: a library the pack held that went is no longer the job's
         List<String> gone = j.dropMissing();
         if (!gone.isEmpty()) {
+            // Record the exact app-private inputs checked. Termux's $HOME cannot see this directory.
+            File libDir = new File(cache, "v-" + BuildConfig.NX_DMSH_VK_CHAIN);
+            File library = new File(libDir, dev.peanuts.build.ShaderUpgrade.LIB);
             stepLog(j, "outputs missing " + when + ": " + String.join(", ", gone) + " recorded done, but "
                     + (gone.contains("rewrite") ? "the pack folder " + j.pack() + " has no complete " + String.join(", ", j.codeModules()) + " (patched.bin and its key)" : "")
                     + (gone.contains("rewrite") && gone.contains("shaders") ? " and " : "")
-                    + (gone.contains("shaders") ? "no shader library v-" + BuildConfig.NX_DMSH_VK_CHAIN + " in " + cache : "")
+                    + (gone.contains("shaders") ? "no shader library v-" + BuildConfig.NX_DMSH_VK_CHAIN + " in " + cache
+                            + " (cacheDir=" + cache.getAbsolutePath() + ", versionDir=" + libDir.getAbsolutePath()
+                            + ", library=" + library.getAbsolutePath() + ", exists=" + library.isFile()
+                            + ", bytes=" + (library.isFile() ? library.length() : 0) + ")" : "")
                     + ": running " + (gone.size() == 1 ? "it" : "them") + " again (finished shader results are kept)");
             save(j, true);
         }

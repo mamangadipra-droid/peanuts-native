@@ -1,0 +1,3 @@
+# L.A. Noire experimental shader map - derived from user-supplied lanoire_shader_tables.zip
+# Columns: package<TAB>record_index<TAB>stage<TAB>dm_ctl_sha16<TAB>source
+# This data is byte-validated against the matching user-supplied package records; v0 dump/runtime identity still requires device validation.

@@ -23,6 +23,7 @@ import java.util.List;
  * addon &lt;missing&gt; &lt;absent&gt; &lt;add-ons&gt; &lt;listed versions, comma-separated or -&gt; &lt;dump version&gt; → "addon true|false" (ShaderLibs.addonCase; PEANUTS)
  * maylack &lt;profile dir&gt; &lt;dump version&gt;                 → "maylack &lt;keys, sorted, comma-separated&gt;" (ShaderLibs.mayLack; PEANUTS)
  * nonvn &lt;profile dir&gt;                                   → "nonvn true|false" (ShaderLibs.noNvnShaders; PEANUTS)
+ * provisional-runtime &lt;tools.zip&gt; &lt;title ID&gt;             → "provisional-runtime true|false" (RuntimeShaderMap; PEANUTS)
  * </pre>
  */
 public final class ShaderLibsJvmTest {
@@ -99,6 +100,34 @@ public final class ShaderLibsJvmTest {
                 break;
             case "nonvn":
                 System.out.println("nonvn " + ShaderLibs.noNvnShaders(new File(a[1])));
+                break;
+            case "provisional-runtime":
+                try {
+                    System.out.println("provisional-runtime " + dev.peanuts.build.RuntimeShaderMap.provisionalRuntimeExpected(
+                            new java.io.FileInputStream(a[1]), a[2]));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
+            case "provisional":
+                System.out.println("provisional " + dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]));
+                break;
+            case "allruntime": {
+                boolean provisional = dev.peanuts.build.RuntimeShaderMap.provisionalWithoutMap(new File(a[1]), a[2]);
+                try {
+                    System.out.println("allruntime " + dev.peanuts.build.RuntimeShaderMap.allRuntime(new File(new File(a[1]), "shader_map.tsv"), provisional));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
+                break;
+            }
+            case "capturekeys":
+                try {
+                    System.out.println("capturekeys " + String.join(",", new java.util.TreeSet<>(
+                            dev.peanuts.build.RuntimeShaderMap.capturedKeys(new File(a[1])))));
+                } catch (java.io.IOException e) {
+                    throw new RuntimeException(e);
+                }
                 break;
             // PEANUTS end
             case "missing": {   // PEANUTS: the keys a split lacks and the files they come from

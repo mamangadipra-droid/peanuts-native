@@ -29,6 +29,7 @@ public final class BuildMemory {
 
     private BuildMemory() {}
 
+
     /** The counts for a phone with totalMb / availMb (0 or less: not known: the CPU's counts stay) and kills earlier kills of the job's process; cpuWorkers is CpuCores' count */
     public static Plan plan(long totalMb, long availMb, int kills, int cpuWorkers) {
         int w = Math.max(1, cpuWorkers), x = 4;

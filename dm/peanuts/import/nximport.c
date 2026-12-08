@@ -7,6 +7,7 @@
 #include "nximport.h"
 #include "nx_internal.h"
 #include "nx_zip.h"
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -868,26 +869,67 @@ static int font_try_nca_fd(FontJob *fj, int fd, uint64_t off, uint64_t size) {
 }
 
 static int font_try_nca(FontJob *fj, const char *path) {
-    NxContainer c; if (nx_container_open(&c, path)) return 0;   // not an NCA we can read: skip
+    NxContainer c;
+    if (nx_container_open(&c, path)) return 0;   // not a plain NCA: another file in a firmware tree
     int rc = c.kind == 2 ? font_try_nca_fd(fj, c.fd, c.e[0].off, c.e[0].size) : 0;
-    nx_container_close(&c); return rc;
+    nx_container_close(&c);
+    return rc;
+}
+
+// A content folder's NCAs may be stored by their first two hex digits rather than as loose files.
+// Accept both that NCA/<prefix>/00 layout and direct *.nca files, while keeping traversal bounded.
+static int font_scan_nca_dir(FontJob *fj, const char *dir) {
+    char part[1400], p[1600];
+    snprintf(part, sizeof part, "%s/00", dir);
+    struct stat st;
+    if (!stat(part, &st) && S_ISREG(st.st_mode)) return font_try_nca(fj, part);
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    struct dirent *e;
+    int rc = 0;
+    while (!rc && !font_all(fj) && (e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        if (stat(p, &st)) continue;
+        if (S_ISREG(st.st_mode)) {
+            size_t l = strlen(e->d_name);
+            if (l > 4 && !strcasecmp(e->d_name + l - 4, ".nca")) rc = font_try_nca(fj, p);
+        } else if (S_ISDIR(st.st_mode)) {
+            // Only descend the standard content layout once: an NCA/<hex-prefix>/00 entry.
+            size_t l = strlen(e->d_name);
+            int hex_prefix = l == 2 && isxdigit((unsigned char)e->d_name[0]) && isxdigit((unsigned char)e->d_name[1]);
+            if (hex_prefix) rc = font_scan_nca_dir(fj, p);
+        }
+    }
+    closedir(d);
+    return rc;
 }
 
 static int font_scan(FontJob *fj, const char *dir, int depth) {
-    DIR *d = opendir(dir); if (!d) return 0; struct dirent *e; int rc = 0;
-    while (!rc && (!font_all(fj)) && (e = readdir(d))) {
+    DIR *d = opendir(dir);
+    if (!d) { nx_err("cannot open firmware folder %s: %s", dir, strerror(errno)); return -1; }
+    struct dirent *e;
+    int rc = 0;
+    while (!rc && !font_all(fj) && (e = readdir(d))) {
         if (e->d_name[0] == '.') continue;
-        char p[1200]; snprintf(p, sizeof p, "%s/%s", dir, e->d_name); struct stat st; if (stat(p, &st)) continue;
-        size_t l = strlen(e->d_name); int is_nca = l > 4 && !strcasecmp(e->d_name + l - 4, ".nca");
-        if (S_ISREG(st.st_mode)) { if (is_nca) rc = font_try_nca(fj, p); }
-        else if (S_ISDIR(st.st_mode)) {
-            if (is_nca) { char q[1300]; snprintf(q, sizeof q, "%s/00", p); if (!stat(q, &st) && S_ISREG(st.st_mode)) rc = font_try_nca(fj, q); }
+        char p[1400];
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(p, &st)) { nx_err("cannot inspect firmware entry %s: %s", p, strerror(errno)); rc = -1; break; }
+        if (S_ISREG(st.st_mode)) {
+            size_t l = strlen(e->d_name);
+            if (l > 4 && !strcasecmp(e->d_name + l - 4, ".nca")) rc = font_try_nca(fj, p);
+        } else if (S_ISDIR(st.st_mode)) {
+            size_t l = strlen(e->d_name);
+            int content_dir = l == 32;
+            for (size_t k = 0; content_dir && k < l; k++) content_dir = isxdigit((unsigned char)e->d_name[k]) != 0;
+            if (content_dir) rc = font_scan_nca_dir(fj, p);
             else if (depth < 3) rc = font_scan(fj, p, depth + 1);
         }
     }
-    closedir(d); return rc;
+    closedir(d);
+    return rc;
 }
-
 // ---------------------------------------------------------------- firmware fonts, from a .zip (nx_zip.c)
 // A stored member's bytes already sit at a fixed offset in the zip file: font_try_nca_fd reads straight from the zip's own fd, no copy, no zlib.
 // A deflated member has to be decompressed before anything can look at its header (deflate is a sequential stream, not randomly seekable), so it is

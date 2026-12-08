@@ -72,14 +72,86 @@ final class RuntimeShaders {
      * sources (/glslc_capture/ paths, dm/games/README.md). A pack can miss shaders for other reasons (a game version the map was not made from: Mario Kart 8 Deluxe's 135),
      * and those no game run can capture
      */
-    static boolean compilesAtRunTime(Context c, String titleId) throws IOException {
-        // PackEngine has no repo() method; PackNative.repo() also starts CPython and belongs in :pack only.
-        return RuntimeShaderMap.compilesAtRunTime(Kits.tables(c, titleId), titleId);
+    static boolean provisionalRuntimeExpected(Context c, String titleId) throws IOException {
+        return RuntimeShaderMap.provisionalRuntimeExpected(Kits.tables(c, titleId), titleId);
     }
 
-    static int missingInPack(Context c, String titleId, File pack) throws IOException {
+    /**
+     * Allows the experimental L.A. Noire capture only when the prepared job is the
+     * base v0 dump and every rewritten code-module key matches the v0 identity row.
+     */
+    static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
+        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || jobFile == null || !jobFile.isFile()) return false;
+        try {
+            JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
+            if (job.optLong("version", -1) != 0) return false;
+            File pack = new File(job.optString("pack", ""));
+            if (!pack.isDirectory()) return false;
+            JSONObject expected = new JSONObject();
+            String gameName = "dm/games/" + titleId + "/game.tsv";
+            try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Kits.tables(c, titleId))) {
+                for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                    if (!gameName.equals(e.getName())) continue;
+                    java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
+                    for (String line; (line = reader.readLine()) != null; ) {
+                        if (!line.startsWith("build\t")) continue;
+                        String[] fields = line.split("\\t");
+                        if (fields.length < 4 || !"v0".equals(fields[1])) continue;
+                        for (int i = 3; i < fields.length; i++) {
+                            String[] pair = fields[i].split("=", 2);
+                            if (pair.length == 2) expected.put(pair[0], pair[1]);
+                        }
+                    }
+                    break;
+                }
+            }
+            JSONArray modules = job.optJSONArray("code_modules");
+            if (modules == null || modules.length() != 5) return false;
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < modules.length(); i++) {
+                String module = modules.optString(i);
+                String id = expected.optString(module, "");
+                File key = new File(pack, module + ".android.key");
+                if (id.isEmpty() || !key.isFile()) return false;
+                String actual = new String(Files.readAllBytes(key.toPath()), StandardCharsets.US_ASCII).trim();
+                if (!actual.startsWith(id.substring(0, 32))) return false;
+                seen.add(module);
+            }
+            for (String module : new String[] {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"})
+                if (!seen.contains(module)) return false;
+            return true;
+        } catch (JSONException | RuntimeException e) {
+            throw new IOException("Cannot verify the L.A. Noire v0 capture build identity: " + e.getMessage(), e);
+        }
+    }
+
+    static boolean compilesAtRunTime(Context c, String titleId) throws IOException {
+        // PackEngine has no repo() method; PackNative.repo() also starts CPython and belongs in :pack only.
+        try {
+            return RuntimeShaderMap.compilesAtRunTime(Kits.tables(c, titleId), titleId);
+        } catch (IOException e) {
+            // L.A. Noire's explicitly non-release scaffold has no checked-in map yet. Its game.tsv
+            // marks runtime GLSLC as expected, so it gets one bounded first-boot capture sweep.
+            if (provisionalRuntimeExpected(c, titleId)) return true;
+            throw e;
+        }
+    }
+
+    static int missingInPack(Context c, String titleId, File pack, File work) throws IOException {
         File library = new File(pack, "shaders/v-" + dev.nxnative.android.BuildConfig.NX_DMSH_VK_CHAIN + "/dmsh_vk.lib");
-        return RuntimeShaderMap.missing(Kits.tables(c, titleId), titleId, library);
+        try {
+            return RuntimeShaderMap.missing(Kits.tables(c, titleId), titleId, library);
+        } catch (IOException e) {
+            if (!provisionalRuntimeExpected(c, titleId) || e.getMessage() == null
+                    || !e.getMessage().contains("The app's list for this game is missing")) throw e;
+            File job = new File(new File(work, "ondevice"), "job.json");
+            File jobDir = job.getParentFile();
+            File splitMap = new File(jobDir, "split/shader_map.tsv");
+            java.util.Set<String> captureKeys = RuntimeShaderMap.capturedKeys(splitMap);
+            if (captured(captureDir(work)) == 0 && captureKeys.isEmpty()) return 0;
+            if (captureKeys.isEmpty()) throw new IOException("The boot capture produced GLSLC files, but the full-scan shader table did not record any /glslc_capture/ entries: " + splitMap, e);
+            return RuntimeShaderMap.missingCaptured(splitMap, titleId, library);
+        }
     }
 
     /** The buttons the title's capture boot presses (RuntimeShaderMap.captureKeys), "" for none or an APK without the profile */
@@ -101,7 +173,8 @@ final class RuntimeShaders {
      */
     boolean capture(String titleId, File work, File game, File pack, int need, Prepare.Progress p, java.util.function.BooleanSupplier cancelled) throws IOException {
         File dir = captureDir(work);
-        if (captured(dir) >= need) return true;
+        boolean openEnded = need <= 0;   // the one provisional profile has unknown runtime shader count; sweep until game exit or CAPTURE_MS
+        if (!openEnded && captured(dir) >= need) return true;
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Finishing graphics setup could not make its folder. " + Prepare.RETRY_SHARE + "\n" + dir);
         // A game already running (the player's, perhaps another title) would count as this capture's start, and endGame() would then end it, unsaved
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
@@ -122,19 +195,53 @@ final class RuntimeShaders {
                 int have = captured(dir);
                 boolean alive = gameAlive();
                 seen |= alive;
-                if (have >= need) { p.on(100, "Finishing graphics setup"); break; }
+                if (!openEnded && have >= need) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
-                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + " of " + need); break; }
+                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + (openEnded ? " runtime shaders" : " of " + need)); break; }
                 if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
-                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + " of " + need + " after " + t / 1000 + " s"); break; }
-                p.on((int) Math.min(95, 5 + have * 90L / Math.max(1, need)), String.format(java.util.Locale.ROOT, "Finishing graphics setup: %,d of %,d", have, need));
+                if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + (openEnded ? " runtime shaders" : " of " + need) + " after " + t / 1000 + " s"); break; }
+                int pct = openEnded ? (int) Math.min(95, 5 + t * 90 / CAPTURE_MS)
+                        : (int) Math.min(95, 5 + have * 90L / Math.max(1, need));
+                String detail = openEnded
+                        ? String.format(java.util.Locale.ROOT, "Finishing graphics setup: captured %,d runtime shaders", have)
+                        : String.format(java.util.Locale.ROOT, "Finishing graphics setup: %,d of %,d", have, need);
+                p.on(pct, detail);
             }
         } finally {
             endGame();   // also on cancellation, a start failure or timeout
         }
         File error = ShaderCapture.error(dir);
         if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
-        return captured(dir) >= need;
+        return openEnded ? captured(dir) > 0 : captured(dir) >= need;
+    }
+
+    /**
+     * Resets a failed first pass after a successful provisional capture, allowing the full
+     * RomFS split to run again with DM_GLSLC_CAPTURE set. The ordinary shader stage still
+     * enforces its real profile map/facts/pairs guard.
+     */
+    static void rerunForCapture(File work, File jobFile) throws IOException {
+        File od = jobFile.getParentFile();
+        File env = new File(od, "env.txt");
+        String text = env.isFile() ? new String(Files.readAllBytes(env.toPath()), StandardCharsets.UTF_8) : "";
+        Files.write(env.toPath(), withLine(text, ENV + "=" + captureDir(work).getPath()).getBytes(StandardCharsets.UTF_8));
+        try {
+            JSONObject o = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
+            JSONObject steps = o.optJSONObject("steps");
+            if (steps == null) throw new IOException("The provisional capture cannot resume: job.json has no steps: " + jobFile);
+            for (String s : new String[] {"split", "shaders", "pack"}) {
+                JSONObject st = steps.optJSONObject(s);
+                if (st == null) { st = new JSONObject(); steps.put(s, st); }
+                st.put("state", "pending").put("done", 0).put("total", 0).put("stage", "");
+            }
+            o.put("state", "pending").put("step", "split").put("reason", "").put("error", "");
+            o.remove("shaders_missing");
+            o.remove("shaders_failed");
+            o.remove("shader_cache");
+            Files.write(jobFile.toPath(), o.toString(1).getBytes(StandardCharsets.UTF_8));
+        } catch (JSONException e) {
+            throw new IOException("The provisional capture cannot resume: job.json cannot be reset: " + e.getMessage());
+        }
     }
 
     /** Points the packer's tools at the capture folder and sets the job back to its split step, so Prepare resumes it from there */

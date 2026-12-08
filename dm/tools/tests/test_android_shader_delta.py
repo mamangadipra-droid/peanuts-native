@@ -27,6 +27,7 @@ except ImportError:
 
 SRC = REPO / 'android/app/src/main/java/dev/nxnative/android/ShaderLibs.java'
 TEST = REPO / 'android/app/src/jvmtest/java/dev/nxnative/android/ShaderLibsJvmTest.java'
+RUNTIME_MAP = REPO / 'android/app/src/main/java/dev/peanuts/build/RuntimeShaderMap.java'
 VK = delta.VK
 GAME = '040074A01BF12000'
 
@@ -409,7 +410,7 @@ class Launcher(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix='shlibs_'))
-        subprocess.run(['javac', '-Xlint:all', '-Werror', '-d', str(cls.tmp / 'classes'), str(SRC), str(TEST)], check=True, capture_output=True, text=True)
+        subprocess.run(['javac', '-Xlint:all', '-Werror', '-d', str(cls.tmp / 'classes'), str(SRC), str(RUNTIME_MAP), str(TEST)], check=True, capture_output=True, text=True)
 
     @classmethod
     def tearDownClass(cls): shutil.rmtree(cls.tmp, ignore_errors=True)
@@ -497,6 +498,53 @@ class Launcher(unittest.TestCase):
         self.assertTrue((old / 'dmsh_vk.lib').is_file(), 'the older library stays')
         self.assertEqual(self.java('restamp', pack, GAME, cur, abi, f'66d1dd2cd5ff:{o}:{n}'), 'none', 'once only: this version has its library')
         self.assertEqual(self.java('restamp', pack, GAME, cur, abi, ''), 'none')
+
+    def test_lanoire_provisional_profile_guard(self):
+        """Only the explicitly marked L.A. Noire no-map scaffold may accept a dump-derived full-scan map."""
+        d = self.tmp / '0100830004FB6000'; d.mkdir(exist_ok=True)
+        game = d / 'game.tsv'
+        game.write_text('# NOT RELEASE-READY. Experimental only.\n'
+                        'title_id\t0100830004FB6000\n'
+                        'shader_note\tRuntime GLSLC expected; no validated shader map/capture yet\n')
+        self.assertEqual(self.java('provisional', d, '0100830004FB6000'), 'true')
+        self.assertEqual(self.java('provisional', d, '0100000000000000'), 'false', 'other title IDs never enter the provisional path')
+        (d / 'shader_map.tsv').write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n')
+        self.assertEqual(self.java('provisional', d, '0100830004FB6000'), 'false', 'a checked-in map uses strict comparison')
+        (d / 'shader_map.tsv').unlink()
+        game.write_text('title_id\t0100830004FB6000\nshader_note\tRuntime GLSLC expected\n')
+        self.assertEqual(self.java('provisional', d, '0100830004FB6000'), 'false', 'release marker is required')
+        game.write_text('# NOT RELEASE-READY.\ntitle_id\t0100830004FB6000\nshader_note\tNo runtime shader capture\n')
+        self.assertEqual(self.java('provisional', d, '0100830004FB6000'), 'false', 'runtime GLSLC declaration is required')
+
+    def test_lanoire_provisional_empty_first_pass_is_capture_only(self):
+        """The no-map L.A. Noire scaffold may enter capture with no file shaders; normal profiles still fail closed."""
+        d = self.tmp / '0100830004FB6000'; d.mkdir(exist_ok=True)
+        (d / 'game.tsv').write_text('# NOT RELEASE-READY. Experimental only.\n'
+                                    'title_id\t0100830004FB6000\n'
+                                    'shader_note\tRuntime GLSLC expected; no validated shader map/capture yet\n')
+        self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime true',
+                         'the explicitly provisional no-map profile has no trusted key list before capture')
+        (d / 'shader_map.tsv').write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n'
+                                          'vs_0.bin\t0\tvs\t00000000000000aa\t/romfs/static.bin\n')
+        self.assertEqual(self.java('allruntime', d, '0100830004FB6000'), 'allruntime false',
+                         'once an actual map exists, file-backed rows are not treated as runtime-only')
+        (d / 'shader_map.tsv').unlink()
+        (d / 'game.tsv').write_text('title_id\t0100830000000000\n')
+        self.assertEqual(self.java('allruntime', d, '0100000000000000'), 'allruntime false',
+                         'no other title may use the provisional empty-first-pass rule')
+
+    def test_candidate_map_selects_only_glslc_capture_rows(self):
+        """A provisional capture check counts real /glslc_capture/ sources, not the static full-scan rows."""
+        d = self.tmp / 'capture-map'; d.mkdir(exist_ok=True)
+        m = d / 'shader_map.tsv'
+        m.write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n'
+                     'vs_0.bin\t0\tvs\t00000000000000aa\t/romfs/shader.bin\n'
+                     'ps_0.bin\t1\tps\t00000000000000bb\t/glslc_capture/00000000000000bb.glslc\n'
+                     'ps_1.bin\t2\tps\t00000000000000cc\t/glslc_capture/00000000000000cc.glslc\n')
+        self.assertEqual(self.java('capturekeys', m), '00000000000000bb,00000000000000cc')
+        m.write_text('package\tindex\tstage\tdm_ctl_sha16\tsource\n'
+                     'vs_0.bin\t0\tvs\t00000000000000aa\t/romfs/shader.bin\n')
+        self.assertEqual(self.java('capturekeys', m), '')
 
     def test_selection(self):
         """A profile's shader_seen.tsv: its keys that the map has, sorted, each once (the Mac's selected build: grep the keys, comm with the map's column 4)"""

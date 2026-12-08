@@ -372,6 +372,13 @@ _g = dmsh_chain.read_stamp(out).get('game')
 if _g and _g != GAME.id: sys.exit(f'[RED] {out} holds the shader library of game {_g}, not {GAME.id}: give each game its own output directory')
 
 MAP = str(GAME.table('shader_map.tsv')); pc_of, loc = {}, {}
+if not os.path.isfile(MAP):
+    sys.exit(
+        f'[RED] {MAP} is missing: L.A. Noire shader profile is incomplete. '
+        'Vulkan shader building requires a validated shader_map.tsv, shader_facts.tsv, '
+        'and shader_pairs.tsv generated from the exact game split; do not create a blank map. '
+        'Run the supported shader survey/split workflow first.'
+    )
 for ln in open(MAP):
     c = ln.rstrip('\n').split('\t')
     if len(c) > 4 and c[0].endswith('.bin'): pc_of.setdefault(c[3], c[4]); loc.setdefault(c[3], (c[0], int(c[1])))

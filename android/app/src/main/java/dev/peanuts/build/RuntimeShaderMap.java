@@ -16,6 +16,79 @@ import java.util.zip.ZipInputStream;
 public final class RuntimeShaderMap {
     private RuntimeShaderMap() {}
 
+    private static final String PROVISIONAL_TITLE = "0100830004FB6000";
+
+    /**
+     * The one deliberately incomplete profile may use a full-scan shader table from the current dump.
+     * This is not a general missing-map fallback: the title ID, explicit non-release marker and
+     * runtime-GLSLC note must all agree, and a checked-in map always takes the normal strict path.
+     */
+    public static boolean provisionalWithoutMap(File profile, String titleId) {
+        if (profile == null || !PROVISIONAL_TITLE.equalsIgnoreCase(titleId)
+                || !PROVISIONAL_TITLE.equalsIgnoreCase(profile.getName())
+                || new File(profile, "shader_map.tsv").isFile()) return false;
+        File game = new File(profile, "game.tsv");
+        if (!game.isFile()) return false;
+        boolean marker = false, runtime = false;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(game.toPath(), StandardCharsets.UTF_8)) {
+                if (line.startsWith("# NOT RELEASE-READY")) marker = true;
+                String[] c = line.split("\\t", 2);
+                if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
+            }
+        } catch (IOException e) {
+            return false;   // fail closed: an unreadable or incomplete profile is never a provisional shader profile
+        }
+        return marker && runtime;
+    }
+
+    /** Same explicit provisional marker read from the APK's tools.zip/build kit. */
+    public static boolean provisionalRuntimeExpected(InputStream tools, String titleId) throws IOException {
+        if (!PROVISIONAL_TITLE.equalsIgnoreCase(titleId)) return false;
+        String gameName = "dm/games/" + titleId + "/game.tsv";
+        String mapName = "dm/games/" + titleId + "/shader_map.tsv";
+        boolean marker = false, runtime = false, gameFound = false, mapFound = false;
+        try (ZipInputStream zip = new ZipInputStream(tools)) {
+            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                if (mapName.equals(e.getName())) mapFound = true;
+                if (!gameName.equals(e.getName())) continue;
+                gameFound = true;
+                BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.startsWith("# NOT RELEASE-READY")) marker = true;
+                    String[] c = line.split("\\t", 2);
+                    if (c.length == 2 && c[0].trim().equals("shader_note") && c[1].startsWith("Runtime GLSLC expected")) runtime = true;
+                }
+            }
+        }
+        return gameFound && !mapFound && marker && runtime;
+    }
+
+    /** The actual captured GLSLC keys written by shader_split.py into a full-scan candidate map. */
+    public static Set<String> capturedKeys(File map) throws IOException {
+        Set<String> keys = new HashSet<>();
+        if (!map.isFile()) throw new IOException("The provisional shader split has no shader_map.tsv: " + map);
+        try (BufferedReader r = java.nio.file.Files.newBufferedReader(map.toPath(), StandardCharsets.UTF_8)) {
+            for (String line; (line = r.readLine()) != null; ) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] c = line.split("\\t", 6);
+                if (c.length < 5 || !c[0].endsWith(".bin") || !c[4].startsWith("/glslc_capture/")) continue;
+                if (!c[3].matches("(?i)[0-9a-f]{16}")) throw new IOException("Invalid captured GLSLC shader key in " + map);
+                keys.add(c[3].toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        return keys;
+    }
+
+    /** The captured runtime keys which the built library still lacks; a zero count is valid only after the split recorded captured rows. */
+    public static int missingCaptured(File map, String titleId, File library) throws IOException {
+        Set<String> captured = capturedKeys(map);
+        if (captured.isEmpty()) throw new IOException("The provisional full-scan shader table has no captured GLSLC keys: " + map);
+        Set<Long> keys = new HashSet<>();
+        for (String key : captured) keys.add(Long.parseUnsignedLong(key, 16));
+        return missingKeys(keys, titleId, library);
+    }
+
     static boolean compilesAtRunTime(InputStream tools, String titleId) throws IOException {
         return !runtimeKeys(tools, titleId).isEmpty();
     }
@@ -98,7 +171,15 @@ public final class RuntimeShaderMap {
      * one at least. Its game files hold no shader, so the first pass of an on-device build splits none: that pass builds an empty library and Build's capture boot
      * (RuntimeShaders) feeds the second pass (PackService.emptySplit, the shaders step; vk_android_delta.py package_keys). A map with one file-based row is not
      */
+    /** The provisional no-map profile has no expected key list until its first scan/capture.
+     *  Only its explicit marker may enter the capture bootstrap; no other profile can do so. */
+    /** Keep the one-argument entry point used by the app's existing JVM tests and callers. */
     public static boolean allRuntime(File profileMap) throws IOException {
+        return allRuntime(profileMap, false);
+    }
+
+    public static boolean allRuntime(File profileMap, boolean provisionalWithoutMap) throws IOException {
+        if (provisionalWithoutMap && !profileMap.isFile()) return true;
         boolean any = false;
         try (BufferedReader r = java.nio.file.Files.newBufferedReader(profileMap.toPath(), StandardCharsets.UTF_8)) {
             for (String line; (line = r.readLine()) != null; ) {

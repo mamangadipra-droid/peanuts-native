@@ -177,6 +177,40 @@ class Resume(unittest.TestCase):
         with ss.pool(2, None, {}, {}) as ex: again = run(ex, jobs, self.cache('D'))   # the pool's own results were kept too
         self.assertEqual(again, want)
 
+
+    def test_spilled_index_preserves_scan_order_and_merge_rules(self):
+        items = [
+            ('first', {'aa': ('/aoc/first', 'vs', b'ctl1', b'code1', ('sig1', None, True))}, {('v1', 'p1')}, {}),
+            ('second', {'aa': ('/game/second', 'vs', b'ctl2', b'code2', ('sig1', None, True)),
+                        'bb': ('/game/second', 'ps', b'ctl3', b'code3', ('sig2', None, True))},
+             {('v2', 'p2')}, {}),
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            ss._write_split_results(d, items)
+            keys, per_src, pairs = {}, collections.Counter(), set()
+            for rel, uniq, pr, _ in ss._iter_spilled_scan_results(d):
+                pairs |= pr
+                for key, value in uniq.items(): ss._merge_shader_key(keys, per_src, key, value)
+        # Compare the spilled index against the same merge performed directly
+        # from the original in-memory scan results. This preserves the configured
+        # profile grouping and the duplicate-key source-preference behavior.
+        plain_keys, plain_src, plain_pairs = {}, collections.Counter(), set()
+        for rel, uniq, pr, _ in items:
+            plain_pairs |= pr
+            for key, value in uniq.items():
+                ss._merge_shader_key(plain_keys, plain_src, key, value)
+        self.assertEqual(keys, plain_keys)
+        self.assertEqual(per_src, plain_src)
+        self.assertEqual(pairs, plain_pairs)
+        self.assertEqual(set(keys), {'aa', 'bb'})
+        self.assertEqual(keys['aa'][0], '/game/second')
+
+    def test_spilled_index_refuses_corrupt_records(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, '00000000.pkl').write_bytes(b'not a pickle')
+            with self.assertRaises(SystemExit):
+                list(ss._iter_spilled_scan_results(d))
+
     def test_whole_split_resumes_byte_identical(self):
         rom = self.tmp / 'RomFS'; (rom / 'sub').mkdir(parents=True)
         for i in range(40): (rom / f'sub/f{i}.bin').write_bytes(b'no shaders %d' % i)

@@ -38,5 +38,24 @@ class Games(unittest.TestCase):
         self.assertNotIn('\nnxGame=', '\n' + PROPS.read_text(encoding='utf-8'))
 
 
+    def test_l_a_noire_experimental_profile_is_not_in_release_default(self):
+        title = '0100830004FB6000'
+        self.assertNotIn(title, default_games())
+        self.assertNotIn(title, release_titles())
+        profile = REPO / 'dm/games' / title
+        rows = (profile / 'game.tsv').read_text(encoding='utf-8').splitlines()
+        self.assertTrue(any(row.startswith('title_id\t' + title) for row in rows))
+        build_rows = [row.split('\t') for row in rows if row.startswith('build\t')]
+        self.assertEqual(len(build_rows), 1, 'the experimental profile must register exactly its base build')
+        build = build_rows[0]
+        self.assertEqual(build[1:3], ['v0', '0'], 'build row must keep version and display version in separate TSV fields')
+        modules = dict(field.split('=', 1) for field in build[3:] if '=' in field)
+        self.assertEqual(set(modules), {'main', 'rtld', 'sdk', 'subsdk0', 'subsdk1', 'subsdk2'})
+        self.assertEqual(modules['main'], 'ea92897a5be7ae42838b00eeb7a63415')
+        self.assertTrue(all(len(value) == 32 for value in modules.values()), 'every NSO Build ID must be a full 16-byte ID')
+        # An experimental shader_map.tsv is allowed for manual APK trials; release lists remain unchanged.
+        self.assertTrue((profile / 'shader_map.tsv').is_file())
+        self.assertIn('NOT RELEASE-READY', rows[0])
+
 if __name__ == '__main__':
     unittest.main()

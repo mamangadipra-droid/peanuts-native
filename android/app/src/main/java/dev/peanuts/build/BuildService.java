@@ -699,7 +699,40 @@ public final class BuildService extends Service {
             IOException prepareFailed = null;
             try {
                 pack = stepPrepare(r, dump);
-                if (!cancelled) pack = stepRuntimeShaders(r, dump, pack);
+                if (!cancelled) {
+                    try {
+                        File work = Upstream.workOf(dump, r.titleId);
+                        File jobFile = Upstream.jobFileOf(work);
+                        boolean provisionalCapture = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId);
+                        if (provisionalCapture && jobFile.isFile()) {
+                            if (!RuntimeShaders.profileMatchesDump(this, r.titleId, dump, jobFile)) {
+                                throw new IOException("L.A. Noire runtime capture is blocked: the prepared dump does not match the v0 experimental profile. "
+                                        + "Survey all module Build IDs and matching RomFS before capture.");
+                            }
+                            File preparedPack = Upstream.jobPack(Upstream.jobRead(jobFile));
+                            int captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                            if (captured == 0) {
+                                log("runtime shaders: v0 provisional boot capture; collecting actual GLSLC outputs");
+                                new RuntimeShaders(this).capture(r.titleId, work, dump, preparedPack, 0,
+                                        (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail),
+                                        () -> cancelled);
+                                captured = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+                            }
+                            log("runtime shaders: v0 capture files=" + captured);
+                            if (captured > 0) {
+                                RuntimeShaders.rerunForCapture(work, jobFile);
+                                pack = stepPrepare(r, dump);
+                            } else {
+                                throw new IOException("No runtime GLSLC outputs were captured for the v0 dump. The game may compile shaders after input or during gameplay. "
+                                        + Prepare.RETRY_SHARE);
+                            }
+                        } else if (jobFile.isFile()) {
+                            pack = stepRuntimeShaders(r, dump, pack);
+                        }
+                    } catch (ReflectiveOperationException e) {
+                        throw new IOException("Cannot inspect the prepared L.A. Noire v0 job identity: " + e.getMessage(), e);
+                    }
+                }
             } catch (IOException e) {
                 prepareFailed = e;   // the companion is still installed (it goes beside the dump's work folder, which Prepare made): the next Build has only the pack left to do
             }
@@ -1142,19 +1175,29 @@ public final class BuildService extends Service {
             log("runtime shaders: " + e);
             return pack;
         }
-        int need = RuntimeShaders.missing(jobFile);
         if (!jobFile.isFile()) return pack;
+        boolean provisionalRuntime;
+        try { provisionalRuntime = RuntimeShaders.provisionalRuntimeExpected(this, r.titleId); }
+        catch (IOException e) { provisionalRuntime = false; log("runtime shaders: could not read the provisional capture marker (" + e.getMessage() + ")"); }
+        int need = RuntimeShaders.missing(jobFile);
         boolean runtime;
         try { runtime = RuntimeShaders.compilesAtRunTime(this, r.titleId); }
         catch (IOException e) { log("runtime shaders: cannot tell whether " + name + " compiles shaders at run time (" + e.getMessage() + "); no capture"); return pack; }   // an APK without this title's profile: as before the detector, the build goes on
         if (!runtime) { log("runtime shaders: " + need + " missing from the pack of " + name + ", but the title compiles none at run time: nothing to capture"); return pack; }
-        need = Math.max(need, RuntimeShaders.missingInPack(this, r.titleId, pack));
-        if (need <= 0) return pack;
-        log("runtime shaders: " + need + " missing from the pack of " + name + ": capturing");
+        need = Math.max(need, RuntimeShaders.missingInPack(this, r.titleId, pack, work));
+        if (need <= 0 && !provisionalRuntime) return pack;
+        if (provisionalRuntime) log("runtime shaders: no checked-in map yet; collecting boot-time GLSLC outputs for this experimental profile");
+        else log("runtime shaders: " + need + " missing from the pack of " + name + ": capturing");
         int before = RuntimeShaders.captured(RuntimeShaders.captureDir(work));   // captures an earlier build already made
-        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, need, (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail), () -> cancelled);
+        boolean enough = new RuntimeShaders(this).capture(r.titleId, work, dump, pack, provisionalRuntime ? 0 : need,
+                (pct, detail) -> progress("prepare", percent.at(BuildPercent.CAPTURE, pct / 100.0, SystemClock.elapsedRealtime()), detail), () -> cancelled);
         if (cancelled) throw new IOException("Build cancelled.");
-        if (!enough) {
+        if (provisionalRuntime) {
+            int have = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
+            if (have == 0) throw new IOException("Finishing graphics setup could not capture any boot-time GLSLC shaders for this experimental profile. "
+                    + "The game may compile them only after input or during gameplay. " + Prepare.RETRY_SHARE);
+            log("runtime shaders: captured " + have + " boot-time GLSLC output(s); re-running the split and shader build with their actual keys");
+        } else if (!enough) {
             int have = RuntimeShaders.captured(RuntimeShaders.captureDir(work));
             if (have == 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped before it got any of the %,d shaders it needs. ", need) + Prepare.RETRY_SHARE);
             log("runtime shaders: only " + have + " of " + need + " captured; re-running the job with those");
@@ -1163,12 +1206,12 @@ public final class BuildService extends Service {
         progress("prepare", percent.finish(BuildPercent.CAPTURE, SystemClock.elapsedRealtime()), "Finishing graphics setup");
         File rebuilt = stepPrepare(r, dump);
         int left = RuntimeShaders.missing(jobFile);
-        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt);
+        int runtimeLeft = RuntimeShaders.missingInPack(this, r.titleId, rebuilt, work);
         if (runtimeLeft > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d shaders still missing, so some text or graphics may not show. ", runtimeLeft) + Prepare.RETRY_SHARE);
         // Shaders still missing after the capture: when the capture made a difference (fewer missing), or its captures were already there from an earlier
         // build, the rest are not run-time shaders (no game run makes them, as Mario Kart 8 Deluxe's 135 of another version): the pack is kept, with a log
         // line, instead of asking for a Build again that could never get further. Only a capture that changed nothing on its first try is an error.
-        if (left > 0 && (left < need || before >= need)) { log("runtime shaders: " + left + " of " + name + "'s shaders are still missing after the capture; they are not made at run time, the pack is kept"); return rebuilt; }
+        if (!provisionalRuntime && left > 0 && (left < need || before >= need)) { log("runtime shaders: " + left + " of " + name + "'s shaders are still missing after the capture; they are not made at run time, the pack is kept"); return rebuilt; }
         if (left > 0) throw new IOException(String.format(Locale.ROOT, "Finishing graphics setup stopped with %,d shaders still missing, so some text or graphics may not show. ", left) + Prepare.RETRY_SHARE);
         return rebuilt;
     }

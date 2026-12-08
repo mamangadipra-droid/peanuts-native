@@ -1,243 +1,42 @@
 # L.A. Noire — profile research notes
 
-Status: research only; not yet a supported or launch-tested Peanuts Native profile.
+## Experimental shader table and package assets (2026-12-08)
 
-## Identity from supplied ExeFS
+The full native shader table supplied for experimental testing is stored as:
+- `shader_map.tsv.gz` — compressed copy of the original 483,260-byte TSV.
+- Decompressed SHA-256: `d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299`.
+- Decompressed line count: 4,489 including the 3-line header; 4,486 shader entries.
+- Stages: 920 vertex and 3,566 pixel.
+- The original table and four package BINs were byte-level checked: every package/index key matches its native package record. This is internal consistency, not proof of exact RomFS build provenance.
 
-- ACI0 program ID: `0100830004FB6000`
-- ExeFS files supplied: `main`, `main.npdm`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, `subsdk2`
-- `main` format: NSO0
-- Main NSO build ID: `ea92897a5be7ae42838b00eeb7a63415` (remaining bytes in the 32-byte field are zero)
+The four package assets are tracked in this profile:
+- `ps_final.bin`: 3,561 map rows; 16,845,552 bytes.
+- `ps_main.bin`: 5 map rows; 26,160 bytes.
+- `vs_final.bin`: 919 map rows; 5,624,592 bytes.
+- `vs_main.bin`: 1 map row; 2,672 bytes.
 
-## Still required before a real profile can be authored
+The dedicated experimental APK workflow (run `48110682696`, 2026-12-08) verified all 4,486 map rows, all four non-empty package files and contiguous indexes; built the on-device packer stage; completed the Gradle APK build; verified the APK v2 signature; and uploaded artifact `la-noire-experimental-debug-apk` (artifact `16189554463`). This validates build/package assembly, not Prepare or game execution.
 
-- Confirm base-game version and any intended update version from the user's own installed content metadata (for example Control NCA / application metadata).
-- RomFS inventory, to identify the correct marker, archive formats, shader data and required package assets.
-- Runtime/build testing on device to determine memory settings, module list, shader behavior and launch stability.
-- Generate and validate the profile package using the repository's normal profile tooling.
+## Identity and runtime limitations
 
-ExeFS alone identifies the executable build and modules; it does not establish RomFS paths, shader coverage, memory requirements, or successful runtime compatibility. Do not add this title to `peanuts/release-titles.txt` or the public supported-games catalog until a complete profile is available and tested.
+This profile remains experimental and not release-ready. Keep title `0100830004FB6000` excluded from `peanuts/release-titles.txt` and public supported-game claims. The six supplied v0 ExeFS Build IDs are recorded in `game.tsv`, but the exact RomFS provenance of the native shader inputs is not independently proven. Device Prepare, game launch, menu, gameplay, and real runtime GLSLC capture have not yet been demonstrated by this integration.
 
-## RomFS inventory observed from the supplied dump
+The two padding-pair rows and comment-only facts file are retained exactly as supplied; no shader facts or pipeline pairings are inferred.
 
-The user supplied screenshots of the RomFS root and `nx` directory. The root contains `nx` (79 items) and `version.txt` (71 bytes). The visible `version.txt` contents are:
+## On-device Prepare result (2026-12-09)
 
-```
-Date=20170916
-Branch=LAN_NX_Stable
-Code=ac981736
-Data=13819
-Patch=0
-```
+The user supplied build log `build-log-0100830004FB6000-20261209-003547-7349f565f8da42fc8548628f383cfee1.zip` from experimental APK `0.1-bringup`, installed on vivo I2508 / Android 17 (API 37). The failure is at the shader stage (Prepare reached 92%; 80/80 RomFS files enumerated), not in rewrite:
+- Rewrite completed all 1,000/1,000 code units with exit code 0.
+- The splitter found only six shaders from ExeFS main (5 pixel, 1 vertex).
+- No runtime GLSLC output was present at `base/glslc_capture`; the log explicitly reports that runtime-compiled shaders will have no translation.
+- The full scan marked 11 large `.big.nx` files unreadable because this code path only performs a raw memory-mapped signature scan and does not decode archive members. The affected files include `audio.big.nx`, `cases_1_1.big.nx`, `da.big.nx`, `dlc.dlc1.big.nx`, `moviesfirstchunk.big.nx`, `populated.bd.big.nx`, `populated.lowlodenv.big.nx`, `populated.navmesh.dev.big.nx`, `props.big.nx`, `props.high.big.nx`, and `reftextures_populated.big.nx`.
+- This message is a decoder-coverage limitation, not evidence that the dump bytes are damaged. Do not instruct the user to redump based only on this error.
+- The retry repeated successful code rewrite and again failed at shader scan for the same archive-reader limitation.
 
-Observed archive families in `nx` include `animationsets.big.nx`, `audio.big.nx`, `cases.big.nx`, `cases_1_1.big.nx`, `characters.big.nx`, `da.big.nx`, `dlc.*.big.nx`, `moviesfirstchunk.big.nx`, `out.wad.nx`, `populated.bd.big.nx`, `populated.lowlodenv.big.nx`, `populated.metasection.bd.big.nx`, `populated.navmesh.dev.big.nx`, `populated.roads.uber.dev.big.nx`, `props.big.nx`, `props.high.big.nx`, `reftextures_*.big.nx`, `shopfronts.big.nx`, `ui_streamed_textures.big.nx`, and `vehicles.big.nx`.
+Next engineering gates:
+1. Implement and test a read-only decoder for the actual L.A. Noire BIG.NX/member/chunkpack formats, starting with the verified sidecar/offset evidence and maintaining strict bounds checks. A raw signature hit is not a validated shader record.
+2. Connect the recovered archive shader sources to the 4,486-row map and four package assets; establish exact matching base v0 RomFS + ExeFS provenance.
+3. Add a research-only/manual runtime GLSLC capture path or otherwise produce the required validated capture outputs; do not silently omit runtime shaders.
+4. Re-run the dedicated Android APK workflow, then test Prepare, launch, menu and gameplay on device.
 
-The supplied `audio.big.nx.marker` was 8 bytes (`0bd5c42e43ca1700`); its offsets text was approximately 573 KB and contained audio chunk paths. The supplied `populated.bd.big.nx.marker` was 8 bytes (`4ed2ff0087d21700`); its offsets text was approximately 1.02 MiB and contained thousands of graphics2, physics, and scenecell entries. This confirms the presence of offset/marker metadata for these archives, not shader-cache coverage or successful execution.
-
-## Supplied GLSL inventory status (2026-12-07)
-
-A prior research note referenced `la_noire_glsl_inventory.tsv` and summarized 23 rows (4 labelled `vertex`, 19 labelled `unknown`). That TSV is not present in this PR branch, so its rows and hashes cannot be independently inspected or reproduced from the repository state reviewed here. Treat those counts as unverified notes pending the actual TSV and original shader files. No source paths or shader source bytes are currently available in this repository branch. Do not infer that unknown entries are fragment shaders or fabricate `shader_map.tsv` rows.
-
-## Remaining validation
-
-- Confirm base-game and update version from installed application metadata; the PR's `1.0.0`/build identity must not be inferred from the RomFS date string alone.
-- Confirm the RomFS and ExeFS belong to the same title/update build.
-- Obtain the original 23 shader source files or the source archive/path mapping, preserving file names and bytes; recompute each size and SHA-256 and classify all stages.
-- Determine the shader format/API and generate the profile's shader tables using repository tooling, not by hand from the inventory.
-- Run on the target Peanuts Native build and record launch/menu/gameplay behavior and logs.
-- Determine memory/runtime settings empirically.
-- Generate and validate a real profile only after build identity and runtime results are established.
-
-## Repository profile workflow discovered
-
-The repository's documented new-title path is the automated survey in `scripts/build_ipa_from_nsp.py`. For a title without a registered `dm/games/<title ID>/game.tsv`, it writes a `<title ID>_survey/survey.md` report rather than building a supported pack. That report is intended to record module build IDs, SDK/engine/API markers, a RomFS file manifest, imports, instruction census, and provisional profile-key guesses.
-
-The dump structure expected by the tool is a versioned folder with `base/` and optional `updates/<decimal version>/`, each containing `exefs/`, `romfs/`, and, in the console layout, `control/control.nacp`. The update's RomFS is the patched tree as the game sees it. The current phone screenshots and selected marker/offset files provide useful inventory evidence, but not the full manifest and module survey needed to build a valid shader/profile package.
-
-## Next reproducible step
-
-Run the survey-only path on a structured dump of the user's own game, keeping base and update versions distinct where available. Then preserve the 23 shader source files and their mapping to the original RomFS/archive locations. Do not add this title to the public game list or create a runnable profile until the survey, shader extraction, profile validation, and device launch tests all pass.
-
-## ExeFS inventory confirmed from user screenshot (2026-12-06)
-
-The user supplied a screenshot of the extracted `exefs` directory for title ID `0100830004FB6000`. The visible entries and displayed sizes were:
-
-| File | Displayed size |
-| --- | ---: |
-| `main` | 13.60 MB |
-| `main.npdm` | 1.44 KB |
-| `rtld` | 12.73 KB |
-| `sdk` | 2.89 MB |
-| `subsdk0` | 5.78 MB |
-| `subsdk1` | 769.24 KB |
-| `subsdk2` | 66.25 KB |
-
-This matches the previously recorded ExeFS filename inventory. The screenshot verifies the visible filenames and approximate file-manager sizes only; it does not provide the module bytes, hashes, SDK/API classification, shader source code, or build identity for every module. No shader extraction or runtime compatibility is established by this screenshot.
-
-## Current user-provided RomFS and ExeFS evidence boundary
-
-Screenshots show the user's extracted path ending in `romfs/final/nx` with archive families and companion `.marker` / `.offsets.txt` files, and the ExeFS directory listed above. The screenshots are directory listings, not archive contents. They do not establish which archive, if any, contains the 23 shader entries in the supplied TSV. Do not infer shader locations from archive names or sizes. The next reproducible step is to run the repository's survey/extraction tooling against the complete structured dump and inspect actual archive contents and module data; preserve the original files unchanged.
-
-
-## Additional archive and graphics-index investigation (2026-12-07)
-
-The user supplied Termux screenshots from their extracted RomFS at `romfs/final/nx`. The observations below are limited to the displayed commands and output; the archive bytes are not present in this repository and have not been independently parsed here.
-
-### ExeFS and engine/API markers
-
-- The user displayed an NSO Build ID for `main`: `ea92897a5be7ae42838b00eeb7a63415` (the rest of the 32-byte field was zero-filled).
-- ExeFS entries displayed: `main`, `main.npdm`, `rtld`, `sdk`, `subsdk0`, `subsdk1`, `subsdk2`.
-- String searches in `main` displayed Nintendo NVN/Nintendo SDK and renderer configuration terms. A search in `subsdk0` displayed GLSL compiler / GLSL-related terms. These strings show API/compiler-related markers in the binaries; they are not standalone shader source or proof of a Peanuts Native shader profile.
-
-### Archive table validation
-
-- `props.big.nx` size displayed: 490,363,732 bytes; final little-endian 32-bit table pointer displayed: `0x1b604`.
-- Its offsets text was parsed with a regex into 5,606 path entries. The first eight records were checked against the binary table: all eight computed data offsets matched their decimal offsets in the index and all displayed ranges passed the bounds check.
-- The first eight examples included plant, game-menu, telegraph-pole, construction, neon, and barrier `.chunk.nx` assets. This validates only those first eight records and the tested table interpretation for this archive.
-- A 32-byte read at offset 772,736 for `times_sign02.normal_lod.chunk.nx` began `74744d23...`; a 64-byte read at offset zero also began `74744d23...`. This is a recurring prefix in the sampled chunk data, but the internal format/compression has not been identified.
-
-### RefTextures paths observed
-
-The user found these companion indexes: `reftextures_populated.big.nx.offsets.txt`, `reftextures_characters.big.nx.offsets.txt`, and `ui_streamed_textures.big.nx.offsets.txt`.
-
-The `reftextures_populated` index visibly maps source `.chunkpack.nx` entries to destination texture `.chunk.nx` paths. Three displayed environmental FX mappings were:
-
-| Displayed decimal offset | Source member | Destination path |
-| ---: | --- | --- |
-| 667616 | `.../fx/environmental/water_simulation.chunkpack.nx` | `textures/fx/environmental/water_simulation.chunk.nx` |
-| 1572736 | `.../fx/environmental/mirror_reflection.chunkpack.nx` | `textures/fx/environmental/mirror_reflection.chunk.nx` |
-| 1572768 | `.../fx/environmental/cubemap_highlights.chunkpack.nx` | `textures/fx/environmental/cubemap_highlights.chunk.nx` |
-
-A search of `reftextures_populated.big.nx.offsets.txt` for those names found the entries above. An attempted binary-table validation for this archive returned 9,641 text entries and trailer value `0xC`, then failed with a short-read error. Therefore the props-specific table calculation must not be reused for RefTextures until its format is independently understood. These three paths are text-index findings only; they are not yet confirmed binary member records or shader assets.
-
-A search of `characters.big.nx.offsets.txt` for `shader|vertex|fragment|glsl|spirv|spv` yielded no matches. A search for `material|texture|render|effect|shader|fx` in that character index also yielded no matches. Searches of `props.big.nx.offsets.txt` found many `.normal_lod.chunk.nx` object assets and one displayed `manhole_fx.normal_lod.chunk.nx` entry. These filename searches do not establish shader absence or presence inside payloads.
-
-### Upstream archive format notes
-
-The LANoireNX README describes `bignx.unpack.py` / `bignx.pack.py` for selected L.A. Noire Switch `.big.nx` archives and their matching offsets files. It states those scripts were written for Python 2 and NumPy, with Python 3 untested; the unpacker writes extracted member files. The README also describes textures as swizzled and references `.nxtex` headers, DDS, BGRA8, DXT5, and DXT1. This is external format guidance, not proof that these formats or shader binaries were extracted from this user's files.
-
-### Current conclusion and next requirements
-
-The user-provided evidence supports: (1) the presence of NVN/GLSL-related strings in ExeFS modules; (2) a successfully cross-checked first-eight-member table/index mapping for `props.big.nx`; and (3) visible texture/FX path references in the RefTextures text index. It does **not** yet establish that any shader bytecode was extracted, that the RefTextures binary table was parsed, that the sampled `.chunk.nx` prefix identifies a specific codec, or that L.A. Noire launches or renders correctly in Peanuts Native.
-
-Next required local evidence: inspect the RefTextures index/record format with a dedicated bounds-checked read-only parser; inspect one mapped texture member and identify its real payload/header/codec; locate and preserve actual shader bytes and source paths if present; rerun the repository's structured game survey with base/update metadata; then build and test a profile on the user's Android device. Do not add L.A. Noire to the supported catalog or claim shader support before those steps pass.
-
-
-## Android / Termux RomFS inventory helper
-
-A read-only helper is available at `scripts/la_noire_romfs_inventory.py`. It reads the extracted RomFS tree and prints one consolidated report. It does not extract or modify game files.
-
-From a full repository checkout in Termux, run:
-
-```sh
-python3 scripts/la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs"
-```
-
-If the repository checkout is not complete, download the raw helper directly from this branch and run it:
-
-```sh
-curl -L 'https://raw.githubusercontent.com/mamangadipra-droid/peanuts-native/research/la-noire-shader-inventory/scripts/la_noire_romfs_inventory.py' -o la_noire_romfs_inventory.py
-python3 la_noire_romfs_inventory.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs"
-```
-
-The single output contains the total file count and byte size, top-level directory totals, extension histogram, known top-level header signatures, and candidate paths whose names mention shader/GLSL/SPIR-V. This is a path/header inventory only. It cannot see shader data hidden inside proprietary archives and cannot prove shaders are absent. Keep the output local until you choose to share it; no game data is uploaded by this script.
-
-The official survey tool is separate and expects a structured dump layout such as `base/exefs` and `base/romfs`, with optional `updates/<version>/exefs` and `updates/<version>/romfs`. The currently confirmed phone path has `exefs/` and `romfs/` directly under the title folder; do not run the official survey against that path until the layout is wrapped in a `base/` folder (or the packer is deliberately updated to accept the flat layout). No changes to the official packer are made here.
-
-## Conservative .big.nx shader-signature scan
-
-A second read-only helper is available at `scripts/la_noire_big_nx_shader_scan.py`. It scans indexed offsets in extracted `.big.nx` archives and reports only known signatures: GLSLC output magic, BNSH, BAHS, and SPIR-V. It does not unpack members, infer shader stages, or create shader-map rows.
-
-Run once against the directory containing extracted `.big.nx` archives and matching `.offsets.txt` indexes:
-
-```sh
-python3 scripts/la_noire_big_nx_shader_scan.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx"
-```
-
-For a partial Termux checkout, download the script from this branch:
-
-```sh
-curl -L 'https://raw.githubusercontent.com/mamangadipra-droid/peanuts-native/research/la-noire-shader-inventory/scripts/la_noire_big_nx_shader_scan.py' -o la_noire_big_nx_shader_scan.py
-python3 la_noire_big_nx_shader_scan.py "$HOME/storage/shared/Download/L.A. Noire [0100830004FB6000]/romfs/nx"
-```
-
-The scanner is intentionally conservative. It reads up to 4 MiB from each indexed offset, which may include adjacent packed records; a signature hit is a candidate, not proof that the member itself is a shader. A no-hit result also does not prove the archives contain no shaders. It does not recognize or decode the proprietary `.chunk.nx` / `.chunkpack.nx` payload format.
-
-### Evidence boundary
-
-- Confirmed: L.A. Noire's `main` has 22 complete embedded GLSL strings and imports `glslcCompile`; `subsdk0` exports the GLSLC interface. This is a strong signal that some shaders are compiled at runtime.
-- Confirmed in supplied RomFS index observations: `props.big.nx` has an offsets text file whose first eight sampled entries were matched to binary offsets; some RefTextures paths refer to environmental FX texture chunkpacks.
-- Not confirmed: any shader bytecode or GLSLC output in a `.big.nx` archive, any BNSH/BAHS shader package, or the proprietary chunk payload codec.
-- Next interpretation: if the scan finds GLSLC signatures, validate each output with repository `glslc_layout` / `glslc_shaders` checks and preserve exact archive/member offset. If it finds none, runtime `glslcCompile` capture remains the primary hypothesis; runtime capture outputs will still be needed for shaders compiled during gameplay.
-
-## Populated archive chunk-header observations (2026-12-07)
-
-The user ran a bounded read-only Termux probe against five indexed offsets in `final/nx/populated.bd.big.nx`:
-
-| Offset | First four bytes | Next little-endian u32 |
-| ---: | --- | ---: |
-| 0 | `70 74 4d 23` (`ptM#`) | 7 |
-| 2,490,368 | `70 74 4d 23` (`ptM#`) | 7 |
-| 2,559,840 | `70 74 4d 23` (`ptM#`) | 7 |
-| 3,047,424 | `70 74 4d 23` (`ptM#`) | 7 |
-| 3,965,920 | `70 74 4d 23` (`ptM#`) | 7 |
-
-Each sample's byte 8 onward differs, but all five start with the same four-byte prefix and little-endian value 7 at offset +4. This is a repeatable chunk-level header observation, not an identified standard compression magic or shader signature. No format name, field meanings, compression algorithm, or decompressed length should be inferred from these samples alone.
-
-The sampled offsets are from rows labelled as graphics `.pvscell.chunk.nx` members in `populated.bd.big.nx.offsets.txt`; several rows also name an outer `.env.chunkpack.nx` container. The 64-byte samples are at the member offsets only; they do not establish whether the bytes are uncompressed data or a nested packed record.
-
-A repository code search for the ASCII marker `ptM#`, its hex form `74744d23`, and the path terms `graphics.pvscell.chunk.nx` / `pvscell` returned no matches on the indexed code search. Thus the magic is not currently documented in this repository branch. Next work should inspect additional controlled header fields and locate a reliable format definition or corroborating parser before implementing a decoder. Avoid guessing LZ4/zstd/zlib or writing decompression based only on these bytes.
-
-## Additional ExeFS GLSLC / NVN string observations (2026-12-07)
-
-The user ran the following read-only string searches on the supplied extracted ExeFS files:
-
-- `main`: `strings | grep -Ei 'glslc|shader|nvn|spir.?v'` returned multiple GLSLC/NVN-related entries, including a build-path string ending in `/glslc.nss`, `_Z13GLSLCAllocatemms`, and several NVN-related strings.
-- `subsdk0`: returned `glslc`, `glslcCompilePreSpecialize`, `shaderType: vertex`, `SPIR-V`, `GLSLC build version`, and related compiler messages.
-- `subsdk1`: returned NVN-related strings including `nvnBootstrapLoad`, `ShaderCacheInitSize`, and `SDK_NVN-1_3_1-Release`.
-- `subsdk2`: no matching lines were shown in the user's output.
-- A narrower earlier `grep -a -o 'glslcCompile' main` returned 0, while `subsdk0` returned `glslc` and `glslcCompilePreSpecialize`. These results are compatible: the exact literal `glslcCompile` was not printed from `main`, while broader strings do show a GLSLC/NVN implementation and an allocation symbol.
-
-Interpretation boundary: the evidence confirms GLSLC/NVN-related strings and compiler implementation markers in the supplied ExeFS. It does **not** by itself prove the game calls the host hook symbol `glslcCompile`, identify a usable call site, establish any shader output was captured, or establish a shader map. `glslcCompilePreSpecialize` is a distinct symbol and must not be renamed or assumed equivalent to `glslcCompile`.
-
-The Android runtime-capture path found in the feature branch `feature/la-noire-glslc-capture-android` only attempts capture when the packaged profile `shader_map.tsv` contains rows whose source column begins `/glslc_capture/`. This research branch still has no validated L.A. Noire `game.tsv` / `shader_map.tsv` profile. Do not switch on runtime capture by inventing such rows. The next technical step is to locate the call path or import/relocation relationship for `glslcCompilePreSpecialize` / GLSLC interface in `main` and `subsdk0`, then determine the actual host HLE interface and validate it in a controlled build.
-
-## GLSLC dynamic-symbol analysis requirement (2026-12-07)
-
-The shader splitter's runtime capture detection is stricter than a string search. In `shader_split.py`, `glslc_module(exefs)` scans dynamic symbols in the profile's listed ExeFS modules and requires a module that **defines** the exact symbol `glslcCompile`; its runtime source handling also requires that `main` **imports** `glslcCompile`. It does not accept `glslcCompilePreSpecialize` as an alias. The capture hook in `dm/host/hle_glslc.c` is an HLE override for exact `glslcCompile` relocations.
-
-The user's `strings` output shows GLSLC compiler markers in `main` and `subsdk0`, including `_Z13GLSLCAllocatemms` in `main` and `glslcCompilePreSpecialize` in `subsdk0`. However, strings are not the dynamic-symbol table. The exact-symbol grep in `main` returned zero, which is also not a sufficient dynamic-symbol test.
-
-**Next verification must be based on NSO dynamic symbols/relocations**, using the repository's `dm/tools/nso_syms.py` or the shader splitter's own `main_imports()` / `glslc_module()` logic on the user's actual `main` and ExeFS module files. The required evidence is:
-1. Does `main` have an undefined/imported dynamic symbol exactly named `glslcCompile`?
-2. Does any loaded ExeFS module define that exact symbol?
-3. If not, identify whether the game's GLSLC route is through another exported entry point (for example `glslcCompilePreSpecialize`) and only add a separate HLE capture hook after the ABI and output object layout are confirmed from symbol/relocation or disassembly evidence.
-
-Until those answers are known, do not mark L.A. Noire as a runtime-capture profile, do not add `/glslc_capture/` rows, and do not alter `hle_glslc.c` to intercept a similarly named function speculatively.
-
-## Dynamic-symbol probe result from the user's Termux run (2026-12-07)
-
-The user ran `scripts/la_noire_glslc_symbol_probe.py` on the actual extracted ExeFS. Output established:
-
-- `MAIN_IMPORTS_glslcCompile YES`
-- `MODULE_DEFINE	subsdk0	glslcCompile	bind=1`
-- `MODULE_DEFINES_glslcCompile subsdk0`
-- `MAIN_IMPORTS_glslcCompilePreSpecialize NO`
-- `MODULE_DEFINES_glslcCompilePreSpecialize NONE`
-
-The `main.npdm` entry was correctly skipped as non-NSO metadata (`META`), not a failure for the game module checks.
-
-This closes the dynamic-symbol question: L.A. Noire `main` imports the exact `glslcCompile` symbol and `subsdk0` defines it. Therefore the GLSLC runtime-capture route used by the host is technically applicable to this executable build. The earlier raw `strings` output was inconclusive, and `glslcCompilePreSpecialize` is not needed for this route.
-
-**Host hook status:** the user's probe printed `HOST_HOOK_glslcCompile NO` and `HOST_HOOK_glslcCompile_FORCED NO`. The research branch does not currently contain `dm/host/hle_glslc.c`; the Android feature branch does. The next implementation step is to port the exact `HLE_FORCE("glslcCompile", ...)` wrapper and capture writer from `feature/la-noire-glslc-capture-android` into the active build branch that produces the APK, then verify the actual APK includes it. Do not infer that the user's installed APK already contains the hook.
-
-Before enabling automatic Build-time capture, still determine how the current profile's shader map represents runtime capture and ensure the APK includes the Build/RuntimeShaders integration. Do not fabricate map rows. The dynamic-symbol result proves the host hook can intercept the import, not that the APK is already wired or a capture has run.
-
-## Runtime GLSLC capture hook staged in research branch (2026-12-07)
-
-The exact dynamic-symbol probe against the user's ExeFS returned `main imports glslcCompile = YES` and `subsdk0 defines glslcCompile = YES`. The existing research branch already contained `dm/host/hle_glslc.c`; it wraps the exact `glslcCompile` symbol and, when `DM_GLSLC_CAPTURE` is set, writes successful GLSLC output records (magic `0x19866891`, length at +0x44).
-
-The hook source has been annotated with the L.A. Noire symbol evidence. The `dm/host/Makefile` includes `$(wildcard hle_*.c)`, so `hle_glslc.c` is included without changing the source list. This is a host-side hook only. It does not establish that a generated APK contains it, that the user has installed such an APK, or that a capture has been performed. The automatic Build-time capture flow and a valid shader map remain separate requirements; do not create fake runtime shader-map rows.
-
-Next validation: build the project through its real build pipeline, confirm the host hook is compiled into the APK, run L.A. Noire in a controlled session, and verify both the log line indicating saved runtime GLSLC output and actual valid `.glslc` files before passing them to `shader_split.py`.
-
+Keep the title experimental and PR #20 in draft. Do not claim compatibility or merge to main until archive shader coverage and device testing pass.

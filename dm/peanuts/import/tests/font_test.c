@@ -29,6 +29,18 @@ static void font_nca(const FxKeys *keys, uint64_t title, int generation, const c
     fx_write(path, out.p, out.n); free(out.p); free(n.sec[0].body.p);
 }
 
+static void font_nca_nested(const FxKeys *keys, uint64_t title, const char *path) {
+    uint8_t font[16] = {0}; fx_w32(font, 0x18029a7f); fx_w32(font + 4, 8); memcpy(font + 8, "nestedok", 8);
+    for (size_t i = 0; i < sizeof font; i += 4) { uint32_t word; memcpy(&word, font + i, 4); fx_w32(font + i, word ^ 0x06186249u); }
+    FxFile file = { .path = "nintendo_std.bfttf", .size = sizeof font, .data = font };
+    FxNca n = { .content_type = 3, .title_id = title };
+    fx_fill(n.key, sizeof n.key);
+    n.sec[0].present = 1; n.sec[0].fs_type = NX_FS_ROMFS; n.sec[0].crypt = 3;
+    fx_romfs(&file, 1, &n.sec[0].body);
+    FxBuf out = {0}; fx_nca(keys, &n, &out);
+    fx_write(path, out.p, out.n); free(out.p); free(n.sec[0].body.p);
+}
+
 int main(void) {
     char tmp[384]; const char *temp = getenv("TMPDIR");
     snprintf(tmp, sizeof tmp, "%s/nximport-font-XXXXXX", temp && *temp ? temp : "/tmp"); CHECK(mkdtemp(tmp));
@@ -39,6 +51,31 @@ int main(void) {
     snprintf(standard, sizeof standard, "%s/firmware/standard.nca", tmp);
     snprintf(extended, sizeof extended, "%s/firmware/extended.nca", tmp);
     FxKeys keys; fx_keys_make(&keys, keys_path); CHECK(!nximport_keys(keys_path));
+    // Standard extracted firmware layout: create every parent directory first.
+    char contents[512], registered[560], content_std[640], content_ext[640];
+    char dir_std[680], dir_ext[680], stdnested[720], extnested[720];
+    snprintf(contents, sizeof contents, "%s/firmware/Contents", tmp);
+    snprintf(registered, sizeof registered, "%s/registered", contents);
+    snprintf(content_std, sizeof content_std, "%s/0100000000000811ABCDEF0123456789", registered);
+    snprintf(content_ext, sizeof content_ext, "%s/0100000000000810ABCDEF0123456789", registered);
+    snprintf(dir_std, sizeof dir_std, "%s/01", content_std);
+    snprintf(dir_ext, sizeof dir_ext, "%s/01", content_ext);
+    snprintf(stdnested, sizeof stdnested, "%s/00", dir_std);
+    snprintf(extnested, sizeof extnested, "%s/00", dir_ext);
+    CHECK(!mkdir(contents, 0700)); CHECK(!mkdir(registered, 0700));
+    CHECK(!mkdir(content_std, 0700)); CHECK(!mkdir(content_ext, 0700));
+    CHECK(!mkdir(dir_std, 0700)); CHECK(!mkdir(dir_ext, 0700));
+    font_nca_nested(&keys, 0x0100000000000811ull, stdnested);
+    font_nca_nested(&keys, 0x0100000000000810ull, extnested);
+    CHECK(!nximport_firmware_fonts(source, output));
+    char result_nested[512]; snprintf(result_nested, sizeof result_nested, "%s/fonts/standard.ttf", tmp);
+    uint8_t nested_bytes[8]; FILE *nested_file = fopen(result_nested, "rb"); CHECK(nested_file);
+    CHECK(fread(nested_bytes, 1, 8, nested_file) == 8); fclose(nested_file);
+    CHECK(!memcmp(nested_bytes, "nestedok", 8));
+    CHECK(!unlink(stdnested)); CHECK(!unlink(extnested));
+    CHECK(!rmdir(dir_std)); CHECK(!rmdir(dir_ext));
+    CHECK(!rmdir(content_std)); CHECK(!rmdir(content_ext)); CHECK(!rmdir(registered));
+
     font_nca(&keys, 0x0100000000000811ull, 0, standard);
     font_nca(&keys, 0x0100000000000810ull, 0, extended);
     CHECK(!nximport_firmware_fonts(source, output));
@@ -80,6 +117,10 @@ int main(void) {
     CHECK(strstr(nximport_last_error(), "not found among"));
     CHECK(!unlink(standard)); CHECK(!unlink(result));
     snprintf(result, sizeof result, "%s/fonts/nintendo_ext.ttf", tmp); CHECK(!unlink(result));
-    CHECK(!unlink(keys_path)); CHECK(!rmdir(source)); CHECK(!rmdir(output)); CHECK(!rmdir(tmp));
+    CHECK(!unlink(keys_path));
+    // A rejected firmware import leaves this empty staging directory in place.
+    char contents_left[512]; snprintf(contents_left, sizeof contents_left, "%s/Contents", source);
+    CHECK(!rmdir(contents_left));
+    CHECK(!rmdir(source)); CHECK(!rmdir(output)); CHECK(!rmdir(tmp));
     puts("font_test: passed"); return 0;
 }

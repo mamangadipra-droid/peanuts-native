@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -20,6 +21,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Settings › Library (SPEC.md), the first section of Banana's Settings: every folder the app uses (LibraryFolders: the game folders, the update and DLC folders,
@@ -463,22 +465,138 @@ public final class LibrarySettings {
             if (GameSheet.current != null) GameSheet.current.picked(request, new File(p));
             return true;
         }
+        // OEM file pickers do not all return a standard DocumentsProvider tree URI.
+        // A native filesystem path is still the fastest route when available. Otherwise copy
+        // through ContentResolver using the URI grant instead of relying on provider tree APIs.
+        if (request == REQ_FIRMWARE) {
+            String local = Upstream.treeToPath(u);
+            if (local != null && new File(local).isDirectory()) {
+                PeanutsPrefs.firmwareDir(a, local);
+                extractFonts(a, local, null);
+                refreshRows();
+                Library.changed(a);
+                return true;
+            }
+            if (isFirmwareZip(a, u)) {
+                pickedFirmwareZip(a, u);
+                return true;
+            }
+            if (!DocumentsContract.isTreeUri(u)) {
+                String documentPath = Upstream.documentToPath(u);
+                if (documentPath != null && new File(documentPath).isFile()) {
+                    error(a, "You selected a file, not a firmware folder. Choose the firmware .zip, or use the folder picker and select the firmware folder.");
+                } else {
+                    error(a, "This file picker did not grant access to a readable firmware folder. Open the system Files app and choose the firmware folder, or select its .zip file.");
+                }
+                return true;
+            }
+            final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            if ((flags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                    && (flags & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+                try { a.getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch (SecurityException ignored) { /* temporary grant may remain valid for this import */ }
+            }
+            fontsState = "Copying firmware folder…";
+            refreshRows();
+            new Thread(() -> copyFirmwareUri(a, u), "peanuts-firmware-uri-copy").start();
+            return true;
+        }
         String p = Upstream.treeToPath(u);
         if (p == null) { error(a, "That folder is not on the phone's storage (a cloud provider, say). Pick one on the phone or its SD card."); return true; }
-        switch (request) {
-            case REQ_FIRMWARE:
-                PeanutsPrefs.firmwareDir(a, p);
-                // The importer opens the folder by its path, which needs All files access. Without it the read failed here, the dialog below asked for the
-                // access, and nothing read the firmware again once it was given: the row stayed at "not added" (GitHub issue #42). The read now waits for it
-                if (Environment.isExternalStorageManager()) extractFonts(a, p, null);
-                else { firmwareTried = null; fontsState = "Waiting for file access: allow All files access for the app, and the firmware is read."; }
-                break;
-            default: return true;
-        }
-        if (!Environment.isExternalStorageManager()) askAccess(a, "The app needs All files access to read " + p + ". Allow it, then come back.");
-        refreshRows();
-        Library.changed(a);
         return true;
+    }
+
+    private static boolean isFirmwareZip(Activity a, Uri u) {
+        String name = displayName(a, u);
+        String mime = null;
+        try { mime = a.getContentResolver().getType(u); }
+        catch (RuntimeException ignored) { /* document provider may omit MIME metadata */ }
+        return (name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))
+                || (mime != null && (mime.equalsIgnoreCase("application/zip")
+                || mime.equalsIgnoreCase("application/x-zip-compressed")
+                || mime.equalsIgnoreCase("application/x-zip")));
+    }
+
+    /** Copies an OEM-selected firmware folder via SAF. Uses DocumentsContract for normal trees and
+     * a best-effort child-document traversal; never treats a content URI as a local path. */
+    private static void copyFirmwareUri(Activity a, Uri tree) {
+        File base = new File(a.getFilesDir(), "firmware");
+        File dest = new File(base, "imported");
+        File temp = new File(base, "imported.tmp");
+        deleteTree(temp);
+        if (a.isFinishing() || a.isDestroyed()) return;
+        if (!temp.mkdirs() && !temp.isDirectory()) {
+            UI.post(() -> { fontsState = "Firmware not added: cannot create private firmware storage"; refreshRows(); });
+            return;
+        }
+        int[] count = {0};
+        try {
+            if (!DocumentsContract.isTreeUri(tree)) throw new IOException("This picker did not return a folder permission. Choose the firmware folder with the system Files app, or choose its .zip instead.");
+            copyDocumentTree(a, tree, DocumentsContract.getTreeDocumentId(tree), temp, count);
+            if (count[0] == 0) throw new IOException("the selected folder is empty or its provider did not expose files");
+            deleteTree(dest);
+            if (!temp.renameTo(dest)) throw new IOException("could not finalize the copied folder");
+            PeanutsPrefs.firmwareDir(a, dest.getAbsolutePath());
+            UI.post(() -> extractFonts(a, dest.getAbsolutePath(), null));
+        } catch (Exception e) {
+            deleteTree(temp);
+            String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            UI.post(() -> { fontsState = "Firmware not added: " + why + ". Try selecting the firmware .zip instead."; refreshRows(); Library.changed(a); });
+        }
+    }
+
+    private static void copyDocumentTree(Activity a, Uri tree, String parentId, File out, int[] count) throws IOException {
+        android.database.Cursor c = null;
+        try {
+            Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId);
+            c = a.getContentResolver().query(children,
+                    new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE},
+                    null, null, null);
+            if (c == null) throw new IOException("the selected provider returned no folder listing");
+            while (c.moveToNext()) {
+                String id = c.getString(0), name = safeFileName(c.getString(1));
+                String mime = c.getString(2);
+                if (name.isEmpty() || name.equals(".") || name.equals("..")) continue;
+                File target = new File(out, name);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    if (!target.mkdirs() && !target.isDirectory()) throw new IOException("cannot create " + name);
+                    copyDocumentTree(a, tree, id, target, count);
+                } else {
+                    try (InputStream in = a.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id));
+                         OutputStream stream = new FileOutputStream(target)) {
+                        if (in == null) throw new IOException("cannot read " + name);
+                        byte[] buffer = new byte[1 << 20]; int n;
+                        while ((n = in.read(buffer)) > 0) stream.write(buffer, 0, n);
+                    } catch (SecurityException e) {
+                        throw new IOException("Android denied access to " + name, e);
+                    } catch (RuntimeException e) {
+                        throw new IOException("the selected provider could not read " + name, e);
+                    }
+                    if (++count[0] > 100000) throw new IOException("too many files in the selected folder");
+                    if (count[0] % 64 == 0) {
+                        String progress = "Copying firmware folder… " + count[0] + " files";
+                        UI.post(() -> { if (fontsState != null && fontsState.startsWith("Copying firmware folder")) { fontsState = progress; refreshRows(); } });
+                    }
+                }
+            }
+        } catch (SecurityException e) {
+            throw new IOException("Android denied access to the selected folder", e);
+        } finally {
+            if (c != null) c.close();
+        }
+    }
+
+    private static String safeFileName(String name) {
+        if (name == null) return "";
+        String clean = name.replace("/", "_").replace("\\\\", "_").replace("..", "_").trim();
+        return clean.length() > 180 ? clean.substring(0, 180) : clean;
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] children = f.listFiles();
+        if (children != null) for (File child : children) deleteTree(child);
+        f.delete();
     }
 
     /**
@@ -578,7 +696,8 @@ public final class LibrarySettings {
     private static void extractFonts(Activity a, String source, File deleteAfter) {
         ImporterPort imp = ImporterPort.get();
         if (!imp.available()) {
-            fontsState = "The importer is not in this build: the firmware is read when it is.";
+            fontsState = "Firmware not added: the native importer is missing from this APK.";
+            Log.e("peanuts", fontsState + " source=" + source);
             refreshRows();
             if (deleteAfter != null) deleteAfter.delete();
             return;
@@ -592,17 +711,36 @@ public final class LibrarySettings {
             // loaded" unless prod.keys had been picked in the same session), and a plain line when there are none
             if (!ImporterPort.ensureKeys(a)) {
                 if (deleteAfter != null) deleteAfter.delete();
-                UI.post(() -> { fontsState = "Firmware not added: add your prod.keys first (Keys, above). The firmware is read then; choose it again if it is not."; fontsLanded(a); });
+                String why = imp.lastError();
+                Log.e("peanuts", "Firmware import blocked because prod.keys are missing or rejected: " + why);
+                UI.post(() -> { fontsState = "Firmware not added: prod.keys are missing or rejected. Add your own console keys matching this firmware."; fontsLanded(a); });
                 return;
             }
             int r = imp.firmwareFonts(source, out.getPath());
             String err = imp.lastError();
             if (r == 0) PeanutsPrefs.firmwareRead(a, FIRMWARE_READ);   // read whole: what this firmware lacks is not looked for again (addMissingFonts)
+            else Log.e("peanuts", "Firmware import failed: rc=" + r + ", source=" + source + ", output=" + out.getPath() + ", error=" + err);
             if (deleteAfter != null) deleteAfter.delete();
-            UI.post(() -> { fontsState = r == 0 ? null : "Firmware not added: " + err
-                    + "\n" + KEYS_FIRMWARE_GUIDANCE; fontsLanded(a); });
+            final String result = r == 0 ? null : firmwareFailure(err);
+            UI.post(() -> { fontsState = result; fontsLanded(a); });
         }, "peanuts-fonts").start();
     }
+
+    /** Use the importer's actual error, never claim a version mismatch when a folder or archive was unreadable. */
+    private static String firmwareFailure(String err) {
+        if (err == null || err.trim().isEmpty()) return "Firmware not added: the importer did not provide an error.";
+        String lower = err.toLowerCase(Locale.ROOT);
+        if (lower.contains("not found among") || lower.contains("no nca files"))
+            return "Firmware not added: the selected source contains no readable system font archives. Select the extracted firmware's Contents/registered folder or a firmware ZIP containing its NCA files.\n" + err;
+        if (lower.contains("cannot open") || lower.contains("cannot inspect") || lower.contains("permission denied") || lower.contains("access denied"))
+            return "Firmware not added: Android could not read the selected firmware source. Check folder access and choose the firmware folder again.\n" + err;
+        if (lower.contains("not an nca") || lower.contains("wrong header key") || lower.contains("cannot read font") || lower.contains("key_area_key") || lower.contains("titlekek") || lower.contains("no ticket"))
+            return "Firmware not added: the selected firmware files could not be decrypted with the loaded keys. Verify that prod.keys is complete and matches this firmware.\n" + err;
+        if (lower.contains("zip:") || lower.contains("central directory") || lower.contains("zip64") || lower.contains("inflate"))
+            return "Firmware not added: the selected ZIP is invalid, incomplete, or uses an unsupported compression method. Try the extracted firmware folder.\n" + err;
+        return "Firmware not added: the importer rejected this source.\n" + err;
+    }
+
 
     private static boolean triedMoreFonts;
 

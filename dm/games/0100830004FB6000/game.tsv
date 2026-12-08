@@ -3,8 +3,8 @@
 # The v0 row below is the only registered executable identity from the supplied base-only dump.
 # Research/bring-up profile; not yet runtime-validated or release-ready.
 # Device log 2026-12-08: the tested .nup has no update (version v0) and main Build ID ea92897a5be7ae42838b00eeb7a63415.
-# The v0 survey has not yet confirmed the remaining module IDs or the RomFS marker.
-# Capture guard remains closed until all five rewritten code-module IDs match the v0 row.
+# All six NSO module Build IDs were read from the supplied exefs.zip (2026-12-08); the RomFS identity/version remains unverified.
+# Capture is still gated on the exact registered module set and matching RomFS/version identity; package keys alone do not identify a game build.
 # This profile is bound to the base-only v0 dump only; all module IDs must match the prepared job.
 # Runtime GLSLC expected for this experimental title: the Android app may use its bounded boot-capture flow when the full-scan split is present.
 # This does NOT create shader_map.tsv/facts/pairs. The packer keeps failing closed until a real validated map is generated.
@@ -20,7 +20,7 @@ ipa	LANoire.ipa
 app_category	public.app-category.games
 
 # ---- Versions ----
-build	v0	0	main=ea92897a5be7ae42838b00eeb7a63415
+build	v0	0	main=ea92897a5be7ae42838b00eeb7a63415 rtld=9d59969f4f93db2ffea727e959f69990 sdk=69eb4c1f08de11d8f4e9bbfb596b8472 subsdk0=c088cd66c9ca894455dbb31cb9ecb92d subsdk1=307c150782376a71627df9307a618005 subsdk2=46359884e57ca335974c8c2c3bec549f
 package	v0
 shader_versions	v0
 
@@ -47,7 +47,7 @@ shader_note	Runtime GLSLC expected; L.A. Noire shaders
 
 # ---- Validation status ----
 # Build IDs, package version, marker path and memory settings are based on supplied profile data.
-# The 2026-12-08 device log confirms main Build ID ea92897a5be7ae42838b00eeb7a63415.
-# Other module Build IDs and RomFS marker are not yet verified; capture guard requires all five rewritten code module IDs.
+# The supplied exefs.zip confirms main, rtld, sdk, subsdk0, subsdk1 and subsdk2 Build IDs listed in the v0 row.
+# All six module Build IDs are now recorded; base dump application version and RomFS marker remain to be matched independently.
 # No shader_map.tsv, shader_facts.tsv or runtime-generated GLSL capture table is currently included.
 # Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.

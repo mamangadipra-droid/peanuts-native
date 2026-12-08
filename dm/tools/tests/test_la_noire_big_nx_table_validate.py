@@ -89,7 +89,7 @@ class BigNxTableTests(unittest.TestCase):
             # Trailer distance places the record at 0xB4; keep it away from
             # both the packed payload and the archive trailer.
             struct.pack_into("<III", raw, 0xB4, 2, 8, 0x100000)
-            struct.pack_into("<I", raw, 0xFC, 0x5C)
+            struct.pack_into("<I", raw, 0xFC, 0x58)
             archive.write_bytes(raw)
             sidecar.write_text("32 : : decoded.chunk.nx\n", encoding="utf-8")
             report, records = MODULE.inspect_archive(archive, sidecar)

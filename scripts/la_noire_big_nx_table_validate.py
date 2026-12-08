@@ -167,3 +167,12 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+## Current real-archive evidence qualification — 2026-12-08
+
+The trailer-table formula in this helper is documented from a Switch-specific unpacker and is confirmed by the user's prior successful full-row check on `props.big.nx` (5,606/5,606 offsets). It is **not** validated for `populated.bd.big.nx`.
+
+For the supplied `populated.bd.big.nx` (8,472,138,912 bytes; 7,722 sidecar rows; trailer `0x11a50`), the helper's candidate record addresses produced mismatches on the first rows; a bounded search over the first 0x100 bytes after EOF-`0x11a50` tested strides 0x10, 0x14, 0x18 and 0x20 and found no candidate matching at least three sampled sidecar offsets. Treat this as an unresolved format/index-layout difference, not proof of corruption.
+
+Do not use the validator's successful `props.big.nx` result as blanket validation of other `.big.nx` families. Keep per-archive format evidence separate. No extraction or decoder is implemented by this validator.

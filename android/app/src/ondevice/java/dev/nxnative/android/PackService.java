@@ -1397,15 +1397,42 @@ public final class PackService extends Service {
             return s + " stopped with code " + code + (why != null ? ": " + why.replaceFirst("^\\[RED\\] ", "") : "") + " (log: " + log + ")";
         }
         if (s.equals("shaders") && !checking && !engine.simulated() && !Pack.guestVulkan(j.titleId())) {
-            File expectedDir = new File(j.shaderCache(), "v-" + BuildConfig.NX_DMSH_VK_CHAIN);
+            File cache = j.shaderCache();
+            File expectedDir = new File(cache, "v-" + BuildConfig.NX_DMSH_VK_CHAIN);
             File expectedLib = new File(expectedDir, dev.peanuts.build.ShaderUpgrade.LIB);
-            if (!Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN, j.titleId())) {
-                String why = "shader tool returned success, but its library is not a valid " + BuildConfig.NX_DMSH_VK_CHAIN
-                        + " library for " + j.titleId() + ": " + expectedLib.getAbsolutePath()
-                        + " (exists=" + expectedLib.isFile() + ", bytes=" + (expectedLib.isFile() ? expectedLib.length() : 0)
-                        + "); shader results are retained at " + xlate.getAbsolutePath() + " for a safe Retry";
+            if (!Outputs.libraryComplete(cache, BuildConfig.NX_DMSH_VK_CHAIN, j.titleId())) {
+                StringBuilder versions = new StringBuilder();
+                File[] dirs = cache.listFiles();
+                if (dirs != null) {
+                    java.util.Arrays.sort(dirs, java.util.Comparator.comparing(File::getName));
+                    for (File dir : dirs) {
+                        if (!dir.isDirectory() || !dir.getName().startsWith("v-")) continue;
+                        File candidate = new File(dir, dev.peanuts.build.ShaderUpgrade.LIB);
+                        if (versions.length() > 0) versions.append("; ");
+                        versions.append(dir.getName()).append(" (library=").append(candidate.isFile())
+                                .append(", bytes=").append(candidate.isFile() ? candidate.length() : 0);
+                        if (candidate.isFile()) {
+                            try (RandomAccessFile f = new RandomAccessFile(candidate, "r")) {
+                                byte[] header = new byte[56];
+                                f.readFully(header);
+                                versions.append(", chain=").append(headerText(header, 24, 16))
+                                        .append(", game=").append(headerText(header, 40, 16));
+                            } catch (IOException e) {
+                                versions.append(", header-error=").append(e.getClass().getSimpleName())
+                                        .append(":").append(e.getMessage());
+                            }
+                        }
+                        versions.append(")");
+                    }
+                }
+                String why = "shader tool returned success, but no valid library exists for expected chain "
+                        + BuildConfig.NX_DMSH_VK_CHAIN + " and game " + j.titleId() + ": "
+                        + expectedLib.getAbsolutePath() + " (exists=" + expectedLib.isFile()
+                        + ", bytes=" + (expectedLib.isFile() ? expectedLib.length() : 0)
+                        + "); cache versions: " + (versions.length() == 0 ? "<none>" : versions)
+                        + "; shader results are retained at " + xlate.getAbsolutePath() + " for a safe Retry";
                 stepLog(j, "shaders: " + why);
-                failure = new PrepareText.Failure("The shader library was not saved correctly. Tap Retry and share the build log if it stops again.",
+                failure = new PrepareText.Failure("The shader library was not saved for the expected version. Tap Retry and share the build log if it stops again.",
                         why, PrepareText.FIX_RETRY);
                 return why;
             }

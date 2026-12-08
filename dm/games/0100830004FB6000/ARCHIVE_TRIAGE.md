@@ -33,3 +33,13 @@ Affected archives:
 Keep this workflow read-only with respect to the original dump. Do not label archive parse failures as dump corruption without independent integrity evidence. Keep title `0100830004FB6000` out of release support and PR #20 draft until device Prepare, launch, menu and gameplay are demonstrated.
 
 The standard shader splitter currently treats large `.big.nx` archives as raw mmap signature scans only; this note records the actual blocker, not a claim that the format has already been decoded.
+
+## Decoder implementation status — 2026-12-09
+
+A code change now distinguishes a raw-only large BIG.NX scan from a real file read/parse error:
+- `scan_file_in()` returns the extra status tag `unsupported` for large `.big.nx` files handled by raw mmap signature scanning.
+- `split_tables()` collects these messages separately from genuine `unreadable` records.
+- `write_outputs()` emits a yellow incomplete-coverage warning instead of the red unreadable-file message for this case.
+- A regression test asserts unsupported BIG.NX coverage is not counted as unreadable.
+
+This corrects the diagnostic classification only. It does NOT decode any BIG.NX member and does NOT prove the 4,486-row profile map is reconstructed from the user's current dump. Shader completeness remains blocked until the format-specific decoder and actual runtime GLSLC capture are implemented and validated.

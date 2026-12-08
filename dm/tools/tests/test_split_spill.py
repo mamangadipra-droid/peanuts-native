@@ -100,7 +100,8 @@ class Spill(unittest.TestCase):
             seen.append(label)
         with mock.patch.object(ss, 'LARGE_FILE', 1), mock.patch.object(ss, 'scan_blob', side_effect=check_view):
             result = ss.scan_file_in((path, 'final/nx/populated.bd.big.nx'))
-        self.assertEqual(result[3][0], 'unreadable')
+        self.assertEqual(result[3][0], 'unsupported')
+        self.assertIn('incomplete shader coverage', result[3][1])
         self.assertIn('chunkpack', result[3][1])
         self.assertTrue(seen)
 

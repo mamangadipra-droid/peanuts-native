@@ -7,7 +7,7 @@
 # Capture is still gated on the exact registered module set and matching RomFS/version identity; package keys alone do not identify a game build.
 # This profile is bound to the base-only v0 dump only; all module IDs must match the prepared job.
 # Runtime GLSLC expected for this experimental title: the Android app may use its bounded boot-capture flow when the full-scan split is present.
-# This does NOT create shader_map.tsv/facts/pairs. The packer keeps failing closed until a real validated map is generated.
+# The supplied experimental v0 shader_map.tsv and package BINs are included after byte-level key validation; facts/pairs retain only supplied evidence.
 # The shader grouping below is a RomFS split hint, not proof that shader_map.tsv exists.
 
 # ---- Identity ----
@@ -49,5 +49,5 @@ shader_note	Runtime GLSLC expected; L.A. Noire shaders
 # Build IDs, package version, marker path and memory settings are based on supplied profile data.
 # The supplied exefs.zip confirms main, rtld, sdk, subsdk0, subsdk1 and subsdk2 Build IDs listed in the v0 row.
 # All six module Build IDs are now recorded; base dump application version and RomFS marker remain to be matched independently.
-# No shader_map.tsv, shader_facts.tsv or runtime-generated GLSL capture table is currently included.
+# Experimental v0 shader_map.tsv, shader_facts.tsv and shader_pairs.tsv are included; runtime GLSLC captures remain unverified.
 # Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.

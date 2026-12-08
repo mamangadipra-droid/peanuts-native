@@ -1357,6 +1357,128 @@ public final class PackService extends Service {
         PackEngine.setenv("DMSH_VK_WORKERS", String.valueOf(pyLib == null ? 1 : shaderWorkers));   // PEANUTS
         PackEngine.setenv("PN_HOLD_FILE", holdFile().getPath());   // PEANUTS: the heat pause holds the tool where it is (hold, #803)
         // L.A. Noire's 80-file full scan has a high transient RAM footprint even in J=1:
+        // use the dedicated Android-safe path, then spill scan batches to disk as they are produced.
+        // Keep this opt-in scoped to this title; desktop split defaults are unchanged.
+        if (j.titleId().equals("0100830004FB6000")) {
+            PackEngine.setenv("DM_SPLIT_ANDROID_SAFE", "1");
+            PackEngine.setenv("DM_SPLIT_SPILL", "0");
+            stepLog(j, "split: LA Noire Android disk-backed scan batches enabled");
+        }
+        // Tests: ondevice/env.txt can override tool settings; restore the memory caps for worker counts.
+        File envFile = new File(od, "env.txt");
+        if (envFile.isFile()) for (String l : Files.readAllLines(envFile.toPath(), StandardCharsets.UTF_8)) {
+            int eq = l.indexOf('=');
+            if (eq > 0 && !l.startsWith("#")) {
+                PackEngine.setenv(l.substring(0, eq).trim(), capped(l.substring(0, eq).trim(), l.substring(eq + 1).trim(), mem));
+                Files.write(log.toPath(), ("[env.txt] " + l.trim() + "\n").getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+            }
+        }
+        if (s.equals("shaders") && !checking) {   // a failed shader's kept result would fail every Retry the same way: those shaders are translated again (ShaderResults)   // PEANUTS: !checking
+            List<ShaderResults.Failed> again = ShaderResults.dropFailed(xlate);
+            StringBuilder b = new StringBuilder();
+            for (ShaderResults.Failed f : again) b.append("[retry] translating again, it failed before: ").append(f).append('\n');
+            if (b.length() > 0) Files.write(log.toPath(), b.toString().getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+        }
+        int workers = Math.max(1, Runtime.getRuntime().availableProcessors() - 2);
+        // PEANUTS: worker counts for this phone's memory (BuildMemory): 16 GB keeps CpuCores' count and 4 translator calls, an 8 GB phone 2 and 2, each earlier kill of this
+        // job's process halves them. ondevice/env.txt BUILD_RAM_MB=<mb> stands in for the phone's total memory (a test of the 8 GB plan on a larger phone)
+        String meminfo = BuildMemory.readMeminfo();
+        long ramMb = BuildMemory.meminfoMb(meminfo, "MemTotal"), availMb = BuildMemory.meminfoMb(meminfo, "MemAvailable");
+        File envRam = new File(od, "env.txt");
+        if (envRam.isFile()) for (String l : Files.readAllLines(envRam.toPath(), StandardCharsets.UTF_8)) if (l.startsWith("BUILD_RAM_MB=")) { try { ramMb = Long.parseLong(l.substring(13).trim()); } catch (NumberFormatException e) { /* ignored */ } }
+        final BuildMemory.Plan mem = BuildMemory.plan(ramMb, availMb, j.memLevel(), engine.simulated() ? 4 : CpuCores.shaderWorkers());
+        final int shaderWorkers = mem.workers;
+        workers = Math.min(workers, Math.max(1, mem.workers * 2));
+        stepLog(j, s + ": " + mem.why);
+        if (j.memLevel() > 0 && (s.equals("split") || s.equals("shaders"))) j.stepNote(s, "slower this time, to use less memory");
+        PackEngine.setenv("DM_GAME", j.titleId());
+        PackEngine.setenv("DM_REWRITE_J", "1");
+        PackEngine.setenv("NX_PACK_JOBS", String.valueOf(workers));
+        // PEANUTS: the split's J is its process pool, one worker per fast core (CpuCores), the workers nxpack_worker (dm/peanuts/pack_worker, unpacked with the Python home) run
+        // through the linker (an app may not execute a file of its own storage) with the APK's libpython3.14.so on their library path: shader_split.py DM_SPLIT_WORKER, split_pool.py.
+        // J=1 in env.txt puts the scan back in this process
+        String pyLib = engine.simulated() ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("python3.14");   // PEANUTS: …/base.apk!/lib/arm64-v8a/libpython3.14.so
+        // L.A. Noire's unindexed 80-file RomFS needs a full scan; run serially to avoid the worker-pool
+        // copies that caused repeated Android low-memory kills. DM_SPLIT_RESUME keeps completed files.
+        int splitWorkerCount = j.titleId().equals("0100830004FB6000") ? 1 : shaderWorkers;
+        int effectiveSplitWorkers = pyLib == null ? 1 : splitWorkerCount;
+        PackEngine.setenv("J", s.equals("split") ? String.valueOf(effectiveSplitWorkers) : String.valueOf(workers));   // PEANUTS
+        if (s.equals("split")) Log.i(TAG, "split workers: title " + j.titleId() + ", libpython " + pyLib + ", J " + effectiveSplitWorkers);   // PEANUTS
+        PackEngine.setenv("DM_SPLIT_WORKER", effectiveSplitWorkers > 1 ? "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath() : "");   // PEANUTS: no worker pool when J=1; split runs in the packer interpreter
+        PackEngine.setenv("PN_REWRITE_J", String.valueOf(pyLib == null ? 1 : mem.workers));   // PEANUTS: the rewrite's module in that worker, its x18 and spin phases on this many fast cores (pack_android.py pn_rewrite_worker, issue #120)
+        PackEngine.setenv("LD_LIBRARY_PATH", pyLib == null ? "" : new File(pyLib).getParent());   // PEANUTS: read by the workers' linker only (this process's read it at its start)
+        PackEngine.setenv("DM_SPLIT_RESUME", splitScan.getPath());   // the split's kept scan results (only shader_split.py reads it)
+        // a profile with a selected set: the split keeps the code of only those shaders (and their pixel shaders), as the shaders step builds only them; a full
+        // package of Pokopia held 4.3 GB and its scan ran out of memory (docs/reference/memory.md, A shader split that keeps every shader's code in memory)
+        PackEngine.setenv("DM_SPLIT_SELECTED", s.equals("split") && selection(j) != null ? "1" : "0");
+        // the split reads only the files the profile's shader_map.tsv names when the dump's build is the profile's, and keeps that result only when its tables are the
+        // profile's; otherwise it scans every file (android/SHADERS.md, Targeted split)
+        PackEngine.setenv("DM_SPLIT_TARGETED", "1");
+        // PEANUTS: an Unreal game's shader code archives are decoded by the split itself (ue_ondevice.py; the Mac's NSP script did it before the split): into the app's own storage,
+        // Oodle-compressed shaders by the game's own decoder in this title's host library, loaded by a worker process (the probe on the Thor: Octopath Traveler 0, main+0x4f77e10)
+        PackEngine.setenv("DM_UE_DECODE", j.ueShaders(this).getPath());
+        PackEngine.setenv("DM_UE_HOST", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath());
+        // PEANUTS: -PnxGenericHost=true ships one libnxhost.so for every title, not libnxhost_<title ID>.so; the worker process
+        // (DM_UE_HOST) goes through the same host_preload() that loads the profile, so it needs DM_PROFILE_PATH/DM_PROFILE_SEED too, inherited from this process' env
+        PackEngine.setenv("DM_UE_HOST_LIB", BuildConfig.NX_GENERIC_HOST ? "libnxhost.so" : "libnxhost_" + j.titleId() + ".so");
+        for (String kv : dev.peanuts.build.GenericProfile.envLines(this, j.titleId())) {
+            int eq = kv.indexOf('='); PackEngine.setenv(kv.substring(0, eq), kv.substring(eq + 1));
+        }
+        PackEngine.setenv("DM_UE_MODULES", pack.getPath());
+        PackEngine.setenv("PN_REWRITE_BESIDE_DONE", beside != null ? RewriteBeside.doneFile(besidePid(j)).getPath() : "");   // PEANUTS: the split waits on it before the game's own decoder needs the rewritten modules (rewrite_wait.py, #120)
+        // PEANUTS begin: the split decodes Oodle streams with the open-source ooz decoder (libunoodle.so from dm/third_party/ooz, GPL-3.0-or-later, in a worker process of
+        // DM_UE_HOST's command, as the game's decoder is), which needs no rewritten modules, so it does not wait for the rewrite beside it. Its output counts only when the
+        // split's tables are the profile's; otherwise the split runs again with the game's own decoder, waiting for the rewrite as before (dm/gfx/tools/ooz_split.py, #120).
+        // Empty without the library in the APK or without the worker; env.txt DM_OODLE_OOZ_LIB= (empty) forces the game's own decoder
+        String ooz = pyLib == null ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("unoodle");
+        PackEngine.setenv("DM_OODLE_OOZ_LIB", ooz == null ? "" : "libunoodle.so");
+        // direct NSP/XCI RomFS (dm/peanuts/nsp_romfs.py via libnximport.so + prod.keys)
+        String nxImp = pyLib == null ? null : ((dalvik.system.BaseDexClassLoader) getClassLoader()).findLibrary("nximport");
+        PackEngine.setenv("DM_NXIMPORT_LIB", nxImp == null ? "" : "libnximport.so");
+        File nxKeys = dev.peanuts.PeanutsPrefs.keysFile(this);
+        PackEngine.setenv("DM_NX_KEYS", nxKeys.isFile() ? nxKeys.getPath() : "");
+        if (nxKeys.isFile()) dev.peanuts.build.NspDirect.setKeysPath(nxKeys.getPath());
+        // PEANUTS end
+        PackEngine.setenv("DM_SPLIT_DIRECT", "1");   // a targeted file whose map sources name their containers (#BNSH@ / #BAHS@ / #IDRK@ offsets) is read at those containers only, not whole // PEANUTS
+        PackEngine.setenv("DM_PACKER_COMMIT", BuildConfig.NX_COMMIT);   // pack.tsv's packer: no repository on the phone to ask
+        PackEngine.setenv("NX_PACK_WORK", od.getPath());
+        PackEngine.setenv("NX_PACK_VERSION", v);
+        PackEngine.setenv("TMPDIR", getCacheDir().getPath());
+        // A .nup used where it is (PickedNup): the tools read its stand-in path through a descriptor this process holds (dm/tools/nup.py, DM_NUP_FD=<fd>:<path>);
+        // empty for any other dump
+        String nupFd = "";
+        if (Nup.picked(dump)) {
+            try {
+                nupFd = nupFd(dump) + ":" + dump.getAbsolutePath();
+            } catch (IOException e) {   // moved, deleted, or its permission taken back: the user picks it again (its card), then Retry
+                failure = new PrepareText.Failure(e.getMessage(), "", PrepareText.FIX_RETRY);
+                return e.getMessage();
+            }
+        }
+        PackEngine.setenv("DM_NUP_FD", nupFd);
+        // vk_android_build.py: the per-shader results (kept until the job is done: a rerun resumes from them), the translator and SPIRV-Tools from the APK's lib/
+        // (bare names: the linker finds them in the APK, as System.loadLibrary does; ctypes loads them in this process)
+        PackEngine.setenv("DMSH_VK_ABSENT_FILE", absentFile);   // PEANUTS: reset for every step and retry
+        PackEngine.setenv("DMSH_VK_RESULTS", xlate.getPath());
+        // the delta update: entries of the pack's older libraries that the profile's manifest has unchanged are kept, only the rest translated (android/SHADERS.md#delta-updates)
+        PackEngine.setenv("DMSH_VK_DELTA_FROM", new File(pack, "shaders").getPath());
+        PackEngine.setenv("PN_REUSE_DIR", new File(getNoBackupFilesDir(), "reuse/" + j.titleId()).getPath());   // PEANUTS: the records of shader_reuse.py and rewrite_reuse.py (and the profile copy), kept across jobs (issue #120)
+        PackEngine.setenv("XLATE", "libdmsh_xlate.so");
+        PackEngine.setenv("SPIRV_VAL", "libSPIRV-Tools-shared.so");
+        // a library without every shader is a failed step, never a finished one; with Try anyway (the player's choice, warned that parts may not show) it is written
+        PackEngine.setenv("DMSH_VK_REQUIRE_ALL", j.tryAnyway() ? "0" : "1");
+        PackEngine.setenv("DMSH_VK_ZSTD_LEVEL", "3");   // PEANUTS: the library's modules at zstd 3 (level 19 was half of the shaders step; level 6 was still 24 % of the shader workers' CPU on an AYN Thor, 2026-11-28 profile: the phone's _zstd is far slower than a PC's); about 3x faster than 6 for a library about 5 % larger, the same SPIR-V (vk_android_build.py ZSTD_LEVEL)
+        PackEngine.setenv("DMSH_VK_XLATE_J", String.valueOf(Math.min(mem.xlate, 4)));   // PEANUTS: BuildMemory (was 2, then Prepare's env.txt line 4)
+        //       // two translator calls at once: more threads of one process add little on the phone (android/ONDEVICE.md, The translator on the phone); the env file below can change it
+        // worker interpreters (sub-interpreters of this process, each with its own GIL: the Python half no longer runs on one core), one a big or mid core, at most 4
+        // (CpuCores; android/SHADERS.md#build); the library is the same for any count. J above is then the threads of all the workers together
+        PackEngine.setenv("DMSH_VK_PROCS", String.valueOf(shaderWorkers));   // PEANUTS
+        // PEANUTS: worker processes instead (the split's nxpack_worker through the linker, LD_LIBRARY_PATH above; each loads libdmsh_xlate.so and SPIRV-Tools itself):
+        // the Python half around the translator ran under one GIL, ~0.4 core (vk_android_build.py DMSH_VK_WORKER, split_pool.py). DMSH_VK_WORKERS=1 in env.txt turns them off
+        PackEngine.setenv("DMSH_VK_WORKER", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath());   // PEANUTS
+        PackEngine.setenv("DMSH_VK_WORKERS", String.valueOf(pyLib == null ? 1 : shaderWorkers));   // PEANUTS
+        PackEngine.setenv("PN_HOLD_FILE", holdFile().getPath());   // PEANUTS: the heat pause holds the tool where it is (hold, #803)
+        // L.A. Noire's 80-file full scan has a high transient RAM footprint even in J=1:
         // use the dedicated Android-safe path, then spill the scan index to disk as it grows.
         // Keep this opt-in scoped to this title; desktop split defaults are unchanged.
         if (j.titleId().equals("0100830004FB6000")) {

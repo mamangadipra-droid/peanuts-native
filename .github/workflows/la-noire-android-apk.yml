@@ -96,13 +96,13 @@ jobs:
           text = table.read_text(encoding="utf-8")
           rows = []
           for line in text.splitlines():
-              if not line or line.startswith("#") or line.startswith("package\\t"):
+              if not line or line.startswith("#") or line.startswith("package\t"):
                   continue
-              fields = line.split("\\t")
+              fields = line.split("\t")
               if len(fields) != 5:
                   raise SystemExit(f"invalid shader map row ({len(fields)} columns): {line[:160]}")
               package, index, stage, key, source = fields
-              if not re.fullmatch(r"(?:vs|ps)_final\\.bin|(?:vs|ps)_main\\.bin", package):
+              if not re.fullmatch(r"(?:vs|ps)_final\.bin|(?:vs|ps)_main\.bin", package):
                   raise SystemExit(f"unexpected package name: {package}")
               if not index.isdecimal():
                   raise SystemExit(f"invalid package index: {index}")

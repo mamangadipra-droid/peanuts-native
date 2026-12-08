@@ -1356,13 +1356,13 @@ public final class PackService extends Service {
         PackEngine.setenv("DMSH_VK_WORKER", pyLib == null ? "" : "/system/bin/linker64 " + new File(PackNative.repo().getParentFile(), "python/bin/nxpack_worker").getPath());   // PEANUTS
         PackEngine.setenv("DMSH_VK_WORKERS", String.valueOf(pyLib == null ? 1 : shaderWorkers));   // PEANUTS
         PackEngine.setenv("PN_HOLD_FILE", holdFile().getPath());   // PEANUTS: the heat pause holds the tool where it is (hold, #803)
-        // L.A. Noire currently needs a full scan (no validated shader_map.tsv). The batch-memory
-        // safeguard is scoped to this title; shader_split.py otherwise keeps its desktop batch size.
+        // L.A. Noire's 80-file full scan has a high transient RAM footprint even in J=1:
+        // use the dedicated Android-safe path, then spill the scan index to disk as it grows.
+        // Keep this opt-in scoped to this title; desktop split defaults are unchanged.
         if (j.titleId().equals("0100830004FB6000")) {
             PackEngine.setenv("DM_SPLIT_ANDROID_SAFE", "1");
-            stepLog(j, "split: Android one-file result batches enabled for L.A. Noire");
-        }
-        // Tests: ondevice/env.txt, KEY=VALUE lines, overrides any of the above for the tools (e.g. DMSH_VK_XLATE_J=6 to compare the translator's threads)
+            PackEngine.setenv("DM_SPLIT_SPILL", "0");
+            stepLog(j, "split: LA Noire Android disk-backed scan results enabled (one file per checkpoint)");
         File envFile = new File(od, "env.txt");
         if (envFile.isFile()) for (String l : Files.readAllLines(envFile.toPath(), StandardCharsets.UTF_8)) {
             int eq = l.indexOf('=');

@@ -4614,7 +4614,7 @@ def posix_rel(path, root):   # a file's path in the RomFS, with '/' on every sys
 def scan_batch(jobs):   # scan_file over a batch of jobs, in a pool worker
     return [scan_file(j) for j in jobs]
 
-SPILL = int(os.environ.get('DM_SPLIT_SPILL', 32 << 20))   # bytes: a worker's pickled result larger than this comes back through a file (scan_batch_spilled)
+SPILL = int(os.environ.get('DM_SPLIT_SPILL', 32 << 20))   # bytes: worker result payloads larger than this use a temp file
 
 def scan_batch_spilled(jobs):
     """scan_batch in a pool worker, its result pickled here: ('b', bytes) when small, ('f', path) of a temporary file holding it when larger than SPILL.

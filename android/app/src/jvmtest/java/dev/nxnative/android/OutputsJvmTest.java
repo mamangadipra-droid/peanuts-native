@@ -83,6 +83,7 @@ public final class OutputsJvmTest {
         write(library, new String(header, StandardCharsets.ISO_8859_1));
         check(Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a complete header for the expected chain/game is accepted");
         check(!Outputs.libraryComplete(lib, "def", "0100830004FB6000"), "a library is not accepted under another chain");
+        check(!Outputs.libraryComplete(lib, "9c3d28ddc3d9", "0100830004FB6000"), "a library built under Try anyway's fallback chain is not accepted as the official chain");
         putText(header, 40, 16, "0100000000001000");
         write(library, new String(header, StandardCharsets.ISO_8859_1));
         check(!Outputs.libraryComplete(lib, "abc", "0100830004FB6000"), "a library for another game is not accepted");

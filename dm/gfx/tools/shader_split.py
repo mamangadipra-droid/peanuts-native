@@ -4425,7 +4425,6 @@ def scan_file_in(args):
         with open(path, 'rb') as f:
             with _romfs.mmap.mmap(f.fileno(), 0, access=_romfs.mmap.ACCESS_READ) as data:
                 scan_blob(data, '/' + rel, found)
-            scan_blob(data, '/' + rel, found)
         why = f'{rel}: raw memory-mapped signature scan only; large .big.nx archive members are not decoded'
         if rel.endswith('populated.bd.big.nx'):
             why += '; .env.chunkpack.nx/.graphics.pvscell.chunk.nx payloads are not decoded'

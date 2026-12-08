@@ -90,7 +90,7 @@ class BigNxTableTests(unittest.TestCase):
             raw = bytearray(0x80)
             raw[0x10:0x18] = b"PACKED!!"
             # EOF 0x80; trailer distance 0x5c -> record starts at 0x34.
-            struct.pack_into("<III", raw, 0x34, 2, 8, 0x100000)
+            struct.pack_into("<III", raw, 0x34, 1, 8, 0x100000)
             struct.pack_into("<I", raw, 0x7c, 0x5c)
             archive.write_bytes(raw)
             sidecar.write_text("16 : : decoded.chunk.nx\n", encoding="utf-8")

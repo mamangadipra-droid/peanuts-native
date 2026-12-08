@@ -930,3 +930,15 @@ The user explicitly approved including the uploaded shader package/table files n
 
 The upload's native map/package layout passed byte-level integrity checks: 4,486 rows, 4,486 matching `BTCDBTCD` records, every recomputed `sha256(key_ctl(control)+code)[:16]` equals its map key, 920 vertex and 3,566 pixel. Facts has no data rows and is permitted to be empty by `dmsh_facts.py`; pairs has two valid explicit padding-pair rows and will be preserved as supplied. Do not infer any additional facts or pairs.
 
+
+
+## SPIR-V upload intake — 2026-12-08
+
+Two additional user uploads were inspected: `lanoire_spv_all.zip` and `lanoire_spv_test.zip`.
+
+- `lanoire_spv_all.zip`: 4,486 `.spv` modules and 4,486 matching `.res.json` metadata files; no orphaned files. Metadata reports 3,566 pixel and 920 vertex modules, matching the 4,486 shader-table row stage counts.
+- `lanoire_spv_test.zip`: one vertex `.spv` with one matching JSON metadata file.
+- All 4,487 binary modules have SPIR-V magic `0x07230203`, version word `0x00010600` (SPIR-V 1.6), nonzero ID bound, schema 0, and a 4-byte-aligned file size. This was a header/metadata structural check, not a full instruction parser or `spirv-val --target-env vulkan1.3` validation.
+- The JSON resource maps are useful translator/descriptor reflection input but are not the Switch-native package records expected by `shader_map.tsv` or the package reader. They must not be placed in `shaders.pkg/` or represented as fresh runtime GLSLC captures.
+
+The upload is recorded as additional candidate evidence for the later Vulkan/translator validation stage. Existing profile shader map is still only a placeholder until the original full native table is committed; keep the title experimental and excluded from release.

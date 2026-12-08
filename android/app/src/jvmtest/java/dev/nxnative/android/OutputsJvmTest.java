@@ -46,6 +46,11 @@ public final class OutputsJvmTest {
         return b.toString();
     }
 
+    private static void putText(byte[] data, int at, int width, String value) {
+        byte[] b = value.getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(b, 0, data, at, Math.min(width, b.length));
+    }
+
     /** What the rewrite step leaves in the pack folder: each module's code, then its key */
     private static void rewrite(File pack, String... modules) throws IOException {
         for (String m : modules) { write(new File(pack, m + Outputs.CODE), "code"); write(new File(pack, m + Outputs.CODE_KEY), "key\n"); }
@@ -65,8 +70,30 @@ public final class OutputsJvmTest {
         check(!Outputs.codeComplete(pack, java.util.Collections.<String>emptyList()), "no module named is not complete");
         new File(pack, "sdk" + Outputs.CODE_KEY).delete();
         check(!Outputs.codeComplete(pack, mods) && Outputs.codeModules(pack).equals(java.util.Collections.singletonList("main")), "a module without its key is not complete (a rewrite cut short)");
-        write(new File(lib, "v-abc/dmsh_vk.lib"), "lib");
-        check(Outputs.libraryComplete(lib, "abc") && !Outputs.libraryComplete(lib, "def"), "libraryComplete looks for this chain's library");
+        File library = new File(lib, "v-abc/dmsh_vk.lib");
+        write(library, "lib");
+        check(!Outputs.libraryComplete(lib, "abc"), "a short library is not complete");
+        byte[] header = new byte[128];
+        java.nio.ByteBuffer h = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        h.putInt(0x4B56534D).putInt(1);
+        putText(header, 8, 16, "a139922bad5c");
+        putText(header, 24, 16, "abc");
+        putText(header, 40, 16, "0100830004FB6000");
+        putText(header, 56, 16, "5dd843bed8d1");
+        write(library, new String(header, StandardCharsets.ISO_8859_1));
+        check(Outputs.libraryComplete(lib, "abc"), "a complete header for the expected chain/game is accepted");
+        check(!Outputs.libraryComplete(lib, "def"), "a library is not accepted under another chain");
+        putText(header, 40, 16, "0100000000001000");
+        write(library, new String(header, StandardCharsets.ISO_8859_1));
+        check(!Outputs.libraryComplete(lib, "abc"), "a library for another game is not accepted");
+        putText(header, 40, 16, "0100830004FB6000");
+        putText(header, 24, 16, "def");
+        write(library, new String(header, StandardCharsets.ISO_8859_1));
+        check(!Outputs.libraryComplete(lib, "abc"), "a mismatched header chain is not accepted");
+        putText(header, 24, 16, "abc");
+        header[0] = 0;
+        write(library, new String(header, StandardCharsets.ISO_8859_1));
+        check(!Outputs.libraryComplete(lib, "abc"), "a corrupt library magic is not accepted");
 
         // the issue: identify, rewrite, split and shaders done (shaders finished later, after the reinstall), the pack folder gone
         Outputs.deleteTree(pack);

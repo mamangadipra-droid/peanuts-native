@@ -1396,6 +1396,22 @@ public final class PackService extends Service {
             failure = PrepareText.toolStopped(Job.STEP_TEXT[i], code, why, log.getPath());
             return s + " stopped with code " + code + (why != null ? ": " + why.replaceFirst("^\\[RED\\] ", "") : "") + " (log: " + log + ")";
         }
+        if (s.equals("shaders") && !checking && !engine.simulated() && !Pack.guestVulkan(j.titleId())) {
+            File expectedDir = new File(j.shaderCache(), "v-" + BuildConfig.NX_DMSH_VK_CHAIN);
+            File expectedLib = new File(expectedDir, dev.peanuts.build.ShaderUpgrade.LIB);
+            if (!Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN)) {
+                String why = "shader tool returned success, but its library is not a valid " + BuildConfig.NX_DMSH_VK_CHAIN
+                        + " library for " + j.titleId() + ": " + expectedLib.getAbsolutePath()
+                        + " (exists=" + expectedLib.isFile() + ", bytes=" + (expectedLib.isFile() ? expectedLib.length() : 0)
+                        + "); shader results are retained at " + xlate.getAbsolutePath() + " for a safe Retry";
+                stepLog(j, "shaders: " + why);
+                failure = new PrepareText.Failure("The shader library was not saved correctly. Tap Retry and share the build log if it stops again.",
+                        why, PrepareText.FIX_RETRY);
+                return why;
+            }
+            stepLog(j, "shaders: verified library header, game " + j.titleId() + ", chain " + BuildConfig.NX_DMSH_VK_CHAIN
+                    + ", bytes " + expectedLib.length());
+        }
         if (s.equals("pack") && !checking) {   // PEANUTS: the marker of a library with kept shaders goes into the pack with it (CheckDue.copyMarker, review M3)
             String lv = "v-" + BuildConfig.NX_DMSH_VK_CHAIN + "/" + dev.peanuts.build.ShaderUpgrade.LIB;
             int n = dev.peanuts.build.CheckDue.copyMarker(new File(j.shaderCache(), lv), new File(pack, "shaders/" + lv));

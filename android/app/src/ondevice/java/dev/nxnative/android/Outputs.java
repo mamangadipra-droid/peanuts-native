@@ -82,8 +82,34 @@ final class Outputs {
         return true;
     }
 
-    /** Whether a folder of shader libraries (the shaders step's ondevice/lib, or a pack's shaders/) holds the library of chain version v (v-&lt;V&gt;/dmsh_vk.lib) */
-    static boolean libraryComplete(File cache, String v) { return new File(new File(cache, "v-" + v), "dmsh_vk.lib").isFile(); }
+    /**
+     * Whether a folder of shader libraries (the shaders step's ondevice/lib, or a pack's shaders/) holds a usable library
+     * for chain version v. A zero-byte/truncated file, or a library stamped for another chain/game, is not an output.
+     */
+    static boolean libraryComplete(File cache, String v) {
+        File lib = new File(new File(cache, "v-" + v), "dmsh_vk.lib");
+        if (v == null || !v.matches("[0-9a-f]{12}") || !lib.isFile() || lib.length() < 128) return false;
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(lib, "r")) {
+            byte[] h = new byte[128];
+            f.readFully(h);
+            int magic = (h[0] & 0xff) | (h[1] & 0xff) << 8 | (h[2] & 0xff) << 16 | (h[3] & 0xff) << 24;
+            int format = (h[4] & 0xff) | (h[5] & 0xff) << 8 | (h[6] & 0xff) << 16 | (h[7] & 0xff) << 24;
+            if (magic != 0x4B56534D || format != 1) return false;
+            String chain = headerText(h, 8, 16);
+            String vkChain = headerText(h, 24, 16);
+            String game = headerText(h, 40, 16);
+            return chain.matches("[0-9a-f]{12,16}") && v.equals(vkChain)
+                    && game.matches("[0-9A-Fa-f]{16}");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static String headerText(byte[] h, int offset, int length) {
+        int end = offset;
+        while (end < offset + length && h[end] != 0) end++;
+        return new String(h, offset, end - offset, StandardCharsets.US_ASCII);
+    }
 
     /**
      * The steps to run again because outputs went: step i is when it is recorded done, its outputs are not there (present[i] false), and a step that uses

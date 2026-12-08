@@ -57,6 +57,9 @@ class OutputsThatWent(unittest.TestCase):
         self.assertIn('if (s.equals("shaders") && !checking', post_tool)
         self.assertIn('Outputs.libraryComplete(j.shaderCache(), BuildConfig.NX_DMSH_VK_CHAIN, j.titleId())', post_tool)
         self.assertIn('shader results are retained', post_tool)
+        self.assertIn('cache versions:', post_tool)
+        self.assertIn('headerText(header, 24, 16)', post_tool)
+        self.assertIn('headerText(header, 40, 16)', post_tool)
         fake = (SRC.parent / 'FakeEngine.java').read_text(encoding='utf-8')
         self.assertIn('".android.key"', fake, 'the simulated rewrite writes the key the check looks for')
 

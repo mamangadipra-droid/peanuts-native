@@ -20,7 +20,7 @@ ipa	LANoire.ipa
 app_category	public.app-category.games
 
 # ---- Versions ----
-build	v0	0	main=ea92897a5be7ae42838b00eeb7a63415 rtld=9d59969f4f93db2ffea727e959f69990 sdk=69eb4c1f08de11d8f4e9bbfb596b8472 subsdk0=c088cd66c9ca894455dbb31cb9ecb92d subsdk1=307c150782376a71627df9307a618005 subsdk2=46359884e57ca335974c8c2c3bec549f
+build	v0	0 main=ea92897a5be7ae42838b00eeb7a63415 rtld=9d59969f4f93db2ffea727e959f69990 sdk=69eb4c1f08de11d8f4e9bbfb596b8472 subsdk0=c088cd66c9ca894455dbb31cb9ecb92d subsdk1=307c150782376a71627df9307a618005 subsdk2=46359884e57ca335974c8c2c3bec549f
 package	v0
 shader_versions	v0
 

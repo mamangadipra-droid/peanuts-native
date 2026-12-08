@@ -54,7 +54,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
 
           # NDK downloads can be truncated by transient runner/CDN failures.
-          # Retry the package install and discard a partial NDK directory before retrying.
+          # Retry installation and clear any partial NDK directory before retrying.
           for attempt in 1 2 3; do
             if "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"; then
               break

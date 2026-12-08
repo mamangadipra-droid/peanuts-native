@@ -110,7 +110,7 @@ class BigNxTableTests(unittest.TestCase):
             struct.pack_into("<III", raw, 0x34, 2, 8, 0xFFFFFFFF)
             struct.pack_into("<I", raw, 0x7c, 0x5c)
             archive.write_bytes(raw)
-            sidecar.write_text("16 : : decoded.chunk.nx\n", encoding="utf-8")
+            sidecar.write_text("32 : : decoded.chunk.nx\n", encoding="utf-8")
             with self.assertRaises(MODULE.FormatError):
                 MODULE.inspect_archive(archive, sidecar)
 

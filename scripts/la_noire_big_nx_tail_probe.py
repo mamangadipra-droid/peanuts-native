@@ -82,38 +82,40 @@ def main():
     for width, unpack in ((4, "<I"), (8, "<Q")):
         for stride in range(0x10, 0x41, width):
             for field in range(0, stride - width + 1, width):
-                for transform in ("absolute", "tail_relative", "archive_relative", "units16"):
-                    found = {}
-                    for record_start in range(0, len(tail) - stride + 1, stride):
-                        value = struct.unpack_from(unpack, tail, record_start + field)[0]
-                        if value == 0:
-                            continue
-                        if transform == "absolute":
-                            candidate = value
-                        elif transform == "tail_relative":
-                            candidate = tail_start + value
-                        elif transform == "archive_relative":
-                            candidate = value
-                        else:
-                            candidate = value * 16
-                        matching_rows = offsets_to_rows.get(candidate)
-                        if matching_rows:
-                            found[record_start] = (candidate, matching_rows)
-                    distinct_offsets = {v[0] for v in found.values()}
-                    if len(distinct_offsets) >= args.min_matches:
-                        formulas.append(
-                            (len(found), len(distinct_offsets), width, stride, field,
-                             transform, found)
-                        )
+                for alignment in range(stride):
+                    for transform in ("absolute", "tail_relative", "archive_relative", "units16"):
+                        found = {}
+                        for record_start in range(alignment, len(tail) - stride + 1, stride):
+                            value = struct.unpack_from(unpack, tail, record_start + field)[0]
+                            if value == 0:
+                                continue
+                            if transform == "absolute":
+                                candidate = value
+                            elif transform == "tail_relative":
+                                candidate = tail_start + value
+                            elif transform == "archive_relative":
+                                candidate = value
+                            else:
+                                candidate = value * 16
+                            matching_rows = offsets_to_rows.get(candidate)
+                            if matching_rows:
+                                found[record_start] = (candidate, matching_rows)
+                        distinct_offsets = {v[0] for v in found.values()}
+                        if len(distinct_offsets) >= args.min_matches:
+                            formulas.append(
+                                (len(found), len(distinct_offsets), width, stride, field,
+                                 alignment, transform, found)
+                            )
 
     formulas.sort(key=lambda x: (x[1], x[0]), reverse=True)
     print("\\nCANDIDATE_MATCHES_NONZERO")
     if not formulas:
         print("NO_FORMULA_REACHED_MIN_MATCHES")
-    for total, unique, width, stride, field, transform, found in formulas[:25]:
+    for total, unique, width, stride, field, alignment, transform, found in formulas[:25]:
         print(
             f"FORMULA matches={total} unique_offsets={unique} width={width} "
-            f"stride=0x{stride:x} field=0x{field:x} transform={transform}"
+            f"stride=0x{stride:x} field=0x{field:x} alignment=0x{alignment:x} "
+            f"transform={transform}"
         )
         shown = 0
         for record_start, (candidate, matched_rows) in sorted(found.items()):

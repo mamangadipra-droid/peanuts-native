@@ -79,6 +79,40 @@ class BigNxTableTests(unittest.TestCase):
             self.assertEqual(report["record_count"], 2)
             self.assertEqual([r.table_record_offset for r in records], [0x2c, 0x40])
 
+    def test_decoded_member_size_is_not_an_adjacent_archive_extent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "packed.big.nx"
+            sidecar = root / "packed.big.nx.offsets.txt"
+            # Packed bytes live inside the archive; the decoded output is
+            # intentionally much larger and must not be treated as a second
+            # stored extent after packed bytes.
+            raw = bytearray(0x80)
+            raw[0x10:0x18] = b"PACKED!!"
+            # EOF 0x80; trailer distance 0x5c -> record starts at 0x34.
+            struct.pack_into("<III", raw, 0x34, 1, 8, 0x100000)
+            struct.pack_into("<I", raw, 0x7c, 0x5c)
+            archive.write_bytes(raw)
+            sidecar.write_text("16 : : decoded.chunk.nx\\n", encoding="utf-8")
+            report, records = MODULE.inspect_archive(archive, sidecar)
+            self.assertEqual(report["record_count"], 1)
+            self.assertEqual(records[0].data_offset, 16)
+            self.assertEqual(records[0].packed_size, 8)
+            self.assertEqual(records[0].raw_size, 0x100000)
+
+    def test_still_rejects_packed_extent_outside_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "bad-packed.big.nx"
+            sidecar = root / "bad-packed.big.nx.offsets.txt"
+            make_archive(archive)
+            raw = bytearray(archive.read_bytes())
+            struct.pack_into("<II", raw, 0x24, 0x100000, 0x1000)
+            archive.write_bytes(raw)
+            sidecar.write_text("16777216 : : first.chunk.nx\\n", encoding="utf-8")
+            with self.assertRaises(MODULE.FormatError):
+                MODULE.inspect_archive(archive, sidecar)
+
 
 if __name__ == "__main__":
     unittest.main()

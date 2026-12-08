@@ -896,17 +896,15 @@ Current status after this log: runtime GLSLC outputs captured = 0; no validated 
 Current next gate: workflow must pass, then run on a matching 1.2 dump to confirm the capture preflight actually invokes GLSLC and stores files. The known base-only v0 dump must not be forced through the v1.2 profile.
 
 
-## Uploaded shader package verification — 2026-12-08
+## Native shader package key verification — 2026-12-08
 
-The user-provided `lanoire_shader_tables.zip` was re-opened and validated read-only against the production `shader_split.py` record contract:
+A read-only validation of the user's `lanoire_shader_tables.zip` against the exact production record format was completed before profile integration:
 
-- Map rows: 4,486; exactly five tab-separated fields: package, numeric record index, stage, `dm_ctl_sha16`, source.
-- Stage counts: 920 vertex, 3,566 pixel.
-- Package rows match the four package files exactly: `vs_final.bin` 919, `vs_main.bin` 1, `ps_final.bin` 3,561, `ps_main.bin` 5.
-- All package files parse to EOF as `BTCDBTCD` records with valid code/control lengths and no trailing bytes.
-- For all 4,486 entries, record ordering/index, stage magic (graphics code magic 0x12345678 and control magic 0x98761234), and recomputed `sha256(key_ctl(control) + code)[:16]` agree with the map key. The standard profile `shader_key_skip=0+0` is used. This is package/map integrity validation; the source paths and exact source dump identity still need independent confirmation on-device.
-- `shader_facts.tsv` contains no data rows. The production facts loader explicitly accepts absent/empty fact maps and supplies translator defaults for missing per-key facts; this is valid as a no-compute / no-manual-facts initial table, but does not claim complete facts coverage.
-- `shader_pairs.tsv` contains two valid whitespace-separated vertex-to-pixel rows. They are explicitly marked as single-stage padding pairs, not a full pipeline-pair inventory. The production pair loader accepts this format. These limited pairs are evidence only; no additional pairs are inferred.
-- The source archive contains 4,480 NVN `.nvbin` and 21 `.glsl` files (4,501 files total). These 21 GLSL sources are not themselves GLSLC runtime capture binaries and are not inserted as capture records.
+- 4,486 map rows: 920 vertex and 3,566 pixel.
+- All four package streams parse to EOF with no trailing bytes; each record has `BTCDBTCD`, a valid 0x38-byte header, bounded code/control lengths, control magic `0x98761234`, and graphics code magic `0x12345678`.
+- Per-record key calculation uses the production definition `sha256(key_ctl(control) + code)[:16]`, with `shader_key_skip=0+0`. Every table key matches its package record at the stated package/index; every package record is represented exactly once.
+- This establishes internal package/map integrity, not proof that the source paths belong to the exact v0 device dump. The supplied .nvbin/GLSL file set totals 4,480 NVN and 21 GLSL source files.
+- The facts file contains no data rows. The production `dmsh_facts.py` loader accepts an empty table and uses translator defaults for absent per-key facts. No compute shaders are listed in the map, so there are no compute group/shared facts to record.
+- The pair file contains exactly two valid two-column rows and explicitly identifies them as single-stage padding pairs. The production pair loader accepts the two-column format; they will be retained as limited evidence, not represented as complete pipeline pairing.
 
-No files have yet been installed into the profile by this note. A later integration commit must run native profile/table validation and a dedicated Android APK workflow. Keep the title experimental and excluded from release catalogues; success here is byte-level package integrity, not a gameplay claim.
+Integration gate: before using this table in the Android packer, the profile must have a verified v0 module identity set matching the user's base-only dump. The existing game profile only confirms the main build ID; the other module IDs and full RomFS identity have not been independently verified. The native package/map validation must therefore not be mistaken for build identity validation. Keep all uploaded originals unchanged, do not add release support, and continue to fail closed on an unrelated build.

@@ -84,19 +84,16 @@ class BigNxTableTests(unittest.TestCase):
             root = pathlib.Path(tmp)
             archive = root / "packed.big.nx"
             sidecar = root / "packed.big.nx.offsets.txt"
-            # Packed bytes live inside the archive; the decoded output is
-            # intentionally much larger and must not be treated as a second
-            # stored extent after packed bytes.
             raw = bytearray(0x80)
-            raw[0x10:0x18] = b"PACKED!!"
+            raw[0x20:0x28] = b"PACKED!!"
             # EOF 0x80; trailer distance 0x5c -> record starts at 0x34.
-            struct.pack_into("<III", raw, 0x34, 1, 8, 0x100000)
+            struct.pack_into("<III", raw, 0x34, 2, 8, 0x100000)
             struct.pack_into("<I", raw, 0x7c, 0x5c)
             archive.write_bytes(raw)
-            sidecar.write_text("16 : : decoded.chunk.nx\n", encoding="utf-8")
+            sidecar.write_text("32 : : decoded.chunk.nx\n", encoding="utf-8")
             report, records = MODULE.inspect_archive(archive, sidecar)
             self.assertEqual(report["record_count"], 1)
-            self.assertEqual(records[0].data_offset, 16)
+            self.assertEqual(records[0].data_offset, 32)
             self.assertEqual(records[0].packed_size, 8)
             self.assertEqual(records[0].raw_size, 0x100000)
 

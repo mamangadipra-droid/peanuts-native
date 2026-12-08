@@ -69,22 +69,20 @@ jobs:
           test -x "$ANDROID_HOME/ndk/28.2.13676358/ndk-build"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
-      - name: Restore full experimental shader map
+      - name: Validate full experimental shader map
         shell: bash
         run: |
           python3 - <<'PY'
-          import gzip, hashlib, pathlib
-          source = pathlib.Path("dm/games/0100830004FB6000/shader_map.tsv.gz")
-          target = pathlib.Path("dm/games/0100830004FB6000/shader_map.tsv")
-          data = gzip.decompress(source.read_bytes())
+          import hashlib, pathlib
+          source = pathlib.Path("dm/games/0100830004FB6000/shader_map.tsv")
+          data = source.read_bytes()
           digest = hashlib.sha256(data).hexdigest()
           rows = [line for line in data.decode("utf-8").splitlines() if line and not line.startswith("#") and not line.startswith("package\\t")]
           if len(rows) != 4486:
               raise SystemExit(f"expected 4486 shader rows, got {len(rows)}")
           if digest != "d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299":
               raise SystemExit(f"shader map SHA-256 mismatch: {digest}")
-          target.write_bytes(data)
-          print(f"restored {len(rows)} shader rows; sha256={digest}; bytes={len(data)}")
+          print(f"verified {len(rows)} shader rows; sha256={digest}; bytes={len(data)}")
           PY
 
       - name: Build on-device packer stage

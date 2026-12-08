@@ -100,13 +100,9 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path,
                     f"record #{index} packed extent outside archive: "
                     f"offset=0x{member_offset:x} packed={packed_size} size={size}"
                 )
-            # The 0x14-byte trailer record stores the data page, packed size,
-            # and decompressed size. The latter is not a second adjacent
-            # stored extent in this archive.
-            if raw_size > 0xFFFFFFFF:
-                raise FormatError(
-                    f"record #{index} decoded size exceeds the u32 format limit: {raw_size}"
-                )
+            # raw_size is the declared decode length; it does not describe
+            # a second byte extent adjacent to the packed archive payload.
+            # The field itself is already u32, so it needs no wider-value guard.
             records.append(Record(
                 index=index,
                 table_record_offset=record_at,

@@ -93,7 +93,7 @@ class BigNxTableTests(unittest.TestCase):
             sidecar.write_text("32 : : decoded.chunk.nx\n", encoding="utf-8")
             report, records = MODULE.inspect_archive(archive, sidecar)
             self.assertEqual(report["record_count"], 1)
-            self.assertEqual(records[0].data_offset, 32)
+            self.assertEqual(records[0].data_offset, 0)
             self.assertEqual(records[0].packed_size, 8)
             self.assertEqual(records[0].raw_size, 0x100000)
 

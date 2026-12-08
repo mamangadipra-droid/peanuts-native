@@ -1391,6 +1391,15 @@ public final class PackService extends Service {
         stepLog(j, s + ": the tool ended with code " + code + " after " + sec / 60 + " min " + sec % 60 + " s");   // PEANUTS: the logs had a time only where a step began
         if (code == PackEngine.INTERRUPTED) return "interrupted";
         if (checking && code == 3) return null;   // PEANUTS: shader_reuse.py full_check's DIFFER: the check is done (it replaced the library where the pack held it), no tool failure
+        if (s.equals("shaders") && !checking && !engine.simulated() && j.tryAnyway()
+                && j.titleId().equals("0100830004FB6000")) {
+            String why = "Try anyway made only a partial shader library; L.A. Noire's 4,486-entry map is not covered by the six shaders visible in this dump. "
+                    + "Do not continue to Pack with this fallback result. The BIG.NX/chunkpack archive decoder must recover the mapped shaders first.";
+            stepLog(j, "shaders: " + why);
+            failure = new PrepareText.Failure("L.A. Noire's shader archive data is still incomplete. Prepare stopped safely; share the build log.",
+                    why, PrepareText.FIX_RETRY);
+            return why;
+        }
         if (code != 0) {
             String why = tail.reason();   // the last [RED] line, or a traceback's last line after it (PrepareText.StopReason)
             failure = PrepareText.toolStopped(Job.STEP_TEXT[i], code, why, log.getPath());

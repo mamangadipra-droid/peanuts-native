@@ -100,6 +100,20 @@ class BigNxTableTests(unittest.TestCase):
             self.assertEqual(records[0].packed_size, 8)
             self.assertEqual(records[0].raw_size, 0x100000)
 
+    def test_rejects_decoded_size_over_safety_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "oversized-output.big.nx"
+            sidecar = root / "oversized-output.big.nx.offsets.txt"
+            raw = bytearray(0x80)
+            raw[0x10:0x18] = b"PACKED!!"
+            struct.pack_into("<III", raw, 0x34, 1, 8, (1 << 34) + 1)
+            struct.pack_into("<I", raw, 0x7c, 0x5c)
+            archive.write_bytes(raw)
+            sidecar.write_text("16 : : decoded.chunk.nx\n", encoding="utf-8")
+            with self.assertRaises(MODULE.FormatError):
+                MODULE.inspect_archive(archive, sidecar)
+
     def test_still_rejects_packed_extent_outside_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

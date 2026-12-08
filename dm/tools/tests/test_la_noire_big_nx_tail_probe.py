@@ -53,5 +53,34 @@ class TailProbeHelpersTests(unittest.TestCase):
         self.assertIn("for alignment in range(stride):", source)
         self.assertIn("alignment=0x{alignment:x}", source)
 
+# Load the record profiler as a sibling helper, independent of the archive.
+PROFILE_SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts/la_noire_big_nx_record_profile.py"
+PROFILE_SPEC = importlib.util.spec_from_file_location("la_noire_big_nx_record_profile", PROFILE_SCRIPT)
+PROFILE_MODULE = importlib.util.module_from_spec(PROFILE_SPEC)
+PROFILE_SPEC.loader.exec_module(PROFILE_MODULE)
+
+
+class RecordProfileTests(unittest.TestCase):
+    def test_sidecar_reader_checks_full_census_and_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            sidecar = root / "sample.offsets.txt"
+            sidecar.write_text(
+                "\\n".join(f"{i * 16} : : member/{i}.chunk.nx" for i in range(7722)) + "\\n",
+                encoding="utf-8",
+            )
+            rows = PROFILE_MODULE.load_sidecar(sidecar, 7722 * 16 + 1)
+            self.assertEqual(len(rows), 7722)
+            self.assertEqual(rows[0][0], 0)
+            self.assertEqual(rows[-1][0], 7721 * 16)
+
+    def test_profile_script_contains_all_five_word_summaries(self):
+        source = PROFILE_SCRIPT.read_text(encoding="utf-8")
+        for i in range(5):
+            self.assertIn(f"WORD{i}_SUMMARY", source)
+        self.assertIn("MATCH_TARGETS_STRICTLY_INCREASING", source)
+        self.assertIn("DUPLICATE_MATCHES", source)
+
+
 if __name__ == "__main__":
     unittest.main()

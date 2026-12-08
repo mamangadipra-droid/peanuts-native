@@ -47,10 +47,11 @@ class TailProbeHelpersTests(unittest.TestCase):
                 MODULE.load_rows(sidecar, 50000)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_probe_contains_alignment_sweep(self):
         source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("for alignment in range(stride):", source)
         self.assertIn("alignment=0x{alignment:x}", source)
+
+if __name__ == "__main__":
+    unittest.main()

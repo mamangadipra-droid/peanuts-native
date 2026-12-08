@@ -103,9 +103,9 @@ def inspect_archive(path: pathlib.Path, sidecar: pathlib.Path,
             # The 0x14-byte trailer record stores the data page, packed size,
             # and decompressed size. The latter is not a second adjacent
             # stored extent in this archive.
-            if raw_size > (1 << 34):
+            if raw_size > 0xFFFFFFFF:
                 raise FormatError(
-                    f"record #{index} decoded size exceeds safety cap: {raw_size}"
+                    f"record #{index} decoded size exceeds the u32 format limit: {raw_size}"
                 )
             records.append(Record(
                 index=index,

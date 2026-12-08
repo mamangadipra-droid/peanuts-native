@@ -85,6 +85,58 @@ jobs:
           print(f"verified {len(rows)} shader rows; sha256={digest}; bytes={len(data)}")
           PY
 
+      - name: Validate shader package assets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import collections, pathlib, re
+
+          profile = pathlib.Path("dm/games/0100830004FB6000")
+          table = profile / "shader_map.tsv"
+          text = table.read_text(encoding="utf-8")
+          rows = []
+          for line in text.splitlines():
+              if not line or line.startswith("#") or line.startswith("package\\t"):
+                  continue
+              fields = line.split("\\t")
+              if len(fields) != 5:
+                  raise SystemExit(f"invalid shader map row ({len(fields)} columns): {line[:160]}")
+              package, index, stage, key, source = fields
+              if not re.fullmatch(r"(?:vs|ps)_final\\.bin|(?:vs|ps)_main\\.bin", package):
+                  raise SystemExit(f"unexpected package name: {package}")
+              if not index.isdecimal():
+                  raise SystemExit(f"invalid package index: {index}")
+              if stage not in {"vertex", "pixel"}:
+                  raise SystemExit(f"invalid shader stage: {stage}")
+              if not re.fullmatch(r"[0-9a-f]{16}", key):
+                  raise SystemExit(f"invalid control key: {key}")
+              rows.append((package, int(index), stage, key, source))
+
+          if len(rows) != 4486:
+              raise SystemExit(f"expected 4486 shader rows, got {len(rows)}")
+
+          counts = collections.Counter(row[0] for row in rows)
+          required = {"vs_final.bin", "ps_final.bin", "vs_main.bin", "ps_main.bin"}
+          missing = sorted(name for name in required if not (profile / name).is_file())
+          if missing:
+              raise SystemExit(
+                  "L.A. Noire shader package is incomplete; missing required package BIN(s): "
+                  + ", ".join(missing)
+                  + ". Regenerate them from the exact v0 RomFS + ExeFS main with shader_split.py "
+                    "and verify the generated tables before building the APK."
+              )
+
+          for name in sorted(required):
+              package = profile / name
+              if package.stat().st_size == 0:
+                  raise SystemExit(f"shader package is empty: {package}")
+              indexes = [row[1] for row in rows if row[0] == name]
+              if indexes != list(range(len(indexes))):
+                  raise SystemExit(f"{name}: map indexes are not contiguous from zero")
+              print(f"package {name}: rows={counts[name]} bytes={package.stat().st_size}")
+          print(f"verified {len(rows)} map rows and all {len(required)} package files")
+          PY
+
       - name: Build on-device packer stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/la-noire-android"
 

@@ -168,18 +168,6 @@ def main():
             before_class, exact_class, next_class_offset,
             before_member, exact_member, next_member_offset
         ))
-ermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
-        member_category = parts[3] if len(parts) > 3 and parts[0] == "intermediate" and parts[1] == "chunks" else "unknown"
-        same_category_offsets = category_offsets[container_class]
-        cat_pos = bisect.bisect_right(same_category_offsets, row[0])
-        next_category_offset = same_category_offsets[cat_pos] if cat_pos < len(same_category_offsets) else None
-        end = row[0] + candidate_span
-        bounded = candidate_span > 0 and end <= size
-        before_next = next_offset is None or end <= next_offset
-        exact_next = next_offset is not None and end == next_offset
-        before_same_category = next_category_offset is None or end <= next_category_offset
-        exact_same_category = next_category_offset is not None and end == next_category_offset
-        span_rows.append(Word4Span(container_class, member_category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
 
     span_container_classes = defaultdict(list)
     span_member_categories = defaultdict(list)

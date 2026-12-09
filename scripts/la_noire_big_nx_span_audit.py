@@ -112,6 +112,48 @@ def histogram(values: list[int], limit: int = 16) -> str:
     return str(counts.most_common(limit))
 
 
+def gap_sample(stream, archive_size: int, start: int, gap: int,
+               max_bytes: int = 0x100) -> bytes:
+    """Read exactly the gap bytes, enforcing archive and per-sample bounds."""
+    if max_bytes < 0 or max_bytes > 0x1000:
+        raise ValueError("max_bytes must be between 0 and 0x1000")
+    if gap < 0 or start < 0 or start > archive_size or start + gap > archive_size:
+        raise ValueError("gap is outside archive bounds")
+    if gap > max_bytes:
+        raise ValueError("gap exceeds configured sample limit")
+    if gap == 0:
+        return b""
+    stream.seek(start)
+    data = stream.read(gap)
+    if len(data) != gap:
+        raise OSError(f"short gap read: {len(data)} of {gap}")
+    return data
+
+
+def select_gap_examples(spans, exact_sizes=(4, 8, 12, 28), large_threshold=0x10000):
+    """Select deterministic small physics gaps and medium/large scenecell gaps."""
+    selected = []
+    used = set()
+    for wanted in exact_sizes:
+        match = next((item for item in spans
+                      if item.category == "physics" and item.gap == wanted), None)
+        if match is None:
+            match = next((item for item in spans if item.gap == wanted), None)
+        if match is not None and match.offset not in used:
+            selected.append(match)
+            used.add(match.offset)
+    scenecell = [item for item in spans
+                 if item.category == "scenecell" and item.gap is not None and item.gap > 0]
+    medium = next((item for item in scenecell
+                   if 0x1000 <= item.gap < large_threshold), None)
+    large = max(scenecell, key=lambda item: item.gap) if scenecell else None
+    for item in (medium, large):
+        if item is not None and item.offset not in used:
+            selected.append(item)
+            used.add(item.offset)
+    return selected
+
+
 def edge_sample(stream, archive_size: int, start: int, span: int,
                 edge_bytes: int) -> tuple[bytes, bytes]:
     if span <= 0 or start < 0 or start + span > archive_size:
@@ -137,6 +179,10 @@ def main():
     ap.add_argument("--unit", type=int, default=16)
     ap.add_argument("--edge-bytes", type=lambda x: int(x, 0), default=0x40)
     ap.add_argument("--samples", type=int, default=8)
+    ap.add_argument("--gap-samples", action="store_true",
+                    help="show bounded bytes between candidate end and next indexed offset")
+    ap.add_argument("--max-gap-bytes", type=lambda x: int(x, 0), default=0x100,
+                    help="maximum bytes read per gap sample (hard maximum 0x1000)")
     args = ap.parse_args()
 
     archive = args.archive.expanduser()
@@ -150,6 +196,8 @@ def main():
         ap.error("invalid alignment or unit")
     if not 1 <= args.edge_bytes <= 0x100 or args.samples < 0:
         ap.error("--edge-bytes must be 1..0x100 and --samples nonnegative")
+    if not 0 <= args.max_gap_bytes <= 0x1000:
+        ap.error("--max-gap-bytes must be 0..0x1000")
 
     rows = read_sidecar(sidecar, size)
     tail_start = size - args.tail_size
@@ -210,6 +258,29 @@ def main():
                 first, last = edge_sample(stream, size, span.offset, span.candidate_span, args.edge_bytes)
                 print(f"  FIRST_{len(first)}={first.hex()}")
                 print(f"  LAST_{len(last)}={last.hex()}")
+    if args.gap_samples:
+        print("SPAN_GAP_BYTE_SAMPLES")
+        selected = select_gap_examples(spans)
+        with archive.open("rb") as stream:
+            for span in selected:
+                if span.gap is None:
+                    continue
+                print(
+                    f"GAP member={span.member} sidecar_line={span.line_no} "
+                    f"candidate_start=0x{span.offset:x} candidate_span=0x{span.candidate_span:x} "
+                    f"candidate_end=0x{span.end:x} next_global="
+                    f"{None if span.next_offset is None else hex(span.next_offset)} gap={span.gap}"
+                )
+                try:
+                    raw = gap_sample(stream, size, span.end, span.gap, args.max_gap_bytes)
+                except (ValueError, OSError) as exc:
+                    print(f"  GAP_READ_ERROR={exc}")
+                    continue
+                print(f"  GAP_BYTES={raw.hex()}")
+                print(f"  GAP_ALL_ZERO={bool(raw) and not any(raw)}")
+        print(f"GAP_SAMPLE_COUNT {len(selected)}")
+        print(f"GAP_SAMPLE_MAX_BYTES {args.max_gap_bytes}")
+
     print("LIMITATION\tword4 remains a candidate span, not a proven payload length; no data was extracted.")
     print("DONE_READ_ONLY")
 

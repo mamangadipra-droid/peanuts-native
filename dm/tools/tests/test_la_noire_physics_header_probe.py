@@ -58,6 +58,30 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
         self.assertEqual(by_signature[b"DATA"].size, 0x25748)
         self.assertEqual(data[by_signature[b"SDKV"].start + 8:][:8], b"20150100")
 
+    def test_probe_labels_large_section_end_as_unvalidated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "sample.big.nx"
+            sidecar = root / "sample.offsets.txt"
+            header = bytearray(0x200)
+            header[:4] = MODULE.MAGIC
+            struct.pack_into("<I", header, 4, 0x28178)
+            struct.pack_into(">I", header, 0x10, 0x40028188)
+            header[0x14:0x18] = b"TAG0"
+            archive.write_bytes(header + bytes(0x1E00))
+            lines = ["0 : : root.physics.chunk.nx"]
+            lines.extend(f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722))
+            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            import contextlib
+            import io
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                MODULE.inspect(archive, sidecar, [0], 0x200)
+            rendered = output.getvalue()
+            self.assertIn("size_status=EXCEEDS_READ_WINDOW_UNVALIDATED", rendered)
+            self.assertIn("UNVALIDATED_OUTSIDE_HEADER_WINDOW", rendered)
+            self.assertIn("COMPARISON_ONLY_NOT_A_MEMBER_BOUNDARY", rendered)
+
     def test_section_candidate_marks_size_beyond_window_as_unvalidated(self):
         data = bytearray(0x80)
         struct.pack_into(">I", data, 0x10, 0x40028188)

@@ -213,12 +213,12 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(archive.read_bytes(), before)
 
 
-    def test_hdat_contains_overlapping_data_substring_but_is_one_exact_marker(self):
+    def test_hdat_exact_marker_is_not_a_data_marker(self):
         header = bytearray(0x40)
         header[0x2C:0x30] = b"HDAT"
         self.assertEqual(header[0x2C:0x30], b"HDAT")
         self.assertEqual(header.find(b"HDAT"), 0x2C)
-        self.assertEqual(header.find(b"DATA"), 0x2D)
+        self.assertEqual(header.find(b"DATA"), -1)
         self.assertNotEqual(header[0x2C:0x30], b"DATA")
 
     def test_probe_prints_exact_secondary_marker_field(self):
@@ -246,7 +246,8 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
                 MODULE.inspect(archive, sidecar, [0], 0x200)
             rendered = output.getvalue()
             self.assertIn("SECONDARY_MARKER_AT_REL_0x2c\\tHDAT", rendered)
-            self.assertIn("ASCII_SUBSTRING_DATA\\t['0x2d']", rendered)
+            self.assertIn("ASCII_SUBSTRING_DATA\\t[]", rendered)
+            self.assertIn("ASCII_SUBSTRING_HDAT\\t['0x2c']", rendered)
 
 if __name__ == "__main__":
     unittest.main()

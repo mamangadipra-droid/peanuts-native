@@ -46,19 +46,22 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(result["data_bytes_after_main_block"], len(b"PAYLOAD"))
 
     def test_counts_high_bit_u32_encoding(self):
-        # A four-byte encoded entry followed by a u32 type marker. The type
-        # marker is part of the table framing before the main block.
+        # One high-bit u32 entry followed by a type tag and an empty terminal
+        # block. The type tag advances the cursor to the terminal count field.
         table = (
             struct.pack("<H", 1)
             + struct.pack("<I", 0x80000034)
             + struct.pack("<I", 1)
+            + struct.pack("<H", 0)
         )
         main_block = 12 + len(table)
         data = b"ptM#" + struct.pack("<II", 7, main_block) + table + b"x"
         result = MODULE.inspect_ptm(data)
         self.assertEqual(result["raw_32_entries"], 1)
+        self.assertEqual(result["raw_16_entries"], 0)
         self.assertEqual(result["blocks"][0]["entries"][0]["encoding"], "u32_high_bit")
         self.assertEqual(result["blocks"][0]["type"], 1)
+        self.assertIsNone(result["blocks"][1]["type"])
 
     def test_rejects_wrong_magic(self):
         with self.assertRaises(MODULE.FormatError):

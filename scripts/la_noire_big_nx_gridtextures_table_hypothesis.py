@@ -50,13 +50,13 @@ def parse_rows(path: pathlib.Path, archive_size: int):
     return rows
 
 
-def inspect_candidate(data: bytes):
+def inspect_candidate(data: bytes, max_count: int = MAX_COUNT):
     if len(data) < 4:
         raise ValueError("prefix shorter than candidate header")
     tag, count = struct.unpack_from("<HH", data, 0)
     table_bytes = count * 4
     table_end = 4 + table_bytes
-    if count > MAX_COUNT or table_bytes > MAX_TABLE_BYTES:
+    if count > max_count or table_bytes > MAX_TABLE_BYTES:
         return {
             "tag": tag, "count": count, "table_end": table_end,
             "bounded": False, "reason": "count exceeds safety cap",
@@ -106,6 +106,7 @@ def main(argv=None):
         if len(selected) != 349:
             raise ValueError(f"gridtextures census mismatch: {len(selected)}")
         counts = collections.Counter()
+        count_values = collections.Counter()
         tags = collections.Counter()
         examples = []
         with archive.open("rb") as stream:
@@ -116,10 +117,10 @@ def main(argv=None):
                 data = stream.read(args.read_window)
                 if len(data) != args.read_window:
                     raise OSError(f"short read at {offset:#x}")
-                item = inspect_candidate(data)
+                item = inspect_candidate(data, args.max_count)
                 counts["members"] += 1
                 tags[item["tag"]] += 1
-                counts["count_values"][item["count"]] += 1
+                count_values[item["count"]] += 1
                 if item["bounded"] and item["count"] <= args.max_count:
                     counts["bounded"] += 1
                     counts["ascending"] += item["ascending"]
@@ -142,7 +143,7 @@ def main(argv=None):
         print(f"READ_WINDOW\t0x{args.read_window:x}")
         print(f"MAX_COUNT\t{args.max_count}")
         print(f"TAG_COUNTS\t{dict(tags.most_common(16))}")
-        print(f"COUNT_DISTRIBUTION_TOP\t{counts['count_values'].most_common(20)}")
+        print(f"COUNT_DISTRIBUTION_TOP\t{count_values.most_common(20)}")
         print(f"TABLE_BOUNDED\t{bounded}/{counts['members']}")
         print(f"VALUES_NONDECREASING\t{counts['ascending']}/{bounded}")
         print(f"VALUES_STRICTLY_INCREASING\t{counts['strict']}/{bounded}")

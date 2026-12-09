@@ -1025,3 +1025,22 @@ Next experiment is a read-only, bounded comparison using the existing `la_noire_
 
 This experiment does not decode any payload, prove whether DATA/HDAT are compressed/raw variants, or validate TAG0 candidate size as a member boundary. The helper can only report byte strings, candidate section headers, window-bounded candidate ends, and hashes. Interpretation requires observed results from the user's Termux run. Preserve archive and sidecar; no output redirection to source paths. Existing 17 unit tests passed in the previous user run; GitHub Actions currently reports no workflow runs or status checks for the current PR head, so CI is not established.
 
+## 45. Exact secondary marker field reporting and comparison results (2026-12-09)
+
+The user ran the four-sample physics header probe with 0x200-byte reads and reported all 30 physics unit tests passing. Inputs were the verified 8,472,138,912-byte BIG.NX archive and its 1,068,058-byte sidecar (7,722 unique rows). The probe finished DONE_READ_ONLY.
+
+### Header comparison
+
+All four headers share the same visible layout:
+- TAG0 signature begins at relative +0x14; its preceding big-endian candidate size word starts at +0x10.
+- SDKV begins at +0x1c; its candidate section size is 0x10 and version bytes are 20150100.
+- The secondary four-byte marker field is at relative +0x2c, preceded by a candidate size word at +0x28.
+- The u32 little-endian value at +0x3c is 0x400 in all four samples.
+
+At the exact field offset +0x2c, three samples report DATA; sidecar line 5337 (offset 0x15fe639e0) reports HDAT. The general substring search also returns DATA at +0x2d inside the byte sequence HDAT at +0x2c. This is an overlapping substring, not a second marker. Future analysis must use data[0x2c:0x30] when classifying the secondary marker.
+
+Candidate sizes remain unvalidated. For line 5336 TAG0 size 0x7b9cc and DATA size 0x74888; line 5337 TAG0 size 0x2c164 and HDAT-position size 0x27e48; line 5344 TAG0 size 0x5f6d8 and DATA size 0x5a698; line 5345 TAG0 size 0x306e4 and DATA size 0x2cd18. All candidate section ends exceed the 0x200-byte read window and remain explicitly unvalidated; deltas to next indexed rows are comparison-only.
+
+The common header layout does not establish whether HDAT is compressed, a different section flavor, or merely another payload tag. No decoder or extraction is justified by this evidence. The user's 30 local unit tests passed; GitHub Actions had no run/status for the then-current PR head, so CI was not established.
+
+A small diagnostic improvement adds an explicit exact-field label SECONDARY_MARKER_AT_REL_0x2c to the read-only probe and tests the HDAT/DATA substring overlap so future reports cannot mistake overlapping matches for two independent tags. Continue with bounded byte comparisons only; no archive or sidecar writes.

@@ -1550,3 +1550,31 @@ Perform a read-only byte-level comparison over bounded 0x100-byte prefixes for a
 Do not follow any value as an offset, infer sizes from adjacent sidecar rows, or decompress. If a stable table/dictionary grammar emerges across the full family, test it on a disjoint holdout subset and then compare against another family before defining a parser. If there is no stable grammar, inspect trusted upstream format/tool provenance instead of widening heuristics.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No gridtextures decoder, member extent, codec, extraction, decompression, or shader discovery is claimed. The original archive and sidecar remain read-only; main APK, main branch, Persona 5 Strikers, and known-good profiles remain untouched.
+
+
+## 69. All-gridtextures repeated-byte-sequence census tool (2026-12-10)
+
+Added `scripts/la_noire_big_nx_gridtextures_sequence_census.py` and `dm/tools/tests/test_la_noire_big_nx_gridtextures_sequence_census.py`.
+
+The tool is a bounded read-only survey over all 349 gridtextures entries:
+- validates the archive bounds and exact 7,722-row sidecar census;
+- reads exactly one fixed 0x100-byte (configurable within 0x40..0x100) prefix per indexed gridtextures row;
+- counts each four-byte sequence once per member for cross-member coverage while retaining all occurrence positions;
+- reports alignment residues, common relative positions, prefix hashes, common first-four-byte shapes, and rare-sequence controls;
+- never treats a sequence as an address, pointer, size, length, codec, or field semantic.
+
+Run after pulling the latest PR20 branch:
+
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only https://github.com/mamangadipra-droid/peanuts-native.git research/la-noire-android-hook-validation
+python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_sequence_census -v
+
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_gridtextures_sequence_census.py "$ARCHIVE" --sidecar "$SIDECAR" --window 0x100 --min-members 8 --top 40 --show-examples 12
+```
+
+Interpret the result conservatively: common sequences at common aligned relative positions are candidates for stable shared grammar; frequent sequences at scattered positions may simply be data values. Validate any proposed grammar against a disjoint holdout and another family before writing a parser. No candidate is followed and no member boundary or codec is inferred.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No archive writes, extraction, decompression, production APK/main/P5S changes, or decoder claims.

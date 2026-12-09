@@ -1,0 +1,191 @@
+# L.A. Noire Research Log — PR20
+
+This is the cumulative evidence index for the L.A. Noire archive, shader, PTM, physics-marker, Android and runtime-capture investigation. It records what is observed, what is inferred, and what remains unverified. It is not a supported-game declaration.
+
+## 1. Scope guardrails
+
+- Repository: `mamangadipra-droid/peanuts-native`
+- PR: #20; research branch `research/la-noire-android-hook-validation`; base `main`.
+- Keep PR20 **Open / Draft / Unmerged** until build, runtime and device/gameplay gates are demonstrated.
+- L.A. Noire remains experimental and separate from the main APK.
+- Preserve Persona 5 Strikers in the main APK. Do not change `main`, `peanuts/release-titles.txt`, the supported-title catalogue, or the P5S profile as part of this research.
+- Do not claim APK readiness, gameplay, shader capture, or GLSLC runtime success without fresh reproducible evidence.
+
+## 2. Source dump and inventory
+
+User-supplied Termux findings:
+
+- Game package/source: NSP; title ID `0100830004FB6000`.
+- ROMFS inventory: 79 files, 15,317,863,141 bytes (~14,608.25 MiB), top-level entries 79; extensions: 27 `.nx`, 26 `.marker`, 26 `.txt`.
+- Main archive `populated.bd.big.nx`: 8,472,138,912 bytes.
+- Sidecar `populated.bd.big.nx.offsets.txt`: 1,068,058 bytes; 7,722 parsed rows, 7,722 unique offsets, zero duplicates, zero unparsed nonempty lines.
+- Joined split archive `populated.bd.joined.zip`: 3,138,863,051 bytes; assembled from six parts; extracted archive size matched 8,472,138,912 bytes.
+- Previously reported SHA-256:
+  - ZIP: `80a2f9ce90465daec1bd15257a0c68cf899fb2b24dd3f20ffc90ba3172758ac9`
+  - BIG.NX: `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`
+  - offsets sidecar: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`
+- Index trailer observed: `0x11a50` (72,272 decimal).
+- **Unresolved validator result:** `la_noire_big_nx_table_validate.py` rejected the sidecar/table relation as outside the archive, reporting first `0x1f8f97a5c`, end `0x1f8fbd59c`, trailer `0x1f8fa949c`. Therefore, parsed sidecar rows are not proof that the BIG.NX table layout has been validated.
+- Earlier raw-byte scans note that compressed `.chunk.nx` members can conceal signatures. Raw signature hits do not prove a decoded resource.
+
+## 3. Investigation tooling
+
+Read-only / diagnostic scripts touched in this work include:
+
+- `scripts/la_noire_romfs_inventory.py`
+- `scripts/la_noire_archive_metadata.py`
+- `scripts/la_noire_big_nx_shader_scan.py`
+- `scripts/la_noire_big_nx_byte_context.py`
+- `scripts/la_noire_big_nx_table_validate.py`
+- `scripts/la_noire_big_nx_member_sample.py`
+- `scripts/la_noire_big_nx_span_audit.py`
+- `scripts/la_noire_big_nx_tail_probe.py`
+- `scripts/la_noire_big_nx_record_profile.py`
+- `scripts/la_noire_big_nx_spirv_validate.py`
+- `scripts/la_noire_physics_header_probe.py`
+- `scripts/la_noire_ptm_inspect.py`
+- `scripts/la_noire_ptm_region_compare.py`
+- `scripts/la_noire_sges_probe.py`
+- `scripts/la_noire_glslc_symbol_probe.py`
+- `scripts/la_noire_make_provisional_profile.py`
+- `scripts/la_noire_prepare_survey_layout.py`
+
+A sample, magic, offset, or helper acceptance is not equivalent to a complete member boundary, container decompression, schema decode, shader identity, or runtime use.
+
+## 4. Survey and expected shader route
+
+Previously documented user survey / source-inspection facts:
+
+- Survey reported 22 GLSL source strings in `main`.
+- `main` imports `glslcCompile`; `subsdk0` defines it.
+- This supports an expected graphics route of **NVN + runtime GLSLC capture**. This is a source-level inference from the survey and classifier logic, not a runtime capture result.
+- `dm/host/hle_glslc.c` calls the original `glslcCompile` and saves successful outputs only when `DM_GLSLC_CAPTURE` is enabled, with output magic and bounded-length checks.
+- Android `RuntimeShaders.java` has an on-device preparation/capture path, but it is driven by profile/runtime shader-map expectations. A validated L.A. Noire profile and runtime shader map have not been demonstrated as usable by that path.
+- A research-only/manual capture path behind a development-build flag was identified as a safer implementation direction; no runtime success should be inferred from source code alone.
+- No complete, validated L.A. Noire runtime profile plus shader map is established here.
+
+## 5. SDK / NVN compatibility
+
+- Six SDK build IDs were reported by the survey; none was registered in `dm/tools/sdk_patches.py` at the time of inspection.
+- No SDK 1.3.1-specific patch row was found then.
+- Do not pick an NVN device API from generic defaults. Inspect the exact binary's API checks and object layouts.
+- Do not reuse SDK 7/10/13/18/20 object or allocator patches without matching exact instructions and layouts.
+- Survey reported NPDM system resource 0 MB; this is a static starting hypothesis, not runtime proof.
+- Compatibility gates include device API, shader GPU-code range, object size/offsets, texture, sampler, queue, sync and command buffer.
+
+## 6. PTM v7 sample ledger
+
+All observations below are from user-supplied 64 KiB prefix samples. The current inspector reads PTM headers and raw table entries. It does not follow targets or decode payloads. Sample boundaries are not proven full resource boundaries.
+
+| Sidecar line | Inspector result | Main offset | Parsed layout |
+|---|---|---:|---|
+| 27 | Rejected: partial block footer before main data at `0xdc` | `0xe0` | alternate candidate layout unresolved |
+| 28 | Rejected: partial block footer before main data at `0x5c` | `0x60` | alternate candidate layout unresolved |
+| 29 | PTM v7 accepted | `0x120` | 2 blocks: 85, 48; 133 raw u16 entries |
+| 30 | PTM v7 accepted | `0x690` | 3 blocks: 470, 354, 0; 824 raw u16 entries |
+| 31 | Rejected: bad magic `03c551f1` | — | not PTM at indexed start |
+| 32 | PTM v7 accepted | `0x300` | 3 blocks: 214, 155, 0; 369 raw u16 entries |
+| 33 | PTM v7 accepted | `0x360` | 2 blocks: 253, 169; 422 raw u16 entries |
+| 34 | Rejected: bad magic `03c551f1` | — | not PTM at indexed start |
+
+### 6.1 Lines 27–29: alternate boundaries remain unresolved
+
+- Line 29 is the accepted two-block reference: count 85 at `0x0c`; candidate type-1 marker at `0xb8`; next count 48 at `0xbc`; second table ends exactly at main offset `0x120`.
+- Line 28: count 22 at `0x0c`; 22 u16 entries end at `0x3a`; 2-byte gap; candidate type-1 marker at `0x3c`; candidate next count 9 at `0x40`; candidate entries at `0x42–0x53`; zeros at `0x54–0x5f`; main begins at `0x60` with `01 02 00 00`. This does not fit the simple two-block grammar through the main boundary.
+- Line 27: count 63 at `0x0c`; candidate type-1 marker at `0x8c`; candidate next count 36 at `0x90`; repeated raw motifs occur in the following region. Bytes near `0xd0` include `68 00 14 00 04 00 00 00 00 00 00 00`; declared main offset is `0xe0`. Treating all 36 as uniform u16 entries does not explain the complete region.
+- Repeated `0x0004/0x002c`, `0x0006/0x002a`, `0x000a/0x0020`, `0x0056`, `0x0014`, and `0x0068` are raw motifs only. Their meanings are unknown.
+- Earlier generic candidate parsing created speculative zero-count blocks. That result is not a format conclusion. No parser change is justified until a bounded grammar matches all relevant samples and synthetic test vectors.
+
+### 6.2 Lines 30–34: confirmed current parser classifications
+
+- Lines 30, 32 and 33 are accepted by the current PTM v7 inspector; entries are raw u16 only.
+- Lines 31 and 34 are not PTM at their indexed starts: magic `03 c5 51 f1`. This is consistent with a previously seen candidate physics/Havok-like marker family only. No physics/Havok section has been decoded.
+- Line 30:
+  - Block 0: count 470; entries at `0x0e`; end `0x3bc`; padding 2; type `0x1`.
+  - Block 1: count 354; entries at `0x3c2`; end `0x688`; padding 2; type `0x0`.
+  - Block 2: count 0; block cursor `0x68c`; entries cursor `0x68e`; terminal end `0x690`; padding 2.
+  - Main begins `01 05 00 00...`.
+- Line 32:
+  - Block 0: count 214; entries at `0x0e`; end `0x1bc`; padding 2; type `0x1`.
+  - Block 1: count 155; entries at `0x1c2`; end `0x2f8`; padding 0; type `0x0`.
+  - Block 2: count 0; block cursor `0x2fc`; entries cursor `0x2fe`; terminal end `0x300`; padding 2.
+  - Main begins `01 04 00 00...`.
+- Line 33:
+  - Block 0: count 253; entries at `0x0e`; end `0x208`; padding 0; type `0x1`.
+  - Block 1: count 169; entries at `0x20e`; end exactly `0x360`; terminal.
+  - Main begins `01 04 00 00...`.
+- Exact boundary bytes provided:
+  - Line 30: `0x680: 04 00 2c 00 04 00 00 00`; `0x688: 00 00 00 00 00 00 00 00`; main `0x690: 01 05 00 00 00 00 00 00`.
+  - Line 32: `0x2e8: 04 00 2c 00 04 00 68 00`; `0x2f0: 14 00 04 00 2c 00 04 00`; `0x2f8: 00 00 00 00 00 00 00 00`; main `0x300: 01 04 00 00 00 00 00 00`.
+  - Line 33: `0x358: 04 00 68 00 14 00 04 00`; main `0x360: 01 04 00 00 00 00 00 00`.
+- The zero-count terminal blocks at lines 30 and 32 are valid according to current parser behavior. The eight zero bytes before main are a boundary observation, not proof of wider PTM grammar or pointer semantics.
+- Do not special-case zero-count terminal blocks in the parser using only two examples; compare more independent PTM samples and synthetic vectors first.
+
+## 7. PTM region comparator and test evidence
+
+PR20 contains:
+
+- `scripts/la_noire_ptm_region_compare.py`: read-only comparison of caller-selected ranges; reports little-endian 16/32-bit words with offsets, zero-run spans, frequent raw words and repeated 4-byte motifs.
+- `dm/tools/tests/test_la_noire_ptm_region_compare.py`: five tests for absolute zero-run coordinates, little-endian repeated words, motif count, invalid range and invalid motif size.
+- `.github/workflows/la-noire-android-hook.yml` includes this test file.
+- It does not parse pointer grammar, assign pointer meaning, follow targets, or decode payload.
+- Zero-runs are byte-level; individual zero bytes inside nonzero little-endian words may appear as isolated runs. Do not misinterpret them as structural padding.
+- User-reported Termux tests on PR20 HEAD `2dbd4c932c01386e8cb0fb9e048845c192abe9e8`:
+  - comparator-specific suite: **5 passed**;
+  - combined PTM inspector + comparator + member sample + span audit + tail probe: **32 passed**;
+  - one preceding command used an invalid hyphenated module/file name; its failure was command syntax only, and the corrected dotted module command passed.
+- Last GitHub check for that HEAD returned no associated workflow runs and no combined commit statuses. CI was **not evidenced** for that HEAD; do not report it as pass or fail.
+
+## 8. WAD / candidate shader package inventory
+
+- User previously reported an `out.wad.nx` report with 1,985 SHM records, 1,985 program paths, 1,985 shader paths and 2,442 unique paths.
+- Candidate shader/program names searched included `vs_final.bin`, `ps_final.bin`, `vs_main.bin`, `ps_main.bin`.
+- PR includes package files under `dm/games/0100830004FB6000/` and `dist/la-noire-main-packages.zip`.
+- Earlier commit output reported sizes: `ps_final.bin` 16,845,552 bytes; `ps_main.bin` 26,160 bytes; `vs_final.bin` 5,662,464 bytes; `vs_main.bin` 26,160 bytes.
+- These records and package files do not establish correctness of every shader, a valid runtime profile, Android loading, or gameplay.
+- BIG.NX sidecar/table rejection remains unresolved.
+
+## 9. Android build, app profile and GLSLC status
+
+Historical PR comments document dedicated hook-workflow passes on earlier commit SHAs. Those historical green results must not be presented as CI for current HEAD.
+
+- PR includes Android app/profile/runtime and native GLSLC-hook source changes plus regression tests.
+- Earlier source audit found the Android capture route expects valid profile/runtime shader-map metadata; this is not yet proven to exist for L.A. Noire as a working runtime configuration.
+- User's earlier Termux environment report listed missing Java, CMake, Ninja, zsh, .NET and Android NDK. The documented native stage build depends on supported build tooling; a full native Prepare-stage APK was not proven buildable in that environment.
+- An earlier workflow did not produce an APK artifact.
+- Correct current claim: GLSLC source hooks and tests exist; **on-device runtime GLSLC capture is unverified**.
+- Do not claim APK build/install, Prepare completion, game launch, gameplay or runtime capture absent new artifact and device logs.
+
+## 10. Milestone matrix
+
+| Gate | Evidence | Status |
+|---|---|---|
+| NSP / ROMFS inventory | User-run inventory and survey | Observed; not a decoder |
+| BIG.NX index | 7,722 unique parsed sidecar offsets | Parsed index; relation validation rejected |
+| Nested chunkpack framing / compression | Candidate member paths and raw scans | Unresolved |
+| PTM v7 headers | Lines 29,30,32,33 accepted; 27,28 rejected variants; 31,34 non-PTM | Partial header classification |
+| PTM pointer/entry semantics | Repeated raw u16 motifs | Unresolved |
+| Physics/Havok decode | Candidate `03c551f1` marker | Not decoded |
+| Shader/program extraction | WAD inventory and candidate package artifacts | Not fully validated |
+| SDK/NVN ABI | Static source and survey observations | Unresolved |
+| Runtime profile + shader map | No confirmed usable complete pair | Not established |
+| Current-head CI | No run/status for last checked HEAD | Not evidenced |
+| APK build/install | No verified current artifact/device result | Not established |
+| GLSLC runtime capture | Source hook + tests only | Unverified |
+| Gameplay | No current device proof | Not verified |
+
+## 11. Next safe work order
+
+1. Preserve raw sample files and exact sidecar line, offset and member identifiers. Never reconstruct absent bytes from summaries.
+2. PTM: collect additional independent accepted terminal cases; compare lines 30/32 with line33; test terminal-zero-block hypotheses with bounded parsing and synthetic vectors before parser changes.
+3. Lines 27/28: obtain enough raw bytes across the full table/main boundary to test alternate framing; keep them rejected until a bounded grammar explains the complete region.
+4. Resolve BIG.NX table/sidecar mismatch and nested `.chunkpack.nx` / `.chunk.nx` framing or compression with corroborated evidence.
+5. Keep PTM, candidate physics/Havok, SGES, shader/program payload and Vulkan runtime capture as separate evidence tracks.
+6. Structurally validate candidate shader/program blobs; do not promote raw magic hits or guessed offsets into `shader_map.tsv`.
+7. Establish exact SDK/NVN ABI and a valid experimental profile/runtime map.
+8. Build an experimental Android APK using a verified supported toolchain; install it; capture device logs and output files; validate runtime-produced shader artifacts.
+9. Keep L.A. Noire out of release/support lists and keep PR20 draft until technical and device/gameplay gates are complete.
+
+## 12. Correction policy
+
+When new raw output contradicts an earlier note, append a dated correction with exact bytes/offsets and explicitly supersede the earlier inference. Do not silently erase historical observations. Keep user-run tests, GitHub Actions results, source inspection and interpretation clearly distinguished.

@@ -29,6 +29,41 @@ class MemberGroupTests(unittest.TestCase):
             ("populated", "physics"),
         )
 
+
+    def test_word4_summary_reads_all_span_fields(self):
+        span = MODULE.Word4Span(
+            "populated", "physics", 0x100, True,
+            True, False, 0x1000, 0x1100, 0x1200,
+            True, False, 0x1300,
+            True, True, 0x1100,
+        )
+        self.assertEqual(
+            MODULE.summarize_word4_spans([span]),
+            {
+                "archive_bounded": 1,
+                "before_global": 1,
+                "exact_global": 0,
+                "before_container_class": 1,
+                "exact_container_class": 0,
+                "before_member_category": 1,
+                "exact_member_category": 1,
+            },
+        )
+
+    def test_empty_word4_summary_is_zeroed(self):
+        self.assertEqual(
+            MODULE.summarize_word4_spans([]),
+            {
+                "archive_bounded": 0,
+                "before_global": 0,
+                "exact_global": 0,
+                "before_container_class": 0,
+                "exact_container_class": 0,
+                "before_member_category": 0,
+                "exact_member_category": 0,
+            },
+        )
+
     def test_nonstandard_path_is_explicitly_unknown_category(self):
         self.assertEqual(MODULE.member_groups("physics/member.chunk.nx"), ("physics", "unknown"))
 

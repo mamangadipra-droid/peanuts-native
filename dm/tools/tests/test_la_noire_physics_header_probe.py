@@ -24,8 +24,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(rows[16][0], "inner/1.chunk.nx")
 
     def test_section_boundary_delta_is_computed_relative_to_next_archive_member(self):
-        root = Section = MODULE.SectionCandidate
-        tag0 = Section(b"TAG0", 0x10, 0x00000030, 0, 0x30, 0x40)
+        tag0 = MODULE.SectionCandidate(b"TAG0", 0x10, 0x00000030, 0, 0x30, 0x40)
         next_offset = MODULE.next_indexed_offset({0x100: ("a", 1), 0x140: ("b", 2)}, 0x100)
         self.assertEqual(next_offset, 0x140)
         self.assertEqual(tag0.end - (next_offset - 0x100), 0)

@@ -2869,3 +2869,42 @@ Updated `scripts/la_noire_big_nx_span_audit.py`:
 Added fixture tests for distinct-member selection and rejection of a nonpositive cohort size. The source/test changes are not yet verified by Termux or CI. The earlier four `0x58` sequences remain observations from four selected records only; no universal fill or alignment rule is claimed until the expanded cohort is run and reviewed.
 
 The original archive and sidecar remain read-only. No extraction, decoder, codec semantics, runtime GLSLC capture, gameplay success, or production APK compatibility is claimed.
+
+
+## 113. User-run expanded distinct-member gap cohorts (2026-12-10)
+
+The user supplied the completed Termux run after pulling branch commit `1a88fc49625e5951795f888e3be1aa58790144d3`.
+
+### Verification
+- `python -m py_compile scripts/la_noire_big_nx_span_audit.py` succeeded (the shell continued to the unittest command).
+- `python -m unittest dm.tools.tests.test_la_noire_big_nx_span_audit -v` passed all 10 tests.
+- The following archive audit completed read-only through `DONE_READ_ONLY`, with output redirected to `$HOME/la-noire-work/big-nx-gap-cohorts.txt`:
+  `python scripts/la_noire_big_nx_span_audit.py "$ARCHIVE" --sidecar "$SIDECAR" --samples 0 --gap-samples --gap-examples-per-size 4 --max-gap-bytes 0x100`.
+
+### Aggregate results
+- Archive bytes: 8,472,138,912; sidecar rows: 7,722.
+- Tail-record matches / unique targets: 3,613 / 3,613; record stride 0x14, candidate field 0x0c, multiplier 16.
+- All 3,613 candidate spans are archive-bounded.
+- Gaps: 255 zero, 3,358 positive, zero negative; range 0..6,168,576 bytes.
+- Physics: 2,141 matched; 255 zero gaps, 1,886 positive gaps.
+- Scenecell: 1,472 matched; all 1,472 positive gaps.
+- Most frequent gap values: 12 bytes (285), 4 bytes (277), 0 (255), and 8 bytes (251).
+
+### Exact small-gap observations
+The sampler selected four distinct physics member paths for each of 4-, 8-, 12-, and 28-byte gaps (16 bounded examples total). Every sampled byte in all 16 windows was `0x58` (ASCII `X`):
+- 4-byte cohort: 4/4 examples, bytes `58585858`.
+- 8-byte cohort: 4/4 examples, bytes `5858585858585858`.
+- 12-byte cohort: 4/4 examples, twelve `0x58` bytes.
+- 28-byte cohort: 4/4 examples, twenty-eight `0x58` bytes.
+
+These are repeatable observations across distinct physics member paths and four exact gap sizes. They support a strong candidate hypothesis that these selected short gaps are filled with `0x58`, possibly as a fill/alignment marker. They do not establish that all archive gaps use this byte, that the gaps are necessarily alignment padding, or that candidate word4 is a proven payload/member length. The gap is measured against the next global indexed offset; the sidecar still is not independently proven to be a physical boundary index.
+
+### Large scenecell gaps
+- Sidecar line 54: gap 33,680 bytes; rejected by the configured 0x100-byte sample cap.
+- Sidecar line 4112: gap 6,168,576 bytes; rejected by the same cap.
+No bytes from either large gap were read. No wider reads or writes/extraction occurred.
+
+### Interpretation and next discriminating work
+The 16/16 short-gap samples across distinct physics members consistently contain repeated 0x58. Record this as an observed short-gap fill pattern, not as a proven universal padding/alignment convention. Keep scenecell large gaps unresolved. Next tests should compare similarly bounded samples across different physics cohorts and inspect only small bounded windows at the beginnings of selected scenecell gaps, with a strict cap and no extraction. Also continue independent outer framing research for graphics_pvscell and gridtextures, which remain outside the 3,613-row candidate tail correlation.
+
+No BIG.NX decoder, member extraction, codec, complete shader extraction, runtime GLSLC capture, successful Prepare/gameplay, or production APK integration is established. PR #20 remains open/draft/unmerged. Preserve the source archive and sidecar read-only, keep Persona 5 Strikers/main APK untouched, and separate this user-run Termux verification from GitHub Actions CI status.

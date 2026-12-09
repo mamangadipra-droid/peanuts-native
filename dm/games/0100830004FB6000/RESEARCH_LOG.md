@@ -2458,3 +2458,20 @@ Run both targeted tests on the PR branch before running the expensive archive su
 `python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_parameter_cohorts dm.tools.tests.test_la_noire_big_nx_gridtextures_post_table_census -v`
 
 After confirming the tests, continue with the existing tail-record hypothesis and span audits. These remain read-only numeric correlation studies, not a decoder. The actual packed-member range and codec still require independent confirmation.
+
+## 98. User-run gridtextures fixture regression tests passed (2026-12-10)
+
+The user ran the two targeted unittest modules on the PR branch after fast-forwarding to commit `d589ab3c47e6acc285d7c399b5fd28183536b440`:
+
+`python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_parameter_cohorts dm.tools.tests.test_la_noire_big_nx_gridtextures_post_table_census -v`
+
+Result: **Ran 4 tests in 0.000s — OK**. All four test cases passed:
+- `test_count_header_and_window_boundaries`
+- `test_pair_aggregates_are_diagonal_across_fixture_records`
+- `test_le32_count_repeat_and_low16_repeat`
+- `test_zero_prefix_is_measured_in_four_byte_units`
+
+These are fixture-level tests over synthetic bytes. They validate the tested parsing/arithmetic and statistics assumptions for those code paths, but do not constitute a full-archive decoder test, establish member extents, validate a codec, or prove extraction. The run was performed by the user in Termux; it is not a GitHub Actions CI result.
+
+### Next gate
+Proceed to the existing whole-tail candidate record and span audits in read-only mode. Compare candidate packed extents across all sidecar families, and require independent confirmation of actual payload boundaries before implementing extraction or decompression. Preserve the special L.A. Noire APK isolation and keep PR20 open/draft until the decoder and runtime evidence gates are met.

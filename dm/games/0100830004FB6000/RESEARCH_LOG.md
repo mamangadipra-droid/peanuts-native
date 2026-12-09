@@ -3243,3 +3243,35 @@ However, **READ_EXACT is not format validation**. It means exactly `count * 4` b
 Build a separate deterministic read-only comparator for the twelve captured tables (or re-read exactly the same twelve identities): compare u32 LE values as raw literals across samples, including set intersections, value frequencies, duplicate counts, monotonicity, and adjacent/sorted behavior; produce per-sample identities and hashes. Add unit tests using synthetic tables. Do not interpret values as offsets or pointers. In parallel, identify candidate physical boundaries from an independent framing source before attempting any member reader. Do not repeat the entire holdout census or expand reads beyond the existing cap without a specific falsifiable hypothesis.
 
 No decoding, decompression, extraction, graphics reconstruction, shader extraction, runtime GLSLC capture, or gameplay success is established. Keep the original archive/sidecar read-only. PR20 remains open and draft. Keep experimental L.A. Noire work separate; do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles.
+
+## 124. Added fixture tests for the gridtextures literal-value comparator (2026-12-10)
+
+The branch already contained `scripts/la_noire_big_nx_gridtextures_value_compare.py` (added at commit `4569cd6fb8f3717b3e7b0efd256b24ccced74420`). Review found its paired test module was missing from the branch. Added:
+- `dm/tools/tests/test_la_noire_big_nx_gridtextures_value_compare.py`
+
+The six synthetic tests cover:
+1. Parsing a bounded-probe report and verifying the raw table SHA-256.
+2. Pairwise set intersections and per-sample value presence.
+3. Duplicate counts and nondecreasing/strictly-increasing metrics.
+4. Rejection of a tampered SHA-256.
+5. Rejection when literal value count disagrees with the record count.
+6. Rejection of duplicate sample identities.
+
+The test file was committed directly to the PR20 branch with a fast-forward-only ref update:
+- commit: `a2db5257e5c63f7f5df04fc2844803f4b100c2c4`
+- parent: `4569cd6fb8f3717b3e7b0efd256b24ccced74420`
+- branch: `research/la-noire-android-hook-validation`
+
+### Important code-review notes / limitations
+- The comparator consumes the saved text report only; it does not open or read the source archive or sidecar.
+- It checks sample identities, count/table-byte arithmetic, candidate-end arithmetic, and SHA-256 of the reconstructed little-endian u32 byte stream before comparison.
+- It computes set intersections, Jaccard similarity, value presence across tables, duplicates and sorting statistics. These are descriptive literal-value statistics only.
+- It does not interpret integers as offsets, pointers, sizes, IDs, or addresses; it does not establish a physical member boundary, table grammar, codec, decompression, or extraction.
+- The comparator parser expects the exact saved output format from the bounded probe. Preserve the original `gridtextures-4k-investigation.txt`; do not manually reformat it before analysis.
+
+### Next user-side step
+Synchronize the branch, compile the comparator and new tests, run the six new tests, then run the comparator against the existing 4 KiB report. Save its output and SHA-256. Keep the archive/sidecar read-only and PR20 open/draft/unmerged.
+
+The GitHub connector returned no push workflow runs or commit status entries for commit `a2db525...`; CI is **not verified**. Do not describe it as passed.
+
+No decoded gridtextures format, member boundary, shader extraction, runtime GLSLC capture, or gameplay success is established.

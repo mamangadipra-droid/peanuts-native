@@ -388,3 +388,53 @@ All reported footer and alignment byte ranges matched the tool's current cursor 
 The PTM cursor report and its synthetic regression now have user-side verification. Further PTM semantic interpretation is deferred until new independent raw evidence appears. The practical Prepare blocker is now the large BIG.NX/member coverage gap: the current splitter scans raw bytes only and does not decode the outer BIG.NX/nested chunkpack/member structure; the device log reported 11 affected large archives and no `base/glslc_capture` outputs.
 
 Next safe task is to audit the existing 7,722-row `populated.bd.big.nx.offsets.txt` independently of the incorrect candidate trailer-table formula: summarize outer-container grouping, member path categories, offset order and child-member counts, then select a small number of representative parent/child prefix samples with the existing bounded sampler. Do not label any candidate word as member length or offset until corroborated. Preserve original archive, sidecar and checkpoints.
+
+
+## 20. User-supplied BIG.NX sidecar census and parent/child grouping (2026-12-09)
+
+The user ran a read-only sidecar analysis using `parse_index_line` and supplied the complete summary plus the 20 largest parent groups.
+
+### Census confirmed from user's run
+- Parsed rows: **7,722**.
+- Unparsed non-empty rows: **0**.
+- Unique offsets: **7,722**; duplicates: **0**.
+- Offsets are nondecreasing in sidecar order.
+- Outer-container field empty: **2,490 rows**.
+- Rows with a non-empty outer-container field: **5,232 rows** (derived as 7,722 - 2,490; preserve as a derived count, not an independent measurement).
+- Member extension counts: `.chunk.nx` **7,722 total**, broken down into:
+  - `graphics.pvscell.chunk.nx`: 3,760
+  - `physics.chunk.nx`: 2,141
+  - `chunk.nx`: 1,472
+  - `gridtextures.chunk.nx`: 349
+- Distinct non-empty parent-container strings: 2,956. This includes 2,490 rows with no outer-container string treated as one empty-string grouping plus 466 named containers (derived from 2,956 total groups minus the empty group, assuming grouping counted the empty key once).
+
+### Largest named parent examples reported
+- `intermediate/chunks/populated/scenecells/fff1/000c.chunkpack.nx`: 44 child rows.
+- `intermediate/chunks/populated/scenecells/001c/ffdd.chunkpack.nx`: 38.
+- `intermediate/chunks/populated/scenecells/0020/ffd9.chunkpack.nx`: 34.
+- `intermediate/chunks/populated/scenecells/0020/ffe3.chunkpack.nx`: 31.
+- `intermediate/chunks/populated/scenecells/fff8/0014.chunkpack.nx`: 28.
+- `intermediate/chunks/populated/scenecells/001a/ffe8.chunkpack.nx`: 26.
+- `intermediate/chunks/populated/scenecells/0005/fffa.chunkpack.nx`: 26.
+- `intermediate/chunks/populated/scenecells/ffff/001f.chunkpack.nx`: 21.
+- `intermediate/chunks/populated/scenecells/fff7/001b.chunkpack.nx`: 20.
+- `intermediate/chunks/populated/scenecells/fffb/001d.chunkpack.nx`: 20.
+- `intermediate/chunks/populated/scenecells/fff8/001d.chunkpack.nx`: 19.
+- `intermediate/chunks/populated.disc.v2/scenecells/fff8/001d.chunkpack.nx`: 19.
+
+The group with blank container consists of 2,490 rows whose member paths include physics entries at the beginning of the sidecar. These blank values must not be interpreted as proof of a parent archive/container; they mean only that the sidecar parser returned an empty container field.
+
+### Interpretation limits
+- The census proves sidecar syntax, unique monotonically ordered offsets, and repeated container/member path metadata. It does **not** prove offset targets are true member starts, lengths, or complete records.
+- The output's `CHUNK_MEMBER_ROWS=7722` counts all four chunk-file extensions because all end with `.chunk.nx`; it does not mean all 7,722 are children of a named .chunkpack container. The 2,490 blank-container rows are a separate unresolved class.
+- Parent groupings are from the sidecar's textual container field; no archive bytes were decoded and no child-parent framing was established.
+- The earlier trailer-table formula mismatch remains unresolved and must not be repurposed as a validated structure.
+
+### Next safe discriminator
+Use the existing bounded sampler to obtain small 256-byte prefixes for representatives of:
+1. one named scenecells .chunkpack with many children (for example sidecar line 4236, child of `.../fff1/000c.chunkpack.nx`),
+2. one physics row with blank outer container (for example line 2),
+3. one gridtextures child,
+4. one `graphics.pvscell.chunk.nx` child.
+
+For each sample, record its sidecar line, absolute offset, parent string, member path, marker and first 64 bytes. These are bounded prefixes only. Compare whether the named parent is metadata context only or whether the raw bytes at child offsets carry direct member magic. Never infer child lengths from gaps or use the rejected candidate tail-table formula.

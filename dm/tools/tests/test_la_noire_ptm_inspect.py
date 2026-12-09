@@ -28,6 +28,24 @@ def make_ptm_with_two_blocks():
 
 
 class PtmHeaderInspectionTests(unittest.TestCase):
+    def test_summarizes_raw_values_without_semantic_interpretation(self):
+        stats = MODULE.summarize_pointer_values([2, 2, 4, 126, 2, 2])
+        self.assertEqual(stats["count"], 6)
+        self.assertEqual(stats["unique"], 4)
+        self.assertEqual(stats["duplicates"], 2)
+        self.assertEqual(stats["top_values"][0], (2, 4))
+        self.assertEqual(stats["adjacent_equal"], 2)
+        self.assertEqual(stats["modulo_16"][2], 4)
+        self.assertEqual(stats["modulo_16"][14], 1)
+        self.assertEqual(stats["runs"], [(2, 2), (4, 1), (126, 1), (2, 2)])
+
+    def test_summarizes_empty_raw_value_list(self):
+        stats = MODULE.summarize_pointer_values([])
+        self.assertEqual(stats["count"], 0)
+        self.assertEqual(stats["unique"], 0)
+        self.assertIsNone(stats["min"])
+        self.assertEqual(stats["runs"], [])
+
     def test_accepts_minimal_ptm_header(self):
         result = MODULE.inspect_ptm(make_minimal_ptm())
         self.assertEqual(result["version"], 7)

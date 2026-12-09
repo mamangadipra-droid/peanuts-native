@@ -112,14 +112,22 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                     fields.append((rel, v))
             # Candidate values are not lengths merely because they fit inside
             # this much larger archive. Keep interpretation labels conservative.
+            value_at = {rel: value for rel, value in fields}
+            candidate = value_at.get(0x04)
+            repeated = value_at.get(0x10)
             for rel, value in fields:
                 labels = []
                 if rel == 0x04:
                     labels.append("OBSERVED_HEADER_FIELD_CANDIDATE")
                 if rel == 0x10:
-                    labels.append("DUPLICATED_SIZE_WORD_CANDIDATE")
+                    labels.append("REPEATED_WORD_CANDIDATE")
                 if value == 0x400:
                     labels.append("COMMON_VALUE_0x400")
+                if rel == 0x10 and candidate is not None:
+                    if value == candidate + 0x10:
+                        labels.append("FIELD_PLUS_0x10")
+                    elif value == candidate:
+                        labels.append("FIELD_EQUALS_PLUS_0x04")
                 print(f"U32_REL_0x{rel:02x}\\t0x{value:08x}\\t{','.join(labels) or '-'}")
             for tag in KNOWN_TAGS:
                 positions = find_all(data, tag)

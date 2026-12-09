@@ -2908,3 +2908,22 @@ No bytes from either large gap were read. No wider reads or writes/extraction oc
 The 16/16 short-gap samples across distinct physics members consistently contain repeated 0x58. Record this as an observed short-gap fill pattern, not as a proven universal padding/alignment convention. Keep scenecell large gaps unresolved. Next tests should compare similarly bounded samples across different physics cohorts and inspect only small bounded windows at the beginnings of selected scenecell gaps, with a strict cap and no extraction. Also continue independent outer framing research for graphics_pvscell and gridtextures, which remain outside the 3,613-row candidate tail correlation.
 
 No BIG.NX decoder, member extraction, codec, complete shader extraction, runtime GLSLC capture, successful Prepare/gameplay, or production APK integration is established. PR #20 remains open/draft/unmerged. Preserve the source archive and sidecar read-only, keep Persona 5 Strikers/main APK untouched, and separate this user-run Termux verification from GitHub Actions CI status.
+
+
+## 114. Decoder scope decision — L.A. Noire-specific format layer vs reusable framework (2026-12-10)
+
+The user asked whether the BIG.NX decoder under investigation is specific to L.A. Noire or intended to support all games. Reviewed the current PR20 source:
+- `scripts/la_noire_big_nx_shader_scan.py` is explicitly documented as read-only sidecar diagnostics and bounded raw signature scanning for L.A. Noire; it does not decompress or write game content.
+- `scripts/la_noire_big_nx_span_audit.py` analyzes a candidate tail-record relationship for the particular `populated.bd.big.nx` archive and treats word4 only as a candidate span; it does not extract data.
+- `scripts/la_noire_big_nx_table_validate.py` is a L.A. Noire/Switch-specific *hypothesis validator*. The user's archive rejected its assumed trailer-table layout, so it is not a working decoder.
+- Existing `dm/gfx/tools/shader_split.py` is a broad multi-format shader discovery/splitting tool with per-format handlers for many games/engines. It is separate from BIG.NX archive framing/decoding.
+- Existing `dm/gfx/tools/dmsh_build.py` builds shader translations from a selected game profile (`DM_GAME`); it is a shared shader build path, not a general archive decoder.
+
+Decision:
+1. Keep the current BIG.NX research/format implementation under L.A. Noire-specific modules until its actual archive/member framing and codecs are proved.
+2. Do not describe this as a universal decoder or claim it will read all games.
+3. If a reusable architecture becomes justified, split it into a generic bounded archive-reader interface (input stream, validated entries, size/offset bounds, codec dispatch, integrity checks) plus independent format adapters. Each archive family/game format must have its own proven adapter and fixtures; codec support must be explicit and fail closed for unknown formats.
+4. Reuse existing shader splitting/translation infrastructure only after a specific archive adapter has produced verified member payloads. Keep game profiles and output provenance isolated.
+5. Do not alter the main APK, release title list, Persona 5 Strikers, or compatibility claims. PR20 remains the L.A. Noire experimental workstream.
+
+Answer to user: the current decoder effort is specific to L.A. Noire's `populated.bd.big.nx` and related observed formats. It cannot be assumed to support all games. A future reusable framework is possible, but each game's archive format and compression must be identified and implemented/tested separately. This record describes an architecture decision, not an implemented decoder.

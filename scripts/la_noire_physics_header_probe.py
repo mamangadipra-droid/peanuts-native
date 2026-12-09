@@ -92,8 +92,9 @@ def find_all(data: bytes, needle: bytes):
 def find_section_candidates(data: bytes) -> list[SectionCandidate]:
     """Find known section signatures and decode the preceding big-endian size word.
 
-    This reports candidates only. A matching signature and plausible length do
-    not, by themselves, prove the enclosing resource schema.
+    This reports candidates only. Candidate ends are relative to the bounded
+    read window, not proven member boundaries. A signature and size word do not
+    establish a complete section or resource schema.
     """
     candidates = []
     for signature in SECTION_SIGNATURES:

@@ -763,3 +763,27 @@ This materially strengthens the interpretation that sidecar line 5345 is a genui
 
 The next safe discriminator is to compare candidate-end sample points for the immediately preceding physics rows (especially lines 5341 and 5337) with their following indexed physics row starts, using only fixed-size bounded windows. Report deltas and padding bytes as observations only. No size field or next-row offset is to be treated as a member length without independent corroboration. No extraction, decompression, archive writes, sidecar writes, APK changes, or changes to Persona 5 Strikers occurred. PR20 remains open/draft/unmerged.
 
+## 37. Adjacent sidecar row survey results (2026-12-09)
+
+The user ran the bounded follow-up helper against the original 8,472,138,912-byte archive and 7,722-row sidecar. All 13 targeted tests passed: 4 follow-up tests, 5 candidate-neighborhood tests, and 4 section-window survey tests. The helper completed with `DONE_READ_ONLY`. The working tree still contained only the two previously known user-local untracked files `la_noire_member_probe.py` and `probe_write_test`.
+
+### Sidecar neighborhood around line 5344
+
+The bounded helper selected six physics rows around focus row index 1427 (sidecar line 5344), with 0x40-byte headers. All six showed the `03 c5 51 f1` magic, the same `+0x04` little-endian / `+0x10` big-endian TAG0 candidate equality, `SDKV20150100`, and a `DATA` signature at the expected field position, except line 5337 where the signature bytes before the following marker are `HDAT`. The exact samples:
+- line 5336, offset `0x15fde8000`, SHA-256 `d01f3d7444bc1c0486c29718f2ed8a952603f3ed6040ae76a5b2eaab072ab531`; TAG0 candidate `0x7b9cc`, DATA candidate `0x74888`.
+- line 5337, offset `0x15fe639e0`, SHA-256 `a2b192b6994c1b8d5ac8d0122cd84f927935f9ed536f19feab0faa88c6a765df`; TAG0 candidate `0x2c164`, DATA candidate `0x27e48`; marker at the DATA-signature position is `HDAT`.
+- line 5341, offset `0x15ff51c80`, SHA-256 `74ae7df742d1b019a207171325fb578701beac0f79316dfabed6f0edd3e4e15e`; TAG0 candidate `0x2de64`, DATA candidate `0x29b28`.
+- line 5344, offset `0x15ffa8000`, SHA-256 `7a6c83add57466a845c05907731c85a4987b32b8273de19edba24f00ef70d68e`; TAG0 candidate `0x5f6d8`, DATA candidate `0x5a698`.
+- line 5345, offset `0x1600076f0`, SHA-256 `cd3e9934a28cd0aa7149d2218004b07af49713cdf35c798e0b3a7a7af065a806`; TAG0 candidate `0x306e4`, DATA candidate `0x2cd18`.
+- line 5354, offset `0x16088f8a0`, SHA-256 `7231f107f1920226399a3c16887f9aaedf6ee05c4ba46d4446613c6c80ea78b9`; TAG0 candidate `0x4074c`, DATA candidate `0x3ba88`.
+- line 5357, offset `0x16105b800`, SHA-256 `be8d54b680b338d31c44faaa21113912b97455462eb2fdd9bccd67b9bbb4a13d`; TAG0 candidate `0x346d4`, DATA candidate `0x2f658`.
+
+### Indexed header transition
+
+The previously observed candidate-end point is `0x1600076e8`; the next indexed row is at `0x1600076f0`, sidecar line 5345, named `intermediate/chunks/populated/physics/ffe8/001d.physics.chunk.nx`. The 16 bytes immediately before it are `78 86 05 00 a8 87 05 00 58 58 58 58 58 58 58 58`: eight structured-looking bytes then eight `0x58` bytes. The header at line 5345 matches the broad observed physics header pattern. This confirms the discovered signature is an actual sidecar-indexed physics row, not merely an unindexed byte hit.
+
+### Interpretation and next discriminator
+
+This strengthens the finding that line 5345 is a genuine indexed physics start and lies eight bytes after the prior member's candidate sample point. Nearby physics rows share the broad header family, but line 5337 demonstrates a secondary marker variation (`HDAT`), so do not require all secondary tags to match exactly. This single adjacency does not establish that candidate size means physical member length or that the sidecar is a complete top-level member table.
+
+Next safe step: compare candidate-end sample points for the immediately preceding physics rows (especially lines 5341 and 5337) with their following indexed physics-row starts, using fixed-size bounded reads only. Record deltas and padding bytes as observations. Do not infer member lengths from next-row offsets. No extraction, decompression, archive writes, sidecar writes, APK changes, or Persona 5 Strikers changes. PR20 remains open/draft/unmerged.

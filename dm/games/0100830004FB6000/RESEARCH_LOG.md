@@ -3327,3 +3327,15 @@ This change is a report-format compatibility fix only. It does not change how th
 The successful run supports only bounded exact readability for these 12 candidate tables in a cohort disjoint from the earlier holdout. It still does not establish a physical member boundary, table grammar, the semantic meaning of the values, a codec, decompression, extraction, shader capture, runtime GLSLC capture, or gameplay success.
 
 Keep the archive and sidecar read-only. Keep all L.A. Noire work in PR20; do not touch the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. PR20 remains open and draft. CI is not verified.
+
+## 127. Accept tab-delimited SAMPLE records from validation probe (2026-12-10)
+
+The user ran the updated literal-value comparator against `gridtextures-disjoint-validation.txt`. Python compilation and all 7 then-existing comparator tests passed, but parsing stopped with `COMPARISON_REJECTED no SAMPLE records found`.
+
+Root cause confirmed from the report text: the validation probe emits `SAMPLE\tfamily_ordinal=...` (a literal tab between `SAMPLE` and the key), while the comparator required one or more ordinary spaces. The prior compatibility fix allowed the `family_ordinal` key but had not matched the delimiter.
+
+Correction: the sample-line regex now explicitly accepts tabs or spaces between `SAMPLE` and either `ordinal=` or `family_ordinal=`. Added a regression test that constructs the exact tab-delimited form and verifies the ordinal and values are parsed. This is parser-only; no archive reads or value interpretation are changed.
+
+Interpretation: the probe's user-reported 12/12 bounded reads remain valid, but no cross-cohort value comparison result exists until the corrected comparator is run successfully against the saved validation report. Do not infer decoded format, member boundary, codec, extraction, shader capture, runtime GLSLC capture, or gameplay success.
+
+Archive/sidecar remain read-only. Keep L.A. Noire work in PR20; do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. PR20 remains open/draft/unmerged; CI is not verified.

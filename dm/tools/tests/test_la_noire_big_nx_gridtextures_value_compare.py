@@ -58,6 +58,17 @@ class GridtexturesValueCompareTests(unittest.TestCase):
         self.assertEqual(parsed[0]["ordinal"], 17)
         self.assertEqual(parsed[0]["values"], [101, 202, 303])
 
+
+    def test_parses_validation_probe_tab_delimited_sample_line(self):
+        sample = self.sample(335, [1241843510, 1562482091])
+        report = build_report([sample]).replace(
+            "SAMPLE ordinal=335", "SAMPLE\tfamily_ordinal=335"
+        )
+        parsed = self.parse(report)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["ordinal"], 335)
+        self.assertEqual(parsed[0]["values"], [1241843510, 1562482091])
+
     def test_pairwise_intersections_and_presence(self):
         samples = [self.sample(0, [1, 2, 2, 3]), self.sample(1, [2, 3, 4])]
         parsed = self.parse(build_report(samples))

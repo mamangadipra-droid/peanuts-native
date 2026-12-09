@@ -139,20 +139,27 @@ class PtmHeaderInspectionTests(unittest.TestCase):
             + struct.pack("<I", 0x12345678)
             + struct.pack("<H", 0)
         )
+        # The next block count must be followed by another valid terminal
+        # block count; both counts are within the declared pointer table.
+        table += struct.pack("<H", 0)
         main_block = 12 + len(table)
         data = b"ptM#" + struct.pack("<II", 7, main_block) + table
         result = MODULE.inspect_ptm(data)
-        self.assertEqual(result["pointer_block_count"], 2)
+        self.assertEqual(result["pointer_block_count"], 3)
         self.assertEqual(result["pointer_entries"], 1)
         self.assertEqual(result["blocks"][0]["type"], 0x12345678)
-        self.assertIsNone(result["blocks"][1]["type"])
+        self.assertIsNone(result["blocks"][2]["type"])
 
     def test_rejects_missing_next_block_count_after_footer(self):
+        # A footer can be read, but main_block leaves only one byte for the
+        # next count. Put one byte after the u32 footer so the count read
+        # fails specifically on the declared table boundary.
         table = (
             struct.pack("<H", 1)
             + struct.pack("<H", 0x0012)
             + b"\x00\x00"
             + struct.pack("<I", 0x12345678)
+            + b"\x00"
         )
         main_block = 12 + len(table)
         data = b"ptM#" + struct.pack("<II", 7, main_block) + table

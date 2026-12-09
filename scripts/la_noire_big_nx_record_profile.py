@@ -149,21 +149,28 @@ def main():
     print(f"WORD4_ARCHIVE_BOUNDED\t{sum(x[2] for x in span_rows)}")
     print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{sum(x[3] for x in span_rows)}")
     print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{sum(x[4] for x in span_rows)}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[8] for x in span_rows)}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[9] for x in span_rows)}")
     print("WORD4_CATEGORY_SPANS")
     for category, items in sorted(span_categories.items()):
         print(
             f"  {category}: count={len(items)} "
             f"bounded={sum(x[2] for x in items)} "
-            f"before_next={sum(x[3] for x in items)} "
-            f"exact_next={sum(x[4] for x in items)}"
+            f"before_global_next={sum(x[3] for x in items)} "
+            f"exact_global_next={sum(x[4] for x in items)} "
+            f"before_same_category={sum(x[8] for x in items)} "
+            f"exact_same_category={sum(x[9] for x in items)}"
         )
     print("WORD4_SPAN_EXAMPLES")
-    for category, candidate_span, bounded, before_next, exact_next, start, end, next_offset in span_rows[:16]:
+    for item in span_rows[:16]:
+        category, candidate_span, bounded, before_next, exact_next, start, end, next_offset, before_cat, exact_cat, next_cat = item
         print(
             f"  category={category} start=0x{start:x} "
             f"candidate_span=0x{candidate_span:x} end=0x{end:x} "
-            f"next={('none' if next_offset is None else hex(next_offset))} "
-            f"bounded={bounded} before_next={before_next} exact_next={exact_next}"
+            f"next_global={None if next_offset is None else hex(next_offset)} "
+            f"next_category={None if next_cat is None else hex(next_cat)} "
+            f"bounded={bounded} before_global={before_next} exact_global={exact_next} "
+            f"before_category={before_cat} exact_category={exact_cat}"
         )
 
     for index in range(5):

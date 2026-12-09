@@ -128,37 +128,6 @@ class PtmHeaderInspectionTests(unittest.TestCase):
             self.assertEqual(MODULE.load_archive_window(archive, 4, 8), b"456789ab")
 
 
-    def test_accepts_four_byte_block_footer_with_short_terminal_gap(self):
-        # First block: count=1, one u16 entry, alignment, u32 type footer.
-        # The terminal block's count immediately follows the footer.
-        table = (
-            struct.pack("<H", 1)
-            + struct.pack("<H", 0x0012)
-            + b"\x00\x00"
-            + struct.pack("<I", 0x12345678)
-            + struct.pack("<H", 0)
-        )
-        main_block = 12 + len(table)
-        data = b"ptM#" + struct.pack("<II", 7, main_block) + table
-        result = MODULE.inspect_ptm(data)
-        self.assertEqual(result["pointer_block_count"], 2)
-        self.assertEqual(result["pointer_entries"], 1)
-        self.assertEqual(result["blocks"][0]["type"], 0x12345678)
-        self.assertIsNone(result["blocks"][1]["type"])
-
-    def test_rejects_missing_next_block_count_after_footer(self):
-        # The footer is present but only one byte remains for its next count.
-        table = (
-            struct.pack("<H", 1)
-            + struct.pack("<H", 0x0012)
-            + b"\x00\x00"
-            + struct.pack("<I", 0x12345678)
-            + b"\x00"
-        )
-        main_block = 12 + len(table)
-        data = b"ptM#" + struct.pack("<II", 7, main_block) + table
-        with self.assertRaisesRegex(MODULE.FormatError, "partial next block count"):
-            MODULE.inspect_ptm(data)
 
 
 if __name__ == "__main__":

@@ -142,11 +142,11 @@ def main(argv=None):
                 try:
                     data = sample_window(stream, size, absolute, args.window)
                 except (ValueError, OSError) as exc:
-                    print(f"WINDOW\\tRELATIVE_0x{probe_offset:x}\\tUNAVAILABLE\\t{exc}")
+                    print(f"WINDOW\tRELATIVE_0x{probe_offset:x}\tUNAVAILABLE\t{exc}")
                     continue
                 print(
-                    f"WINDOW\\tRELATIVE_0x{probe_offset:x}\\tABS=0x{absolute:x}\\tBYTES={len(data)}"
-                    f"\\tSHA256={hashlib.sha256(data).hexdigest()}\\tHEX={data.hex()}"
+                    f"WINDOW\tRELATIVE_0x{probe_offset:x}\tABS=0x{absolute:x}\tBYTES={len(data)}"
+                    f"\tSHA256={hashlib.sha256(data).hexdigest()}\tHEX={data.hex()}"
                 )
 
             for label, absolute in build_targets(member_offset, tag_size):

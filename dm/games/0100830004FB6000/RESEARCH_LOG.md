@@ -279,3 +279,32 @@ The repeated `0x0004/0x002c` motif and trailer-like `0x0068,0x0014,0x0004` seque
 ### Next precise check
 
 Use the inspector's block boundaries to report the last 12 u16 words of each *non-empty final block* (line26 block1, line29 block1, line33 block1) and the exact cursor/padding for lines30/32's zero-count terminal block. For each sample, show offsets and raw words without extending the range past the last declared entry. Keep the parser unchanged.
+
+
+## 16. Exact declared-entry end versus following bytes (2026-12-09)
+
+User supplied exact last-12-entry dumps for the non-empty terminal blocks and bytes immediately after the declared entries.
+
+| Sample | Final block entries | Declared entry range | Bytes immediately after entries |
+|---|---:|---|---|
+| Line26 | 82 | start `0x5ba`, end-exclusive `0x65e` | `00 00 01 05 00 00 00 00 00 00 50 00` |
+| Line29 | 48 | start `0xbe`, end-exclusive `0x11e` | `00 00 01 03 00 00 00 00 00 00 50 00` |
+| Line33 | 169 | start `0x20e`, end-exclusive `0x360` | `01 04 00 00 00 00 00 00 50 00 00 00` |
+
+Exact final entries:
+- Line26 entries 70–81 at `0x646..0x65c`: alternating `0x002c, 0x0004`; entry 81 at `0x65c` is `0x0004`.
+- Line29 entries 36–47 at `0x106..0x11c`: repeated `0x0004/0x002c`, then entry 45 `0x0068` at `0x118`, entry 46 `0x0014` at `0x11a`, entry 47 `0x0004` at `0x11c`.
+- Line33 entries 157–168 at `0x348..0x35e`: repeated `0x0004/0x002c`, then `0x0068` at `0x35a`, `0x0014` at `0x35c`, `0x0004` at `0x35e`.
+
+### Refined observation
+- Lines26 and29 each have two zero bytes (one u16 zero) between the declared final entry end and the main block.
+- Line33's final entry ends exactly at its main offset; no intervening bytes.
+- The post-entry bytes for lines26/29 begin with `00 00`, followed by distinct main-block prefixes (`01 05...` vs `01 03...`). Line33 begins immediately with `01 04...`.
+- This establishes a difference in the bytes after the declared entries, but not the semantic role of the two zero bytes. They may be alignment, a delimiter, or another framing field; do not label without broader format evidence.
+- The `0x0068,0x0014,0x0004` triplet is part of the declared terminal entry sequence in lines29 and33 (positions listed above); line26's final 12 entries do not show that triplet. Do not generalize this triplet as a universal terminal marker.
+
+### Lines30/32 zero-count blocks
+Their inspector layouts remain: preceding nonterminal block type `0x00000000`, followed by a zero-count block whose two-byte count field begins at `0x68c` (line30) / `0x2fc` (line32), entries cursor at `0x68e` / `0x2fe`, then 2-byte padding to main offset `0x690` / `0x300`. The all-zero words in the broad main-0x20 dump include count/cursor/padding positions; do not count them all as one generic padding field.
+
+### Next action
+Use a compact byte-level boundary table across accepted lines26/29/30/32/33: print (a) each declared terminal block's start/count/end from inspector, (b) the exact bytes from end-of-entry through main offset, (c) first 16 bytes at main. Do not use broad 16-bit loops as a substitute for parser cursor arithmetic. Keep parser unchanged.

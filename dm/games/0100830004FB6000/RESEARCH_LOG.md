@@ -3493,3 +3493,18 @@ The previously attempted `$HOME/la-noire-work/props.big.nx` path was not grounde
 The community README lists `cases.big.nx` among tested inputs, so if `props.big.nx` is not present, `cases.big.nx` is a reasonable alternative positive control, provided its matching sidecar is present. This is still a user-local control trial; successful format validation must be demonstrated by the read-only preflight output, not inferred from the screenshot.
 
 Original archives and sidecars remain read-only. The community eager-writing unpacker remains prohibited for this trial. PR #20 remains open/draft/unmerged and unrelated game profiles/APKs remain untouched.
+
+## 141. Recover exact props.big.nx location from prior Termux inventory (2026-12-10)
+
+Review of the earlier user-supplied Termux inventory and PR20 evidence recovered the exact source directory: the archive is directly under the extracted RomFS `final/nx/` directory, alongside its offset sidecar. The path used by the previous header-family comparator was:
+
+`$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx`
+
+Matching sidecar:
+`$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx.offsets.txt`
+
+Earlier user-provided inventory records confirm `props.big.nx` size 490,363,732 bytes, first 16 bytes `74724d2301000000d01f000000700000` (`trM#`, version field 1), SHA-256 `b595141ac41dc33d99979803f09fb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`. The prior `props.big.nx` check was documented as 5,606/5,606 sidecar-offset matches for the community-style 0x14-byte table convention.
+
+Important: this is `props.big.nx` (trM# v1), not `populated.bd.big.nx` (ptM# v7). Do not feed props into the PTM v7 helper. The next community preflight run should use this exact directory and the matching `.offsets.txt` from that same directory.
+
+Source provenance: prior PR20 user-supplied ROMFS inventory and NX header-family comparison handoff (comment 7557808174 and 7557915082). No archive bytes were read by GitHub in this recovery. Original archive remains read-only. PR #20 remains open/draft/unmerged.

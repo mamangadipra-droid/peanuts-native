@@ -18,6 +18,7 @@ import pathlib
 import re
 import struct
 import sys
+from typing import NamedTuple
 
 ROW = re.compile(
     r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*"
@@ -25,6 +26,20 @@ ROW = re.compile(
 )
 MAGIC = bytes.fromhex("03 c5 51 f1")
 KNOWN_MARKERS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
+SECTION_SIGNATURES = (
+    b"TAG0", b"SDKV", b"DATA", b"TYPE", b"INDX", b"ITEM", b"PTCH",
+    b"TCRF", b"TPTR", b"TSTR", b"TNAM", b"TNA1", b"TBOD", b"FSTR",
+)
+
+
+class SectionCandidate(NamedTuple):
+    signature: bytes
+    start: int
+    size_word: int
+    flags: int
+    size: int
+    end: int
+
 
 
 class ProbeError(ValueError):
@@ -72,6 +87,31 @@ def find_all(data: bytes, needle: bytes):
             return out
         out.append(at)
         at += 1
+
+
+def find_section_candidates(data: bytes) -> list[SectionCandidate]:
+    """Find known section signatures and decode the preceding big-endian size word.
+
+    This reports candidates only. A matching signature and plausible length do
+    not, by themselves, prove the enclosing resource schema.
+    """
+    candidates = []
+    for signature in SECTION_SIGNATURES:
+        for signature_offset in find_all(data, signature):
+            start = signature_offset - 4
+            if start < 0:
+                continue
+            size_word = struct.unpack_from(">I", data, start)[0]
+            section_size = size_word & 0x3FFFFFFF
+            candidates.append(SectionCandidate(
+                signature=signature,
+                start=start,
+                size_word=size_word,
+                flags=size_word & 0xC0000000,
+                size=section_size,
+                end=start + section_size,
+            ))
+    return sorted(candidates, key=lambda item: (item.start, item.signature))
 
 
 def select_physics_offsets(rows: dict[int, tuple[str, int]], count: int) -> list[int]:
@@ -125,6 +165,26 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
             print(f"HEADER_SHA256\t{hashlib.sha256(data).hexdigest()}")
             print(f"FIRST16\t{data[:16].hex()}")
             print(f"MAGIC_03C551F1\t{data[:4] == MAGIC}")
+            sections = find_section_candidates(data)
+            print("SECTION_CANDIDATES")
+            for section in sections:
+                print(
+                    f"  {section.signature.decode('ascii')} "
+                    f"start=0x{section.start:x} size_word_be=0x{section.size_word:08x} "
+                    f"flags=0x{section.flags:08x} size=0x{section.size:x} "
+                    f"end=0x{section.end:x} within_header={section.end <= len(data)}"
+                )
+            tag0 = next((item for item in sections if item.signature == b"TAG0"), None)
+            if tag0 is not None and len(data) >= 8:
+                outer_word = struct.unpack_from("<I", data, 4)[0]
+                print(
+                    f"ROOT_SIZE_MINUS_U32_LE_REL_0x04"
+                    f"\\t0x{(tag0.size - outer_word) & 0xFFFFFFFF:08x}"
+                )
+            sdkv = next((item for item in sections if item.signature == b"SDKV"), None)
+            if sdkv is not None and sdkv.start + 16 <= len(data):
+                version = data[sdkv.start + 8:sdkv.start + 16]
+                print(f"SDKV_VERSION_BYTES\\t{version!r}")
             fields = []
             for rel in range(4, 0x40, 4):
                 if rel + 4 <= len(data):

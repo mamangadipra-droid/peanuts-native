@@ -2310,3 +2310,28 @@ Added `scripts/la_noire_big_nx_gridtextures_endian_survey.py` to the PR20 branch
 
 ### Next gate
 Run this tool against the same hash-verified archive and sidecar. Compare multiple count classes by relative offset. Then investigate independent member families and establish actual member boundaries and nested chunkpack framing/codecs before implementing a decoder.
+## 91. User-run multi-count gridtextures endian survey (2026-12-10)
+
+The user ran `scripts/la_noire_big_nx_gridtextures_endian_survey.py` against the established archive and sidecar. The command completed with `DONE_READ_ONLY`.
+
+### Input and census
+- Archive bytes: 8,472,138,912.
+- Sidecar rows: 7,722.
+- Gridtextures rows: 349.
+- Distinct candidate tag-4 counts: 199.
+- The tool selected 12 representatives: counts 1, 53, 85, 144, 205, 248, 283, 321, 344, 371, 390, and 421.
+- No read/bounds rejection occurred in this run.
+
+### Repeated post-table byte patterns
+- For the count-53 through count-421 samples, the first post-table 4 bytes are nonzero and differ by sample (examples: `00 5c 04 00`, `00 a2 05 00`, `00 4e 09 00`, `00 04 13 00`). Interpreted as LE32 these are 0x45c, 0x5a2, 0x94e, and 0x1304 respectively; these values are observations only, not assigned lengths or offsets.
+- In those same samples, the next four bytes encode the candidate count as LE32 (e.g. `35 00 00 00` for 53, `55 00 00 00` for 85, `90 00 00 00` for 144, and `a5 01 00 00` for 421).
+- The following bytes commonly repeat the count as LE16, followed by a small varying LE16 value (examples: count 53 followed by `35 00 0a 00`; count 85 followed by `55 00 08 00`; count 144 followed by `90 00 0c 00`). These are recurring byte-level observations, not proven field meanings.
+- After this prefix, many samples contain repeated 8-byte patterns in which the same small LE32 value appears twice (e.g. `00 1e 00 00 00 1e 00 00`, representing two LE32 values of 30). Some samples later contain non-repeating small integer sequences.
+- The count-1 sample has a different short prefix and a long zero run in the inspected window; it should not be forced into the same post-table substructure without further evidence.
+- LE16 and BE16 displays confirm that the recurring small values are naturally readable as little-endian integers in these examples, but this alone does not prove the endianness of every field or the full format.
+
+### Interpretation limits
+This run strengthens the evidence that gridtextures members contain a structured post-table region, and that part of it appears count-correlated. It does not establish what the first LE32 value represents, the meaning of the small LE16 values, whether repeated pairs are dimensions/coordinates/indices, the member's full length, or whether the payload is compressed. The 0x60-byte windows are bounded observations only. No member boundaries, codec, decoder, extraction, or runtime behavior have been proven.
+
+### Next experiment
+Run a census over all 349 gridtextures members that compares post-table prefixes at fixed relative offsets: LE32/LE16 candidates, count repetition, repeated adjacent LE32 pairs, zero-run positions, and bounded-window hashes. Preserve raw bytes and report distributions/correlations against count; do not label fields or derive member extents from neighboring sidecar offsets.

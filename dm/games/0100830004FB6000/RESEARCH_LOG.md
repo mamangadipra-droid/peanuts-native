@@ -2190,3 +2190,26 @@ The user ran the three targeted read-only surveys and all corresponding unit tes
 - Next experiment: compare each candidate table's u32 values against other independently grounded structures and inspect a small, typical member plus the count=11 and count=32 members over progressively larger fixed windows. First obtain exact member lengths/extents from a validated outer index or independent container parser; do not use the next sidecar offset as a member end.
 - No extraction, decompression, rendering, or in-game test is demonstrated by these results. No BIG.NX decoder completion or GLSLC runtime fix is claimed.
 - Archive and sidecar were not modified. PR #20 remains the sole L.A. Noire workstream and stays open/draft/unmerged. The special L.A. Noire APK remains separate; main APK and Persona 5 Strikers remain untouched.
+
+
+## 86. User-run bounded sample comparison: two gridtextures and one cross-family control (2026-12-10)
+
+The user pulled the latest research branch and ran `la_noire_big_nx_member_sample.py` against the same archive and sidecar identities:
+- Archive: 8,472,138,912 bytes; SHA-256 `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar: 1,068,058 bytes; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Each bounded sample request: 4,096 bytes from the indexed offset.
+
+### Samples
+- Sidecar line 822, offset `0x32e18000`, member `intermediate/chunks/populated/gridtextures/fff7/0005.gridtextures.chunk.nx`. First 32 bytes: `04000b00dc03f30a1f35951216ee9816183e0018222e9b29257e4e4b5f62e152`. Sample SHA-256: `81c23f3ee29e414bb6349f115d44b84a10c04b1ec9f1b193f0f02897033779bb`.
+- Sidecar line 846, offset `0x3552de50`, member `intermediate/chunks/populated/gridtextures/fff5/0009.gridtextures.chunk.nx`. First 32 bytes: `040020004adf2103a8f76e037dcbdc05dc03f30a5edcea0f719bb2139207fb14`. Sample SHA-256: `ec246ea9e3185459e2f88c4c88235ea4cd71961f419d9452b9ec5efdfe7f816f`.
+- Sidecar line 850, offset `0x3593e460`, member `intermediate/chunks/populated/graphics2/0007/ffed/1fedf007.graphics.pvscell.chunk.nx`, parent metadata path `intermediate/chunks/populated/graphics2/0007/ffed_1.env.chunkpack.nx`. This is a graphics_pvscell member, not gridtextures; treat it only as a cross-family control. First 32 bytes: `70744d2307000000c00500009f010200020004000800cc000c000c000c000c00`. Sample SHA-256: `39b5a442bb68903bb89ec6a7eb248f99915951fbe81b1cfc28bb084347e2b448`.
+
+### Interpretation and limitations
+- The two gridtextures samples begin `04 00` followed by little-endian counts `11` and `32`, respectively, consistent with the 349-row candidate tag/count framing.
+- Their remaining first-32-byte contents differ, as expected for member-specific values; these prefixes alone do not establish what the u32 values mean or where either member ends.
+- The third sample starts with `ptM#` and belongs to graphics_pvscell, demonstrating that the selected control is from a different member family. It must not be mixed into gridtextures layout statistics.
+- All three bounded sample files were created and SHA-256 hashed. The attempted display step did not produce hex dumps because `xxd` is not installed in the user's Termux environment. This is a display-tool issue only; sampling and hashing succeeded.
+- The user confirmed the original archive and sidecar were left untouched. No decode, extraction, decompression, or runtime validation occurred.
+
+### Next read-only discriminator
+Use Python's standard library (already available in the environment) to print the first 256 bytes of the three existing sample files as offset-labelled hex, avoiding an extra package dependency. Then compare the count-derived table ends and subsequent bytes for the two gridtextures samples. Continue to treat the graphics_pvscell sample separately. Exact member extents and payload semantics remain unproven; do not infer the next sidecar offset as a member end.

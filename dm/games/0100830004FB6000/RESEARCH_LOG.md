@@ -1880,3 +1880,35 @@ Several commands in the previous block did not produce survey data because the C
 **Corrected interpretation:** no graphics, gridtextures, or chunkpack header survey completed in this run. Do not treat those output files as empty/zero-hit measurements. The successful relationship audit shows textual metadata groups many children under parent chunkpack paths, mostly in scenecell examples, but there is still no physical containment evidence. The family-order run demonstrates extensive interleaving; it does not identify the actual archive index framing.
 
 **Next action:** rerun header surveys with `--samples 8` maximum and use `--family graphics2` for the graphics parent probe. Run the class-header survey for `graphics_pvscell`, `env`, and `chunkpack` as separate classes. For gridtextures, use its existing dedicated gridtextures survey scripts rather than labeling a generic-chunk sample as gridtextures. Keep all work read-only.
+
+
+## 82. User-run graphics PVScell / physics header samples and parent-path probes (2026-12-10)
+
+User ran the corrected read-only header and parent probe commands against the same populated BIG.NX archive (8,472,138,912 bytes), sidecar (1,068,058 bytes; 7,722 parsed rows), and separate output directory.
+
+### Graphics PVScell
+- The class-header survey selected and read 8 of 3,760 directly classified `.graphics.pvscell.chunk.nx` rows, each with a fixed 0x100-byte window.
+- All eight sample windows report the `ptM#` signature at relative offset 0; their first 16 bytes begin `70 74 4d 23`.
+- The sampled first words and following data vary. This is consistent with a repeatable graphics-PVScell family marker plus non-constant per-sample header fields, but no field meanings, member lengths, nested table grammar, or codec are established by these samples.
+- The survey is bounded to eight samples and 256 bytes per sample; it did not perform size-derived reads.
+
+### Physics comparison
+- The physics survey also read 8 of 2,141 directly classified physics rows.
+- All displayed examples begin with `03 c5 51 f1`; the reports identify `TAG0` at relative offset 0x14 and `SDKV` at 0x1c. `DATA` is reported at offset 0x2c in the samples; a few samples additionally expose `HDAT` / `XDAT` markers around 0x2b.
+- This is a distinct sampled header pattern from graphics PVScell. It reinforces the need for family-specific parsing; it does not establish that the physics framing applies to graphics or the whole archive.
+
+### Parent probes
+- The graphics2 parent/member probe selected 24 child rows. All 24 parent strings failed exact member-path lookup in the sidecar (`PARENT_PATHS_WITH_EXACT_MEMBER_MATCH=0`, `WITHOUT_EXACT_MEMBER_MATCH=24`).
+- This rejects only the direct exact-string lookup method for these 24 samples. It does not show whether the named `.env.chunkpack.nx` paths correspond to physical enclosing byte ranges, because the sidecar does not provide those parent entries as member rows and no boundaries were established.
+- The gridtextures parent probe reported `NO_CHILD_ROWS_WITH_PARENT_TEXT`, matching the prior observation that gridtextures rows have blank container text. This is not a gridtextures header survey and provides no gridtextures framing/codec evidence.
+
+### Categories with no direct suffix rows
+- The class-header survey reports `AVAILABLE=0` for categories `env` and `chunkpack`. These class selectors therefore yielded no sample windows.
+- The sidecar category-count summary has only `generic_chunk` (1,821), `graphics_pvscell` (3,760), and `physics` (2,141). `env` and `chunkpack` are not represented as direct indexed member suffix classes in this survey. This is not evidence that the named parent containers are absent from the archive: parent paths are metadata strings, not direct member rows in this classification.
+- No dedicated gridtextures class-header survey was run in this block. The earlier `generic_chunk` category must not be relabeled as gridtextures.
+
+### Evidence boundary and next experiment
+- The archive and sidecar were not modified. The tools report fixed-window reads only; no extraction, decompression, codec inference, or writes occurred.
+- The `ptM#` prefix is now a useful reproducible signature for sampled graphics PVScell entries. Next, inspect the source and tests for the dedicated `la_noire_big_nx_gridtextures_pattern_compare.py` and `la_noire_big_nx_family_prefix_sample.py` tools, then run the targeted gridtextures read-only survey. For graphics, compare more fixed-prefix samples across the 3,760 entries and correlate the apparent header fields with independently observed structure; do not infer sizes from the next sidecar offset.
+- Continue to treat graphics parent chunkpack framing, child extents, and codecs as unresolved. Do not build an extractor or claim a complete BIG.NX decoder from the current header signatures.
+- PR #20 remains the only L.A. Noire workstream and stays open/draft/unmerged. Keep the experimental APK separate; do not modify `main`, Persona 5 Strikers, or the main APK.

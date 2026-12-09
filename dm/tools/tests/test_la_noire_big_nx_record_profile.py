@@ -6,7 +6,7 @@ import importlib.util
 import pathlib
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "la_noire_big_nx_record_profile.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "la_noire_big_nx_record_profile.py"
 SPEC = importlib.util.spec_from_file_location("la_noire_big_nx_record_profile", SCRIPT)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"cannot load {SCRIPT}")

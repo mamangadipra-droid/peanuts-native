@@ -47,9 +47,15 @@ def read_rows(path, archive_size):
     return rows, selected
 
 def summarize_post(data, table_end, post_window):
-    post = data[table_end:table_end + post_window]
-    if len(post) != post_window:
+    if not isinstance(table_end, int) or table_end < 0:
+        raise ValueError("table_end must be a nonnegative integer")
+    if not isinstance(post_window, int) or post_window <= 0:
+        raise ValueError("post_window must be a positive integer")
+    if table_end > len(data):
+        raise ValueError("table_end is beyond supplied data")
+    if table_end + post_window > len(data):
         raise ValueError("post-table window is incomplete")
+    post = data[table_end:table_end + post_window]
     words = struct.unpack_from("<" + "H" * (post_window // 2), post)
     return {
         "post": post,

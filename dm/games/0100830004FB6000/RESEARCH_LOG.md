@@ -2745,3 +2745,39 @@ The reported values confirm that every candidate span is archive-bounded and end
 Prioritize inspecting bytes specifically inside the candidate-to-next-offset gaps for a deterministic, small set of physics and scenecell rows. Choose cases with small gaps (4, 8, 12, 28 bytes) and at least one large gap; record the exact sidecar line, candidate start/span/end, next relevant offset, and hex bytes across the gap. Avoid writing or extracting presumed payloads. In parallel, inspect the sidecar parser's original path/family derivation so folder groups are not conflated with sidecar family classes. The 3,760 graphics_pvscell and 349 gridtextures rows remain outside the strongest tail table correlation.
 
 PR #20 remains open/draft, no decoder/extractor or codec claim is made, and production APK/Persona 5 Strikers are untouched.
+
+
+## 108. User-run 30-sample candidate span audit (2026-12-10)
+
+The user ran `scripts/la_noire_big_nx_span_audit.py` with `--samples 30` against the original archive and sidecar. The command completed and printed the report through `DONE_READ_ONLY`.
+
+### Aggregate evidence
+- Archive size: 8,472,138,912 bytes; sidecar rows: 7,722.
+- Candidate tail: `0x1f8f97a50`, size 72,272 bytes.
+- Matched records/unique targets: 3,613 / 3,613.
+- All 3,613 candidate spans are archive-bounded.
+- Exact-next global matches: 255; positive gaps: 3,358; negative gaps: 0.
+- Gap range: 0..6,168,576 bytes.
+- Most frequent gap sizes: 12 bytes (285), 4 bytes (277), 0 (255), and 8 bytes (251).
+- Physics: 2,141 matched; 255 exact-next, 1,886 positive gaps.
+- Scenecell: 1,472 matched; 0 exact-next, all 1,472 positive gaps.
+
+### Representative sample observations
+The 30-sample output includes small physics gaps of 4, 8, 12, 20, 28, 84, 132, 232, 396, 504, 536, 864, 940, and 1,444 bytes, as well as zero-gap examples. The displayed scenecell examples include much larger gaps, such as 61,728, 262,144, 278,608, 278,912, 1,114,272, and 2,388,480 bytes. These are deterministic first-N matched records, not a random sample and not a representative statistical sample of all gap classes.
+
+The edge samples show physics payload starts with repeated `03 c5 51 f1` prefixes followed by Havok-like `TAG0` / `DATA` marker strings. Scenecell samples begin with `ptM#` bytes and have other structured-looking data near the candidate end. The report displays only the first and last 64 bytes of each candidate span; it does **not** display bytes inside the candidate-to-next-offset gap.
+
+### Interpretation limits
+
+The sample supports that the indexed physics and scenecell offsets point to payloads with distinct visible prefixes/structures. It does not show that the candidate word4 length delimits a complete member. Physics often has small residual gaps, while scenecell always has positive global gaps in this matched population. The large scenecell gaps are particularly incompatible with assuming simple small alignment padding, but the current evidence does not identify what occupies them. No codec or enclosing-object format is proven.
+
+### Next discriminating test: sample the gap bytes directly
+
+The existing span audit's `--edge-bytes` option only controls the first/last bytes *inside the candidate span*. It does not sample gaps. Add a separate read-only gap sampler (or an explicit gap-sampling mode) that:
+- uses the same validated 7,722-row sidecar and 3,613 candidate matches;
+- selects deterministic examples by exact gap sizes (4, 8, 12, 28 bytes), plus one moderate and one large scenecell gap;
+- reports member path, sidecar line, candidate start/span/end, next global offset, gap size, and the exact gap bytes;
+- reads no more than a small bounded maximum per sample and never writes/extracts payload data;
+- has fixture tests for bounds, zero-length gaps, exact byte capture, and oversized gaps.
+
+Do not treat zero-filled bytes as proven padding from a handful of samples; compare multiple records per gap class and check for marker/record patterns. Keep the archive and sidecar read-only. PR #20 remains open/draft; no decoder, extraction, runtime GLSLC or gameplay success is claimed.

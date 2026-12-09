@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Candidate L.A. Noire chunk offset entry",
+  "description": "Documentation-only normalized entry. This is not a claim about the original .big file format.",
+  "type": "object",
+  "required": ["offset", "path", "lod"],
+  "properties": {
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Candidate decimal byte offset from the supplied text listing. Offset base is unverified."
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^intermediate/chunks/props/.+\\.chunk\\.nx$"
+    },
+    "lod": {
+      "type": "string",
+      "enum": ["normal", "high"]
+    },
+    "size": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "description": "Unknown in the supplied listings; must be established from the source container before payload reads."
+    }
+  },
+  "additionalProperties": false
+}

@@ -708,6 +708,22 @@ if (nxPackEngine == 'native') {
     tasks.named('preBuild') { dependsOn jni, assets }
 }
 
+// L.A. Noire prop offset listings are metadata only; the game payloads stay in the user's own dump.
+def nxLaNoireIndexAssets = layout.buildDirectory.dir('generated/nxlan/index-assets')
+def nxLaNoireIndexes = tasks.register('nxLaNoireIndexes', Sync) {
+    from(new File(repo, 'docs/research/la-noire/props.big.nx.offsets.txt')) {
+        into 'la-noire'
+        rename { 'props.normal-lod.offsets.txt' }
+    }
+    from(new File(repo, 'docs/research/la-noire/props.high.big.nx.offsets.txt')) {
+        into 'la-noire'
+        rename { 'props.high-lod.offsets.txt' }
+    }
+    into nxLaNoireIndexAssets
+}
+android.sourceSets.main.assets.srcDir(nxLaNoireIndexAssets)
+tasks.named('preBuild') { dependsOn nxLaNoireIndexes }
+
 // PEANUTS begin: mod kits (peanuts/docs/BUILD-KITS.md, "Mod kits"): assets/kits/mods/ holds each port's newest kit and the list, made by
 // kits.py mods build (the same bytes release-kits.sh publishes). A remote APK carries the list alone and gets a mod's kit when the mod is added, like a game's build kit
 def modKitsAssets = layout.buildDirectory.dir('generated/nxmodkits/assets')

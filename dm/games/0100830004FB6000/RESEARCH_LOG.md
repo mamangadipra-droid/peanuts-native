@@ -2853,3 +2853,19 @@ The user-run verification remains:
 A fresh workflow-run lookup for the earlier sampled commit `9d0b080c819027a938fee0fdc2c9cc88ae6659a5` returned no pull-request workflow runs, and its combined-status response contained no entries. This is not evidence of a CI pass. The current PR head differs from that sampled commit, so CI for the current head remains unverified as well.
 
 No source code change or archive write was made in this section. The archive and sidecar remain user-controlled read-only inputs. No decoder, extraction, graphics/gridtextures table coverage, runtime GLSLC capture, gameplay, or production APK success is established. PR #20 remains open/draft and unmerged.
+
+
+## 112. Improved gap cohort sampling across distinct members (2026-12-10)
+
+Code review of the first direct-gap run found that the sampler selected only the first matching record for each exact gap size. That was sufficient to establish the four observed byte sequences, but weak for assessing whether repeated `0x58` bytes recur across independent members.
+
+Updated `scripts/la_noire_big_nx_span_audit.py`:
+- Added `--gap-examples-per-size` (default 4) to select up to four examples for each exact gap size 4, 8, 12, and 28 bytes.
+- Exact-size cohorts prefer physics records and fall back to other categories only when needed.
+- Each exact-size cohort selects distinct member paths, with no more than one sample per member for that size.
+- The bounded-read policy remains unchanged: default 0x100 bytes per sample, hard maximum 0x1000, archive-bound checks, exact read length, and no writes/extraction.
+- Medium and largest scenecell examples remain separately selected as diagnostics; oversized windows are rejected by the read cap.
+
+Added fixture tests for distinct-member selection and rejection of a nonpositive cohort size. The source/test changes are not yet verified by Termux or CI. The earlier four `0x58` sequences remain observations from four selected records only; no universal fill or alignment rule is claimed until the expanded cohort is run and reviewed.
+
+The original archive and sidecar remain read-only. No extraction, decoder, codec semantics, runtime GLSLC capture, gameplay success, or production APK compatibility is claimed.

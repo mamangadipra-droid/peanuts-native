@@ -812,3 +812,23 @@ Pause extending the candidate-end theory. Compare the raw 0x40-byte start header
 
 No archive, sidecar, checkpoint, production splitter, APK, main branch, or Persona 5 Strikers profile was modified. PR20 remains open, draft, and unmerged.
 
+## 39. Predecessor transition comparison results (2026-12-09)
+
+The user ran the bounded predecessor transition helper for sidecar lines 5337, 5341, and 5344. All 4 new predecessor tests and all 13 prior physics tests passed (17 tests total across the two test commands). The helper completed with `DONE_READ_ONLY`; only the two known user-local untracked files remained in `git status`.
+
+### Observed candidate points
+
+- Line 5341, physics member offset `0x15ff51c80`, TAG0 candidate `0x2de64`, candidate sample point `0x15ff7faf4`; next physics row is at `0x15ffa8000`, 165,132 bytes later. The 80-byte neighborhood contained repeated `0x58` padding but no `03 c5 51 f1` magic.
+- Line 5337, member offset `0x15fe639e0`, TAG0 candidate `0x2c164`, candidate sample point `0x15fe8fb54`; next physics row is at `0x15ff51c80`, 794,924 bytes later. Its 80-byte neighborhood also ended in repeated `0x58` bytes and contained no physics magic.
+- Line 5344, member offset `0x15ffa8000`, TAG0 candidate `0x5f6d8`, candidate sample point `0x1600076e8`; next physics row is at `0x1600076f0`, exactly 8 bytes later. The 80-byte neighborhood contained eight `0x58` bytes followed by `03 c5 51 f1` at `0x1600076f0`. That address exactly matches sidecar line 5345 (`physics/ffe8/001d.physics.chunk.nx`), previously shown to have the same broad physics header family.
+
+### Conclusion
+
+The three comparisons do not support a universal rule that the TAG0 candidate end equals the next physics row start: one sample has an 8-byte gap and a following indexed physics header; two samples have much larger positive gaps and no header magic in the tightly bounded candidate neighborhood. The candidate size field may describe a logical payload or section, while the sidecar may index nested or independently arranged records. The eight-byte padding transition is a real local correlation for line 5344/5345, not a general parser rule. No candidate size or next-indexed offset is approved as an extraction length.
+
+### Next safe discriminator
+
+Pause extending the candidate-end theory. Compare the raw 0x40-byte start headers and bounded candidate-end neighborhoods for several more adjacent physics row pairs with a small, explicitly chosen set of line numbers. Categorize possible outcomes as (a) next indexed physics header immediately following padding, (b) candidate sample followed by padding and no nearby magic, or (c) another marker/header family. Only after several independent examples should we infer a classification rule; keep a strict read cap and never scan/decompress/extract in this phase.
+
+No archive, sidecar, checkpoint, production splitter, APK, main branch, or Persona 5 Strikers profile was modified. PR20 remains open, draft, and unmerged.
+

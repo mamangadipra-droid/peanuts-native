@@ -1,3 +1,109 @@
+# L.A. Noire research log — current status and evidence ledger
+
+Title ID: `0100830004FB6000` (Nintendo Switch NSP)
+Repository: `mamangadipra-droid/peanuts-native`
+Active branch: `research/la-noire-android-hook-validation`
+Pull request: [PR #20](https://github.com/mamangadipra-droid/peanuts-native/pull/20)
+Last reviewed PR state: Open / Draft / Unmerged, base `main`.
+Current investigation milestone: **Stage 3 — read-only structural characterization of BIG.NX physics/member indexing.**
+
+> This file is the current concise status reference. Earlier dated sections follow as a historical append-only evidence ledger. Where earlier notes differ or repeat, prefer this status block and the most recent dated survey records. Do not remove historical observations or reinterpret hypotheses as facts.
+
+## 1. Current stage
+
+We have finished the initial ROMFS/archive census and identified repeatable candidate header families at selected physics sidecar offsets. We are **not yet at decoder implementation, successful physics extraction, runtime GLSLC capture, or final APK integration**.
+
+The active Stage 3 task is to understand how the 7,722-row sidecar relates to bytes in `populated.bd.big.nx`, especially:
+- what the `03 C5 51 F1` physics header fields represent;
+- whether `TAG0` and the variable marker at the `DATA` position (including observed `HDAT`) identify section types;
+- when candidate-end coordinates correlate with subsequent indexed rows, and why other samples do not;
+- whether the sidecar records nested/independently ordered chunks rather than one flat physical-member table.
+
+No candidate size or next-sidecar offset is approved as an extraction length or physical boundary.
+
+## 2. Confirmed inputs and archive census (user-reported device output)
+
+- Archive: `populated.bd.big.nx`, 8,472,138,912 bytes.
+- Sidecar: `populated.bd.big.nx.offsets.txt`, 1,068,058 bytes.
+- Sidecar rows: 7,722 parsed, 7,722 unique offsets, zero duplicates, zero unparsable non-empty lines in the recorded census.
+- Suffix groups: 3,760 `.graphics.pvscell.chunk.nx`, 2,141 `.physics.chunk.nx`, 1,472 generic `.chunk.nx`, 349 `.gridtextures.chunk.nx`.
+- All rows ending in `.chunk.nx` and sidecar parent strings do not establish that all records share one framing or codec. Blank parent fields do not prove absence of an enclosing container.
+- Previously reported SHA-256:
+  - BIG.NX: `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`
+  - sidecar: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`
+  Treat these as historical user-reported hashes, not a fresh verification in this commit.
+- A validator rejected a hypothesized trailer-table formula as outside the archive. That formula was designed for a different Switch archive family; its rejection does not prove this BIG.NX is corrupt, and it must not be reused without independent format evidence.
+
+## 3. Physics header evidence
+
+Across the selected physics samples, recurring observations include:
+- magic `03 C5 51 F1`;
+- little-endian u32 at relative `+0x04` equal, in the sampled cases, to the low 30 bits of a big-endian word at `+0x10), immediately before `TAG0`;
+- `SDKV` at the observed relative position followed by ASCII `20150100`;
+- another big-endian candidate word before a marker at the DATA-position field. Most sampled rows show `DATA`; one sampled row (sidecar line 5337) shows `HDAT`.
+- a little-endian `0x400` at relative `+0x3c` in the samples where that window was read.
+
+These are empirical byte correlations. Their field semantics, section lengths, compression behavior, alignment rules, and full payload layout remain unproven. The physics/Havok-like track is distinct from PTM and generic chunkpack-container hypotheses.
+
+## 4. Candidate-end transition evidence
+
+The bounded helper computes a sample coordinate as:
+`member_offset + 0x10 + (BE_u32_at_0x10 & 0x3fffffff)`.
+The helper intentionally labels it as a candidate sample point, never a boundary.
+
+Two locally close transitions have been observed:
+- sidecar line 5336 → line 5337: prior candidate point `0x15fe639dc`; next indexed physics row starts at `0x15fe639e0`, a 4-byte difference, with four `0x58` bytes before the next `03 C5 51 F1` header.
+- sidecar line 5344 → line 5345: prior candidate point `0x1600076e8`; next indexed physics row starts at `0x1600076f0`, an 8-byte difference. The bytes immediately before the next row include eight `0x58` bytes.
+
+Counterexamples:
+- line 5337 → next physics row line 5341: candidate sample point `0x15fe8fb54`, next physics row begins at `0x15ff51c80`, 794,924 bytes later; no physics magic in the tested 80-byte neighborhood.
+- line 5341 → next physics row line 5344: candidate point `0x15ff7faf4`, next row starts at `0x15ffa8000`, 165,132 bytes later; no magic in the bounded candidate neighborhood.
+- line 5345 → next physics row line 5354: candidate point `0x160037de4`, next row starts at `0x16088f8a0`, 8,747,708 bytes later; no magic in the tested neighborhood.
+
+Conclusion: the candidate-end coordinate sometimes lies just before a subsequent indexed physics row, but this is not a universal member-length rule. It does not authorize extraction using the candidate size. The sidecar may describe nested or independently ordered rows, and the candidate may describe a logical section/payload extent.
+
+## 5. Test and validation status
+
+User-reported Termux runs:
+- section-window survey tests: 4 passed;
+- candidate-neighborhood tests: 5 passed;
+- physics-neighborhood follow-up tests: 4 passed;
+- predecessor-transition tests: 4 passed.
+- Latest reported combined run for predecessor + earlier physics tools: 17 passed (4 + 13); all reported `OK`.
+
+These results are **device-side tests**. GitHub Actions run/status lookups for the then-current PR head returned no workflow runs and no commit statuses. Do not report GitHub CI as passed unless a later run is visible.
+
+The physics helper tests are included in `.github/workflows/la-noire-android-hook.yml`.
+
+## 6. Current work order / milestones
+
+1. **Stage 3 (active):** assemble a small controlled matrix of adjacent physics rows. Compare fixed 0x40/0x80-byte headers, marker variants (`DATA` vs `HDAT`), candidate coordinates, bounded padding windows, exact sidecar lines, and hashes.
+2. Explain both near transitions (4-byte and 8-byte gaps) and the non-near counterexamples. Keep sidecar offsets as comparisons only.
+3. Separately resolve the outer BIG.NX/member/parent framing. Do not assume the rejected trailer-table layout.
+4. **Stage 4 (blocked):** only after independent framing evidence, develop a decoder in an isolated research tool and test it with synthetic vectors plus independently validated source samples. Do not modify production PTM inspector, splitter, or import paths based on current guesses.
+5. **Stage 5 (not complete):** verify runtime GLSLC hook/capture on device and produce real capture artifacts. Existing static symbol/import evidence and candidate shader files do not prove runtime capture.
+6. **Stage 6 (deferred):** only after a repeatable game launch/gameplay and verified capture, consider integration into the main APK.
+
+## 7. Safety and repository invariants
+
+- Keep PR20 Open / Draft / Unmerged, targeting `main`, until the project owner explicitly says otherwise.
+- Keep L.A. Noire isolated as experimental. Do not add its title ID to supported release lists or ship/promote a provisional profile.
+- Preserve Persona 5 Strikers in the main APK and leave its known-working profile untouched.
+- Do not modify the original archive, original sidecar, checkpoints, or local untracked user files.
+- Known Termux untracked files: `la_noire_member_probe.py` and `probe_write_test`; never delete, stage, modify, or overwrite them.
+- All current physics survey helpers are read-only, bounded, and diagnostic. Do not turn their candidate coordinates into physical lengths.
+- Do not claim gameplay success, Prepare success, completed physics decoding, or successful runtime GLSLC capture without new direct evidence.
+
+## 8. Latest PR status
+
+Current PR metadata and current-head CI should be refreshed before any claim about the latest commit. Historical PR state in the latest check before this rewrite: Open / Draft / Unmerged, base `main`; no workflow run or status check returned for that head.
+
+---
+
+## Historical evidence ledger
+
+The following dated sections are preserved from the preceding research log. They capture earlier samples, tool behavior, parser limitations, and user-provided device observations. They are not all independent samples; read them chronologically and use Sections 1–8 above as the current status summary.
+
 # L.A. Noire Research Log — PR20
 
 This is the cumulative evidence index for the L.A. Noire archive, shader, PTM, physics-marker, Android and runtime-capture investigation. It records what is observed, what is inferred, and what remains unverified. It is not a supported-game declaration.
@@ -875,3 +981,4 @@ No archive, sidecar, checkpoint, production splitter, APK, main branch, or Perso
 ### Correction note (2026-12-09)
 
 The preceding section is the current detailed result entry. Earlier sections 39 and 40 contain prior versions of the same comparison phase and should be read chronologically, not as separate independent survey runs. Section 41 is the corrected/latest expanded result. Evidence counts are: two observed close transitions (4-byte and 8-byte gaps) plus multiple non-close counterexamples. These observations do not validate any candidate size as a member length.
+

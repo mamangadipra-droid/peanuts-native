@@ -1232,3 +1232,27 @@ The user pulled commit `55f687cc` and reran `python -m unittest dm.tools.tests.t
 The repeated speculative footer fixtures were intentionally removed and the conservative `block_end + 6` guard restored. The two real PTM archive samples at offsets `0x10162f510` and `0x1143da9f0` previously rejected at relative coordinates `0x61c` and `0x110c` under an 0x2000 window. Those archive probes remain unresolved and should not be rerun until independent evidence clarifies the PTM block-chain grammar.
 
 PR20 remains OPEN / DRAFT / UNMERGED. The user-reported Termux test result is not GitHub Actions CI; no CI success is asserted. No archive, sidecar, main APK, main branch, Persona 5 Strikers, or known-good profile was modified.
+
+
+## 57. Family-level BIG.NX tail-correlation audit added (2026-12-10)
+
+Added `scripts/la_noire_big_nx_family_record_audit.py` and `dm/tools/tests/test_la_noire_big_nx_family_record_audit.py` to PR20. The helper makes the current candidate record mapping auditable by family without treating candidate words as a schema:
+
+- Reads the same bounded default tail (`0x11a50`) and the validated 7,722-row sidecar.
+- Tests only the current observed correlation candidate: 0x14 stride, u32 at +0x0c, multiplied by 16.
+- Classifies physics, graphics PVScell, gridtextures, scenecell child, generic `.chunk.nx`, chunkpack, env, and other as distinct mutually exclusive buckets.
+- Reports matched/unmatched row counts per family, target uniqueness/order, matched/unmatched five-word distributions, and deterministic samples of uncovered sidecar rows.
+- It does not follow targets, derive resource lengths from word4, inspect candidate payload ends, extract/decompress, or write to the archive.
+
+After pull, run the focused tests and audit:
+
+```bash
+python -m unittest dm.tools.tests.test_la_noire_big_nx_family_record_audit -v
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_family_record_audit.py "$ARCHIVE" --sidecar "$SIDECAR" --samples 8 --show-records 8
+```
+
+Historical hypothesis is that the candidate table maps physics/scenecell rows but not graphics PVScell/gridtextures. The new run must verify this on the current archive; do not hardcode those counts. The output will decide whether to search for a second independently structured family index or investigate whether existing tail records use a different field/transform for the remaining families. This does not yet decode the archive.
+
+PR20 remains OPEN / DRAFT / UNMERGED. GitHub Actions lookups for the previously checked head returned no workflows or statuses; no CI result is asserted. All protected production and P5S invariants remain in force.

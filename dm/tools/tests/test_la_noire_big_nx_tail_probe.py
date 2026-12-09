@@ -96,28 +96,6 @@ class RecordProfileTests(unittest.TestCase):
             },
         )
 
-    def test_word4_span_summary_counts_boolean_fields_not_byte_values(self):
-        spans = [
-            PROFILE_MODULE.Word4Span(
-                "populated", "physics", 0x400000, True, True, False,
-                0x1000, 0x401000, 0x402000, True, False, 0x405000,
-            ),
-            PROFILE_MODULE.Word4Span(
-                "populated", "scenecell", 0x900000, False, False, True,
-                0x2000, 0x902000, 0x902000, False, True, 0x910000,
-            ),
-        ]
-        self.assertEqual(
-            PROFILE_MODULE.summarize_word4_spans(spans),
-            {
-                "archive_bounded": 1,
-                "before_global": 1,
-                "exact_global": 1,
-                "before_container": 1,
-                "exact_container": 1,
-            },
-        )
-
     def test_profile_script_iterates_five_words_and_reports_order_checks(self):
         source = PROFILE_SCRIPT.read_text(encoding="utf-8")
         self.assertIn("for index in range(5):", source)

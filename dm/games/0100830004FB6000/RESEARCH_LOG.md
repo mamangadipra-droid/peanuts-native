@@ -730,3 +730,8 @@ Use the newly discovered following-header offset `0x1600076f0` as a second expli
 
 PR20 remains open, draft, and unmerged. The user's eight local unit tests passed, but GitHub Actions has not reported workflow runs or commit statuses for the current PR head at the time of this note.
 
+## 36. Bounded follow-up on adjacent physics sidecar rows (2026-12-09)
+
+Added `scripts/la_noire_physics_neighborhood_followup.py` and its synthetic test module. The helper defaults to the line-5344 physics member at `0x15ffa8000` and the newly observed header at `0x1600076f0`. It selects only a bounded neighborhood of physics-suffix sidecar rows around the focus row (default three earlier and three later, hard cap 12), reads fixed headers up to 0x100 bytes, and separately reads at most 32 bytes immediately before the discovered header. It reports exact offsets, sidecar line numbers, header classifications, bytes, and SHA-256. It never computes a member length or interprets the next sidecar offset as a boundary. All reads are checked against archive EOF.
+
+The helper's four synthetic tests cover the observed header family, non-physics magic, bounds/EOF checks, and invalid offsets or short headers. Its test is included in the PR20 workflow. User should run the tests and then this targeted follow-up against the original archive and sidecar. Do not edit inputs, checkpoints, local untracked files, main APK, or Persona 5 Strikers profile. PR20 remains open/draft/unmerged.

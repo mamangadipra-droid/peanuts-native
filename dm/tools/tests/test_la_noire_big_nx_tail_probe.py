@@ -88,7 +88,7 @@ class TailProbeHelpersTests(unittest.TestCase):
             stream.flush()
             start, data = MODULE.inspect_record_context(stream, 64, 4, 16, 8)
             self.assertEqual(start, 0)
-            self.assertEqual(data, bytes(range(24)))
+            self.assertEqual(data, bytes(range(28)))
             start, data = MODULE.inspect_record_context(stream, 64, 60, 16, 8)
             self.assertEqual(start, 52)
             self.assertEqual(data, bytes(range(52, 64)))
@@ -101,6 +101,8 @@ class TailProbeHelpersTests(unittest.TestCase):
                 MODULE.inspect_record_context(stream, 10, 4, 0, 2)
             with self.assertRaises(ValueError):
                 MODULE.inspect_record_context(stream, 10, 4, 4, -1)
+            with self.assertRaises(ValueError):
+                MODULE.inspect_record_context(stream, 10, 12, 4, 1)
 
 
 if __name__ == "__main__":

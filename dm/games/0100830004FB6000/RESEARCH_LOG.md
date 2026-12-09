@@ -611,3 +611,39 @@ Do not touch the untracked local files, source archive, original sidecar, checkp
 The physics-header probe already accepts explicit read windows from 0x80 through 0x10000 bytes and reads only the caller-selected sidecar offsets. A regression was added to ensure the CLI rejects 0x10001 bytes, preserving the hard 64 KiB maximum. Commit: `01aed5383fe25cf7a1bc9b7abe29e034572ca872`.
 
 The next device-side discriminator is a representative four-member physics survey with `--sample-physics 4 --header-size 0x1000`. This remains bounded to four 4 KiB windows and reports candidate markers, section size words, in-window status, and comparison-only deltas to the next indexed offset. It must not extract data or infer member length. Keep output intact for review before implementing any parser.
+
+## 30. Four-member physics survey: repeatable TAG0/SDKV/DATA header family (2026-12-09)
+
+The user supplied the complete read-only output of `la_noire_physics_header_probe.py` for four evenly spaced physics members, each with a 0x1000-byte header window.
+
+### Directly observed across all four samples
+
+Each indexed member begins with `03 c5 51 f1`. The same header layout recurs:
+- Relative `+0x04`: a little-endian u32 candidate value.
+- Relative `+0x10`: a big-endian size word immediately preceding the ASCII `TAG0` marker at `+0x14`.
+- The two decoded numeric values are equal in all four samples:
+  - line 2, offset `0x237c80`: `0x00028178`
+  - line 2498, offset `0xacbe9f40`: `0x00045af0`
+  - line 5344, offset `0x15ffa8000`: `0x0005f6d8`
+  - line 7720, offset `0x1f8f48000`: `0x0002cd20`
+- At `+0x18`, the big-endian word preceding `SDKV` is consistently `0x40000010`, and the following eight bytes are ASCII `20150100`.
+- At `+0x28`, each sample contains another big-endian candidate word followed by `DATA`.
+- At `+0x3c`, all four samples contain little-endian `0x400`.
+
+### Candidate end comparison (not a member boundary)
+
+For every sample, the reported TAG0 candidate end is exactly 0x10 bytes beyond the next sidecar offset:
+- line 2: candidate relative end `0x28188`; next-offset delta `-504` (decimal), i.e. `-0x1f8`.
+- line 2498: relative end `0x45b00`; delta `-1472` (decimal), i.e. `-0x5c0`.
+- line 5344: relative end `0x5f6e8`; delta `-8`.
+- line 7720: relative end `0x2cd30`; delta `-13008` (decimal), i.e. `-0x32d0`.
+
+This repeatable correlation suggests the +0x04 field and TAG0 size word encode the same quantity, but it does NOT establish whether that quantity is a section size, decompressed size, logical resource extent, or member length. The next sidecar offsets may be nested or otherwise unrelated. In particular, the line-5344 near-match (`-8`) is not proof of a boundary.
+
+All four header windows contain the fixed `SDKV20150100` field. The 4 KiB reads do not contain the full TAG0/DATA candidate extents, which range from roughly 160 KiB to 390 KiB. No full payload or decoded section has been verified.
+
+### Next safe discriminator
+
+Do not write an extractor from these size words alone. The next research-only step is a bounded section-prefix survey: for each of these four offsets, sample only a modest capped window (e.g. 0x100 bytes) at the TAG0 start, SDKV start, DATA start, and candidate TAG0 end, while checking every absolute sample address against archive EOF. Record exact raw bytes and SHA-256. This determines whether candidate section boundaries carry plausible next-section signatures or padding without reading the entire candidate range or treating it as a physical member boundary.
+
+No archive, sidecar, checkpoint, production splitter, production PTM inspector, main APK, or Persona 5 Strikers profile was modified. Keep PR20 open and draft.

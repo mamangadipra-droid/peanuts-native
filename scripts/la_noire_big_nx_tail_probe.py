@@ -3,7 +3,7 @@
 
 This tool does not decode BIG.NX records or infer field semantics. It correlates
 candidate numeric values with a trusted sidecar, collapses equivalent scans,
-and can display raw bytes around selected candidate and non-candidate records.
+and displays raw bytes around selected candidate and non-candidate records.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class Candidate(NamedTuple):
     field: int
     alignment: int
     transform: str
-    hits: tuple[tuple[int, int, int, str], ...]  # record start, target, sidecar line, category
+    hits: tuple[tuple[int, int, int, str], ...]
 
     @property
     def unique_targets(self) -> int:
@@ -144,6 +144,8 @@ def inspect_record_context(stream, archive_size: int, absolute_record_start: int
                            stride: int, radius: int) -> tuple[int, bytes]:
     if radius < 0 or stride <= 0:
         raise ValueError("radius must be nonnegative and stride positive")
+    if not 0 <= absolute_record_start < archive_size:
+        raise ValueError("record start outside archive bounds")
     start = max(0, absolute_record_start - radius)
     end = min(archive_size, absolute_record_start + stride + radius)
     if end <= start:
@@ -173,8 +175,7 @@ def main():
     ap.add_argument("--min-matches", type=int, default=3)
     ap.add_argument("--category", choices=("graphics2", "gridtextures", "both"), default="both")
     ap.add_argument("--show", type=int, default=12)
-    ap.add_argument("--contexts", type=int, default=0,
-                    help="show up to N matched record contexts and N nearby non-match contexts for the top candidate")
+    ap.add_argument("--contexts", type=int, default=0)
     ap.add_argument("--context-radius", type=lambda x: int(x, 0), default=0x20)
     args = ap.parse_args()
 

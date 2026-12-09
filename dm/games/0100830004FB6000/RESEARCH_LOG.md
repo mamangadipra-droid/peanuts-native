@@ -647,3 +647,25 @@ All four header windows contain the fixed `SDKV20150100` field. The 4 KiB reads 
 Do not write an extractor from these size words alone. The next research-only step is a bounded section-prefix survey: for each of these four offsets, sample only a modest capped window (e.g. 0x100 bytes) at the TAG0 start, SDKV start, DATA start, and candidate TAG0 end, while checking every absolute sample address against archive EOF. Record exact raw bytes and SHA-256. This determines whether candidate section boundaries carry plausible next-section signatures or padding without reading the entire candidate range or treating it as a physical member boundary.
 
 No archive, sidecar, checkpoint, production splitter, production PTM inspector, main APK, or Persona 5 Strikers profile was modified. Keep PR20 open and draft.
+
+## 31. Bounded physics section-window survey helper (2026-12-09)
+
+Based on the four-member 4 KiB evidence, added a research-only helper:
+- `scripts/la_noire_physics_section_window_survey.py`
+- `dm/tools/tests/test_la_noire_physics_section_window_survey.py`
+
+The helper samples up to 32 selected physics members. For each, it reads a 0x30-byte header to derive only the observed candidate coordinates, then reads at most five bounded windows (each 1..0x100 bytes): member header, TAG0 header, SDKV header, DATA header, and the sample point computed from the TAG0 size candidate. Every window is checked against archive EOF before reading and reports absolute offset, exact byte count, SHA-256, and hex data. It performs no extraction, no decompression and no writes to source files.
+
+The candidate-derived final point is explicitly named `TAG0_CANDIDATE_END_SAMPLE_POINT_NOT_BOUNDARY`; the output separately says candidate TAG0/DATA values are not validated member lengths or section boundaries. The next sidecar offset is comparison-only.
+
+Synthetic tests cover target coordinate derivation, exact bounded reads, EOF crossing rejection, negative offsets, and maximum window rejection. The test file is included in `.github/workflows/la-noire-android-hook.yml`.
+
+The user should run the tests and then the 4-member survey with:
+```bash
+python -m unittest -v dm.tools.tests.test_la_noire_physics_section_window_survey
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_physics_section_window_survey.py "$ARCHIVE" --sidecar "$SIDECAR" --sample-physics 4 --window 0x40
+```
+
+Do not treat a recognizable marker at the sample point as proof of a physical boundary without repeated evidence. The helper is discovery-only; it does not constitute a decoder.

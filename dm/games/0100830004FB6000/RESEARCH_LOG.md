@@ -1059,3 +1059,17 @@ The exact secondary marker diagnostic is now verified by tests. The four observe
 Next safe experiment: read a small fixed window immediately after the observed DATA/HDAT marker fields, using the existing archive offsets and no writes, then compare byte prefixes / entropy-neutral signatures / short SHA-256 values for the four known rows. The candidate section sizes are still outside the header window and are NOT validated boundaries, so do not seek using them or infer payload starts from them. Establish payload start only from the proven fixed header layout (after the known 0x30-byte header prefix) and constrain each read to a small fixed count that stays within archive EOF. No extraction, decompression, shader decoding, APK changes, or main/P5S profile changes.
 
 PR20 stays Open / Draft / Unmerged. The user-visible local test pass is not GitHub Actions CI; Actions workflow runs and commit statuses must be checked separately.
+
+## 46. Exact DATA/HDAT marker regression suite passes (2026-12-09)
+
+The user pulled commit 56fac044fc85cee56e6c2585775ff65785f790b7 and reran the focused header-probe tests and the complete physics test group in Termux. Results:
+
+- Header probe module: 15 tests, OK.
+- Complete physics group: 32 tests, OK.
+- The exact secondary marker test now passes; the correct field is read at relative +0x2c and reports HDAT for the synthetic fixture and observed sidecar line 5337.
+- The final user-reported repository head at the time of the test run is 56fac044fc85cee56e6c2585775ff65785f790b7.
+- Git status shows only the two known untracked user files: `la_noire_member_probe.py` and `probe_write_test`. They must remain untouched.
+
+The tested suite validates bounded read behavior and observed header parsing only. It does not validate the meaning of DATA/HDAT, establish compression or a codec, confirm TAG0 size as a physical member length, decode physics payloads, or establish runtime/gameplay success.
+
+Next research step: extend read-only byte-level comparison from the 0x200-byte header to matched bounded samples from the immediate payload region after the secondary field, choosing equivalent relative windows for one DATA sample and the HDAT sample. Record raw hex and SHA-256 only; do not extract or decompress based on unvalidated size words. Before building a new helper, inspect whether existing section-window survey functions support the required offsets and reuse them where possible. PR20 remains Open / Draft / Unmerged; do not merge or modify main/P5S.

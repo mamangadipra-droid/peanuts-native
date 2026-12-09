@@ -70,7 +70,7 @@ class MemberSampleTests(unittest.TestCase):
                     sys.executable, str(SCRIPT), str(archive),
                     "--sidecar", str(sidecar),
                     "--line", "7722",
-                    "--bytes", "0x100",
+                    "--bytes", "0x200",
                     "--output", str(output),
                 ],
                 capture_output=True,

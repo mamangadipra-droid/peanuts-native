@@ -2374,3 +2374,17 @@ These are fixed-offset byte statistics, not a proven structure definition. No la
 
 ### Next experiment
 Add a second, narrowly targeted read-only analysis that groups the 349 records by count and by the recurring +0x0c/+0x10 pair; reports the pair's frequencies and relationships to count; examines the full 96-byte sequence as aligned LE16 and byte values for representative members; and checks whether repeated parameter pairs co-occur with stable signatures elsewhere in the window. In particular, keep count=1 and other small-count rows as separate cohorts. Do not yet name fields or use sidecar neighbor offsets as member lengths. In parallel, inspect independent archive-family framing and source-code paths for any known container reader that can establish real member boundaries.
+
+## 94. Added count-cohort and recurring-parameter survey (2026-12-10)
+
+Added `scripts/la_noire_big_nx_gridtextures_parameter_cohorts.py`.
+
+- Re-reads all 349 gridtextures rows and validates the candidate tag-4/count header and bounded 0x60-byte post-table window.
+- Groups the repeated LE32 pair at relative +0x0c/+0x10 by candidate count and reports pair frequencies and count-class co-occurrence.
+- Reports aligned LE32 distributions across all 24 words and compact LE16 distributions within each count cohort, keeping count=1 and small-count cohorts separate.
+- Emits representative raw windows for selected count classes.
+- It does not assign semantic field names, infer member boundaries, follow candidate pointers, decompress, extract, or write source files.
+- The script is committed but awaits user execution and CI verification. Redirect output to a file to keep the terminal manageable.
+
+### Next gate
+Review user-run cohort output for stable relationships across count classes. In parallel, establish archive member extents from independent structural evidence (container framing, known reader implementations, or validated boundary records). Do not implement a decoder based only on relative-window correlations.

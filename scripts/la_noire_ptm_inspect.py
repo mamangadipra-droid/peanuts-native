@@ -74,6 +74,7 @@ def inspect_ptm(data: bytes) -> dict:
     pointer_count = raw_16_count = raw_32_count = 0
     blocks = []
     visited_cursors = set()
+    pending_count = None
 
     while True:
         if cursor in visited_cursors:
@@ -81,7 +82,8 @@ def inspect_ptm(data: bytes) -> dict:
         visited_cursors.add(cursor)
         if cursor + 2 > main_block:
             raise FormatError(f"pointer block count outside table at 0x{cursor:x}")
-        count = read_u16(data, cursor)
+        count = pending_count if pending_count is not None else read_u16(data, cursor)
+        pending_count = None
         if count > MAX_POINTERS or pointer_count + count > MAX_POINTERS:
             raise FormatError(f"pointer count exceeds safety limit: {count}")
 
@@ -127,12 +129,12 @@ def inspect_ptm(data: bytes) -> dict:
             raise FormatError(
                 f"partial next block count before main data: 0x{next_cursor:x}"
             )
-        # Read and validate the next block count in the current iteration.
-        # The next loop iteration then begins at its entries, not at the
-        # count field a second time.
+        # Validate the next count now; the next loop will consume this
+        # count field as its own block header.
         next_count = read_u16(data, next_cursor)
         if next_count > MAX_POINTERS or pointer_count + next_count > MAX_POINTERS:
             raise FormatError(f"pointer count exceeds safety limit: {next_count}")
+        pending_count = next_count
         blocks.append({
             "offset": cursor, "count": count,
             "entries_start": entries_start, "end": block_end,

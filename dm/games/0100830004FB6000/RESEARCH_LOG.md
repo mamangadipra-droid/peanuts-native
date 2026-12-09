@@ -1752,3 +1752,75 @@ The user reran the focused post-table test after section 76. Five of six tests p
 The focused test assertion has been adjusted to the user-observed count of 15 pending another local rerun. The helper's byte-position extraction is not changed. Do not call the suite green until the rerun confirms all six tests.
 
 Archive survey evidence remains unchanged: 349 gridtextures windows were read successfully; this still does not establish outer member boundaries, codec, or a generic BIG.NX decoder. Continue preserving original archive/sidecar and production APK/main/Persona 5 Strikers.
+
+
+## 78. Decoder track decision: separate archive index, sidecar labels, and member payload framing (2026-12-10)
+
+### Current verified state
+- User-confirmed local Termux suite `test_la_noire_big_nx_gridtextures_post_table_survey`: all 6 tests pass on PR20 commit `538d9f6b2cd90b3fbc19107e0b26573b3087d081`.
+- The original `populated.bd.big.nx` is 8,472,138,912 bytes. Its supplied sidecar has 7,722 sorted unique rows.
+- The gridtextures-specific candidate structure (`u16 0x0004 + u16 count + count*u32_le`) held for 349/349 fixed 0x1000-byte samples, with strictly increasing values. It remains a gridtextures-internal structural hypothesis, not an outer archive index.
+- Post-table sampling of those rows completed at 0x80 bytes: 345 unique hashes and 328 unique 16-byte prefixes. It describes byte diversity after the candidate table only.
+- A previously tried Switch-specific EOF/trailer table rule (0x14-byte records, 0x10 alignment) rejects this archive. The recorded rejection and earlier first-window stride search are evidence that this particular formula does not fit the supplied file; they do not prove the archive is corrupt.
+- Eight sampled physics members had a repeatable Havok TAG0/SDKV20150100 candidate structure; that observation must remain physics-family scoped.
+
+### Critical audit findings
+1. The sidecar parser reads offset + optional container text + member path. Its parser validates textual rows and archive bounds; it does not explain how those labels map to physical payload extents.
+2. Twelve sampled graphics2 parent strings did not resolve as exact member-path rows in the sidecar. This rules out that simple path-equality lookup for those samples only.
+3. The generic `span_audit` computes a candidate end as `target + word4`, then reports the gap to the next indexed offset. The next sidecar offset is not a proven physical end: the sidecar may index nested payloads or multiple internal resources. Therefore `gap`, `exact_next`, and `bounded` are diagnostics, not extent validation.
+4. The candidate tail `0x14` record scripts test scalar/alignment correlations against sidecar offsets. A high match count or monotonic line order alone is not enough to establish a table schema; the candidate must also explain every row (or explicitly model excluded classes), align with independent container framing, and survive negative/control regions.
+5. The current Switch-specific `la_noire_big_nx_table_validate.py` must not be treated as a decoder or used to extract data from `populated.bd.big.nx`.
+
+### Next discriminating experiment, before parser implementation
+Run the existing candidate-index coverage and whole-tail hypothesis audits on the user's original archive and sidecar. Preserve the output to a new report directory; do not overwrite any prior checkpoint. Compare:
+- exact versus 16-byte-unit transforms;
+- every 0x14-byte alignment and each of the five u32 word positions;
+- number of unique sidecar targets versus duplicate hits;
+- per-family coverage and missing-row distribution;
+- monotonic sidecar line/offset order;
+- positive/negative control alignments and tail-adjacent regions.
+
+Then inspect whether candidate records' other words exhibit a repeated, independently testable relation to an external framing marker. Do not use candidate word4 as size until it is independently validated. Do not follow candidate values as addresses or read payloads based solely on a correlation.
+
+The first parser milestone is not a decompressor: it is a read-only **outer index validator** that can enumerate rows only after a record grammar, trailer/table bounds, and each field's semantics are established independently. The next milestone is a bounded member reader that validates physical extents without overlapping other proven ranges. A decompressor is a separate later stage requiring codec identification and exact packed/raw-length validation.
+
+### Termux commands for the next experiment
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only https://github.com/mamangadipra-droid/peanuts-native.git research/la-noire-android-hook-validation
+
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+OUT="$HOME/la-noire-work/big-nx-index-audit-20261210"
+mkdir -p "$OUT"
+
+python -m unittest \
+  dm.tools.tests.test_la_noire_big_nx_tail_record_hypothesis \
+  dm.tools.tests.test_la_noire_big_nx_candidate_index_coverage \
+  -v
+
+python scripts/la_noire_big_nx_tail_record_hypothesis.py \
+  "$ARCHIVE" --sidecar "$SIDECAR" \
+  --tail-size 0x11a50 --show 8 --show-nonmatches 4 \
+  > "$OUT/tail-record-hypothesis.txt"
+
+python scripts/la_noire_big_nx_candidate_index_coverage.py \
+  "$ARCHIVE" --sidecar "$SIDECAR" \
+  --tail-size 0x11a50 --alignment 0 \
+  --show-missing 32 --show-boundaries 12 \
+  > "$OUT/candidate-index-coverage.txt"
+
+wc -c "$OUT"/*.txt
+```
+
+If either focused test module does not exist on the pulled branch, do not silently skip it: report the missing path and run only the extant command after verifying its test file and source counterpart.
+
+### Stop conditions and safety rails
+- A candidate correlation is not an index until independent framing and full-row coverage support it.
+- Do not derive lengths from adjacent sidecar offsets.
+- Do not infer compression from magic bytes alone; confirm exact framing and declared sizes against known-good decompression output if available.
+- No extraction/decompression or archive writes until an independently validated read-only outer index and malformed-input tests exist.
+- Keep output and future extracted payloads in isolated directories; preserve the original archive, sidecar, checkpoints, and resume metadata.
+- Keep all work in PR20. Do not change `main`, the main APK, Persona 5 Strikers, or known-good game profiles.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No general BIG.NX decoder, member extent, codec, or gameplay/runtime GLSLC success is claimed.

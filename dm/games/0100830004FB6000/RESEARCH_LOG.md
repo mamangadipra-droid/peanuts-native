@@ -2619,3 +2619,21 @@ grep -E 'WORD4_ENDS|WORD4_MEMBER_CATEGORY_SPANS|WORD4_CONTAINER_CLASS_SPANS' \
 ```
 
 Review the independent member-category and container-class summaries for physics, scenecell, graphics2, and gridtextures. These comparisons remain correlations only; no span/codec or extraction semantics are inferred. PR #20 remains open/draft.
+
+
+## 104. Fix candidate-span summary attribute mismatch and add summary regressions (2026-12-10)
+
+The user ran the corrected record-profile script on the original archive and sidecar after the Section 103 source checks. Archive reading and candidate row construction progressed to summary generation, then failed with:
+
+`AttributeError: 'Word4Span' object has no attribute 'before_container'`
+
+Root cause: `Word4Span` had already been renamed to the explicit independent fields `before_container_class`, `exact_container_class`, `before_member_category`, and `exact_member_category`, but `summarize_word4_spans()` still referenced the removed legacy attributes `before_container` and `exact_container`. This was a code bug after data scanning, not an archive/sidecar validation failure. No report was completed.
+
+### Correction
+
+- Replaced the summary helper with a complete mapping over every active `Word4Span` field: archive bounds, global next offset, same container class, and same member category.
+- Added fixture tests that instantiate a full `Word4Span` and call the summary helper, asserting each boolean total.
+- Added an empty-input test to protect zero-count behavior.
+- Kept all span and field meanings explicitly hypothetical; no extraction semantics changed.
+
+The user must re-run compilation, focused unittests, and only then the original archive profile. A successful source test still does not prove candidate word4 is a real member length. PR #20 remains open/draft.

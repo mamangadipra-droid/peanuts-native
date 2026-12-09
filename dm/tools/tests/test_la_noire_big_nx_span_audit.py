@@ -62,6 +62,27 @@ class SpanAuditTests(unittest.TestCase):
         self.assertIn("(0, 2)", MODULE.histogram([0, 0, 16, 32]))
         self.assertIn("(16, 1)", MODULE.histogram([0, 0, 16, 32]))
 
+    def test_select_gap_examples_uses_distinct_members_per_exact_size(self):
+        Span = MODULE.Span
+        spans = [
+            Span(0x100, "", "physics", "physics/a.chunk.nx", 1, 10, 0x10a, 0x10e, 4, False, True),
+            Span(0x200, "", "physics", "physics/a.chunk.nx", 2, 10, 0x20a, 0x20e, 4, False, True),
+            Span(0x300, "", "physics", "physics/b.chunk.nx", 3, 10, 0x30a, 0x30e, 4, False, True),
+            Span(0x400, "", "physics", "physics/c.chunk.nx", 4, 10, 0x40a, 0x40e, 4, False, True),
+            Span(0x500, "", "physics", "physics/d.chunk.nx", 5, 10, 0x50a, 0x50e, 4, False, True),
+            Span(0x600, "", "physics", "physics/e.chunk.nx", 6, 10, 0x60a, 0x60e, 8, False, True),
+        ]
+        selected = MODULE.select_gap_examples(spans, exact_sizes=(4, 8), per_gap=3)
+        four_byte_members = [item.member for item in selected if item.gap == 4]
+        self.assertEqual(four_byte_members, [
+            "physics/a.chunk.nx", "physics/b.chunk.nx", "physics/c.chunk.nx"
+        ])
+        self.assertEqual(sum(item.gap == 8 for item in selected), 1)
+
+    def test_select_gap_examples_rejects_nonpositive_per_gap(self):
+        with self.assertRaises(ValueError):
+            MODULE.select_gap_examples([], per_gap=0)
+
 
 if __name__ == "__main__":
     unittest.main()

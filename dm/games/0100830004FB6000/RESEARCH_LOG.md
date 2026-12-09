@@ -1085,3 +1085,11 @@ Git status showed HEAD `56fac044` and only the two known untracked user files: `
 Research conclusion remains limited: the four sampled physics headers share the observed TAG0/SDKV/secondary-marker layout; DATA versus HDAT is a field variation only. The semantics/codec of HDAT and DATA remain unknown, and TAG0/DATA candidate sizes remain unvalidated as physical member lengths. Next stage may perform a bounded read-only comparison of bytes inside the candidate payload regions (not decode/decompress), using explicitly capped windows and hashes; no changes to APK, main, release title support, or Persona 5 Strikers.
 
 PR20 remains Open / Draft / Unmerged. The result is a user-reported Termux test pass; GitHub Actions CI must be checked separately and should not be described as passing unless a workflow run/status appears.
+
+## 47. Fixed-size post-header byte comparison added (2026-12-09)
+
+After confirming the existing section-window survey helper could be reused, a new explicit fixed-size post-header sample was added. The survey now reads `member_offset + 0x30` for a user-selectable `--payload-window` defaulting to 0x80 and hard-capped at 0x100. The target is derived only from the repeatedly observed fixed 0x30-byte header prefix, not from TAG0/DATA candidate size words. Each sample prints absolute offset, exact byte count, SHA-256, and raw hex; EOF/size checks use the existing bounded sample reader.
+
+The test module now checks the fixed read starts at +0x30 and rejects a read above the 0x100 hard cap. The tool remains read-only; no decompression, extraction, writes, or interpretation of bytes as a codec. The planned user experiment will compare line 5336 (DATA), line 5337 (HDAT), line 5344 (DATA), and line 5345 (DATA) with identical 0x80-byte post-header windows. The exact marker is read from +0x2c for correlation; no compression semantics are assumed.
+
+PR20 remains Open / Draft / Unmerged. User should pull the new commits and run the focused section-window tests before running the archive comparison. CI status must be checked separately; no Actions pass is assumed.

@@ -36,7 +36,7 @@ class CandidateNullAuditTests(unittest.TestCase):
 
     def test_null_control_is_deterministic(self):
         data = bytes(range(256))
-        a = MODULE.null_distribution(data, 0, 3, 0x10, 0, 0, "absolute", 100, 7, observed=0)
+        a = MODULE.null_distribution(data, 0, {0x20, 0x40, 0x60}, 0x10, 0, 0, "absolute", 100, 7, observed=0)
         b = MODULE.null_distribution(data, 0, 3, 0x10, 0, 0, "absolute", 100, 7)
         self.assertEqual(a, b)
         self.assertEqual(a["iterations"], 100)

@@ -872,3 +872,6 @@ Do not promote the TAG0 candidate to a member-length field. A worthwhile next st
 
 No archive, sidecar, checkpoint, production splitter, APK, main branch, or Persona 5 Strikers profile was modified. PR20 remains open, draft, and unmerged.
 
+### Correction note (2026-12-09)
+
+The preceding section is the current detailed result entry. Earlier sections 39 and 40 contain prior versions of the same comparison phase and should be read chronologically, not as separate independent survey runs. Section 41 is the corrected/latest expanded result. Evidence counts are: two observed close transitions (4-byte and 8-byte gaps) plus multiple non-close counterexamples. These observations do not validate any candidate size as a member length.

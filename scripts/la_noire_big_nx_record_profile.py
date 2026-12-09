@@ -129,6 +129,7 @@ def main():
     print(f"ADJACENT_SIDECAR_ROW_TRANSITIONS\t{consecutive_sidecar}")
     print(f"SIDECAR_LINE_DELTA_TOP\t{line_deltas.most_common(12)}")
 
+    print(f"SIDECAR_INDEXED_OFFSETS\t{len(sorted_sidecar_offsets)}")
     print(f"WORD4_NONZERO_SPANS\t{len(span_rows)}")
     print(f"WORD4_ARCHIVE_BOUNDED\t{sum(x[2] for x in span_rows)}")
     print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{sum(x[3] for x in span_rows)}")

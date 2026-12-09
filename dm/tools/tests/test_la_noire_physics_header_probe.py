@@ -23,6 +23,22 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(rows[0][0], "root.chunk.nx")
             self.assertEqual(rows[16][0], "inner/1.chunk.nx")
 
+    def test_physics_sample_selector_is_evenly_spaced_and_suffix_filtered(self):
+        rows = {
+            0: ("a/one.physics.chunk.nx", 1),
+            10: ("a/not_physics.chunk.nx", 2),
+            20: ("b/two.physics.chunk.nx", 3),
+            30: ("b/other.chunk.nx", 4),
+            40: ("c/three.physics.chunk.nx", 5),
+            60: ("d/four.physics.chunk.nx", 6),
+            80: ("e/five.physics.chunk.nx", 7),
+            100: ("f/six.physics.chunk.nx", 8),
+        }
+        self.assertEqual(MODULE.select_physics_offsets(rows, 3), [0, 60, 100])
+        self.assertEqual(MODULE.select_physics_offsets(rows, 99), [0, 20, 40, 60, 80, 100])
+        with self.assertRaises(MODULE.ProbeError):
+            MODULE.select_physics_offsets(rows, 0)
+
     def test_parse_sidecar_rejects_duplicate_offset(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "bad.offsets.txt"
@@ -100,9 +116,9 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
                 MODULE.inspect(archive, sidecar, [0], 0x200)
             rendered = output.getvalue()
             self.assertIn("MAGIC_03C551F1\tTrue", rendered)
-            self.assertIn("TAG_TAG0\t['0x20']", rendered)
-            self.assertIn("TAG_SDKV20150100\t['0x28']", rendered)
-            self.assertIn("TAG_WDATA\t['0x40']", rendered)
+            self.assertIn("ASCII_SUBSTRING_TAG0\t['0x20']", rendered)
+            self.assertIn("ASCII_SUBSTRING_SDKV20150100\t['0x28']", rendered)
+            self.assertIn("ASCII_SUBSTRING_WDATA\t['0x40']", rendered)
             self.assertEqual(archive.read_bytes(), before)
 
 

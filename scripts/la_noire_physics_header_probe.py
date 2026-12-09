@@ -120,7 +120,7 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                 if rel == 0x04:
                     labels.append("OBSERVED_HEADER_FIELD_CANDIDATE")
                 if rel == 0x10:
-                    labels.append("REPEATED_WORD_CANDIDATE")
+                    labels.append("DUPLICATED_SIZE_WORD_CANDIDATE")
                 if value == 0x400:
                     labels.append("COMMON_VALUE_0x400")
                 if rel == 0x10 and candidate is not None:

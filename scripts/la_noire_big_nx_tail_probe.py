@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Read-only candidate correlation for populated.bd.big.nx tail metadata.
 
-This probe is deliberately diagnostic only: it does not claim a table layout,
-extract members, or infer member sizes. It compares plausible 32/64-bit field
-representations against the trusted text sidecar and reports unique identities.
+The scan reports mathematical correlations, not a table schema. Candidates
+are ranked by unique target coverage, monotonicity in sidecar order, and
+duplicates. Alignment-equivalent interpretations are collapsed so shifting
+record origin and field together cannot masquerade as independent evidence.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import importlib.util
 import pathlib
 import struct
 from collections import defaultdict
+from typing import NamedTuple
 
 SCRIPT = pathlib.Path(__file__).resolve().with_name("la_noire_big_nx_shader_scan.py")
 SPEC = importlib.util.spec_from_file_location("la_noire_big_nx_shader_scan", SCRIPT)
@@ -21,6 +23,37 @@ SCANNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCANNER)
 
 
+class Candidate(NamedTuple):
+    width: int
+    stride: int
+    field: int
+    alignment: int
+    transform: str
+    hits: tuple[tuple[int, int, int, str], ...]
+
+    @property
+    def unique_targets(self) -> int:
+        return len({hit[1] for hit in self.hits})
+
+    @property
+    def duplicates(self) -> int:
+        return len(self.hits) - self.unique_targets
+
+    @property
+    def monotonic(self) -> bool:
+        ordered = sorted(self.hits, key=lambda hit: hit[0])
+        return all(a[2] < b[2] for a, b in zip(ordered, ordered[1:]))
+
+    @property
+    def consecutive_transitions(self) -> int:
+        ordered = sorted(self.hits, key=lambda hit: hit[0])
+        return sum(b[2] == a[2] + 1 for a, b in zip(ordered, ordered[1:]))
+
+    @property
+    def signature(self) -> tuple:
+        return tuple(sorted((hit[1], hit[2], hit[3]) for hit in self.hits))
+
+
 def load_rows(sidecar: pathlib.Path, archive_size: int):
     rows = []
     with sidecar.open("r", encoding="utf-8", errors="replace") as stream:
@@ -28,17 +61,84 @@ def load_rows(sidecar: pathlib.Path, archive_size: int):
             parsed = SCANNER.parse_index_line(line.rstrip("\n"))
             if parsed is not None:
                 off, container, member = parsed
-                if off < 0 or off >= archive_size:
+                if not 0 <= off < archive_size:
                     raise ValueError(f"sidecar offset out of bounds at line {line_no}: {off}")
                 rows.append((off, container, member, line_no))
     offsets = [row[0] for row in rows]
-    if len(rows) != 7722 or len(set(offsets)) != 7722:
+    if len(rows) != 7722 or len(set(offsets)) != 7722 or offsets.count(0) != 1:
         raise ValueError(
-            f"unexpected sidecar census rows={len(rows)} unique={len(set(offsets))}"
+            f"unexpected sidecar census rows={len(rows)} unique={len(set(offsets))} "
+            f"zero={offsets.count(0)}"
         )
-    if offsets.count(0) != 1:
-        raise ValueError(f"expected exactly one legitimate zero offset; got {offsets.count(0)}")
     return rows
+
+
+def member_category(member: str) -> str | None:
+    lowered = member.lower()
+    if "graphics2" in lowered:
+        return "graphics2"
+    if "gridtextures" in lowered:
+        return "gridtextures"
+    return None
+
+
+def transform_value(value: int, transform: str, tail_start: int) -> int | None:
+    if value == 0:
+        return None
+    if transform == "units16":
+        return value * 16
+    if transform == "tail_relative":
+        return tail_start + value
+    if transform in ("absolute", "archive_relative"):
+        return value
+    raise ValueError(f"unknown transform: {transform}")
+
+
+def scan_candidates(tail: bytes, tail_start: int, targets: dict[int, tuple[int, str]],
+                    min_matches: int = 3) -> list[Candidate]:
+    candidates = []
+    for width, unpack in ((4, "<I"), (8, "<Q")):
+        for stride in range(0x10, 0x41, 4):
+            if stride < width:
+                continue
+            for alignment in range(stride):
+                for field in range(0, stride - width + 1, 4):
+                    for transform in ("absolute", "units16", "tail_relative"):
+                        hits = []
+                        for record_start in range(alignment, len(tail) - stride + 1, stride):
+                            value = struct.unpack_from(unpack, tail, record_start + field)[0]
+                            target = transform_value(value, transform, tail_start)
+                            row = targets.get(target) if target is not None else None
+                            if row is not None:
+                                line_no, category = row
+                                hits.append((record_start, target, line_no, category))
+                        candidate = Candidate(width, stride, field, alignment, transform, tuple(hits))
+                        if candidate.unique_targets >= min_matches:
+                            candidates.append(candidate)
+    return candidates
+
+
+def collapse_equivalent(candidates: list[Candidate]) -> list[tuple[Candidate, int]]:
+    groups: dict[tuple, list[Candidate]] = defaultdict(list)
+    for candidate in candidates:
+        groups[candidate.signature].append(candidate)
+    representatives = []
+    for group in groups.values():
+        representative = min(
+            group,
+            key=lambda c: (c.alignment != 0, c.stride, c.field, c.alignment, c.width),
+        )
+        representatives.append((representative, len(group)))
+    representatives.sort(
+        key=lambda item: (
+            item[0].unique_targets,
+            item[0].monotonic,
+            -item[0].duplicates,
+            item[0].consecutive_transitions,
+        ),
+        reverse=True,
+    )
+    return representatives
 
 
 def main():
@@ -47,6 +147,8 @@ def main():
     ap.add_argument("--sidecar", required=True, type=pathlib.Path)
     ap.add_argument("--tail-size", type=lambda x: int(x, 0), default=0x11A50)
     ap.add_argument("--min-matches", type=int, default=3)
+    ap.add_argument("--category", choices=("graphics2", "gridtextures", "both"), default="both")
+    ap.add_argument("--show", type=int, default=12)
     args = ap.parse_args()
 
     archive = args.archive.expanduser()
@@ -54,12 +156,18 @@ def main():
     archive_size = archive.stat().st_size
     if args.tail_size < 4 or args.tail_size > archive_size:
         ap.error("--tail-size must be within archive bounds")
+    if args.min_matches < 2 or args.show < 0:
+        ap.error("--min-matches must be >= 2 and --show must be >= 0")
 
     rows = load_rows(sidecar, archive_size)
-    offsets_to_rows = defaultdict(list)
-    for row in rows:
-        if row[0] > 0:
-            offsets_to_rows[row[0]].append(row)
+    targets: dict[int, tuple[int, str]] = {}
+    category_counts = defaultdict(int)
+    for offset, _container, member, line_no in rows:
+        category = member_category(member)
+        if category is None or (args.category != "both" and category != args.category):
+            continue
+        targets[offset] = (line_no, category)
+        category_counts[category] += 1
 
     tail_start = archive_size - args.tail_size
     with archive.open("rb") as stream:
@@ -68,69 +176,35 @@ def main():
     if len(tail) != args.tail_size:
         raise OSError("short tail read")
 
-    final_u32 = struct.unpack_from("<I", tail, len(tail) - 4)[0]
-    print(f"ARCHIVE_SIZE\\t{archive_size}")
-    print(f"TAIL_START\\t0x{tail_start:x}")
-    print(f"TAIL_BYTES\\t{len(tail)}")
-    print(f"SIDECAR_ROWS\\t{len(rows)}")
-    print(f"SIDECAR_UNIQUE\\t{len(offsets_to_rows) + 1}")
-    print("SIDECAR_ZERO_OFFSETS\\t1")
-    print(f"SIDECAR_POSITIVE_UNIQUE\\t{len(offsets_to_rows)}")
-    print(f"FINAL_U32\\t0x{final_u32:x}")
-
-    formulas = []
-    for width, unpack in ((4, "<I"), (8, "<Q")):
-        for stride in range(0x10, 0x41, width):
-            for field in range(0, stride - width + 1, width):
-                for alignment in range(stride):
-                    for transform in ("absolute", "tail_relative", "archive_relative", "units16"):
-                        found = {}
-                        for record_start in range(alignment, len(tail) - stride + 1, stride):
-                            value = struct.unpack_from(unpack, tail, record_start + field)[0]
-                            if value == 0:
-                                continue
-                            if transform == "absolute":
-                                candidate = value
-                            elif transform == "tail_relative":
-                                candidate = tail_start + value
-                            elif transform == "archive_relative":
-                                candidate = value
-                            else:
-                                candidate = value * 16
-                            matching_rows = offsets_to_rows.get(candidate)
-                            if matching_rows:
-                                found[record_start] = (candidate, matching_rows)
-                        distinct_offsets = {v[0] for v in found.values()}
-                        if len(distinct_offsets) >= args.min_matches:
-                            formulas.append(
-                                (len(found), len(distinct_offsets), width, stride, field,
-                                 alignment, transform, found)
-                            )
-
-    formulas.sort(key=lambda x: (x[1], x[0]), reverse=True)
-    print("\\nCANDIDATE_MATCHES_NONZERO")
-    if not formulas:
-        print("NO_FORMULA_REACHED_MIN_MATCHES")
-    for total, unique, width, stride, field, alignment, transform, found in formulas[:25]:
+    raw_candidates = scan_candidates(tail, tail_start, targets, args.min_matches)
+    grouped = collapse_equivalent(raw_candidates)
+    print(f"ARCHIVE_SIZE\t{archive_size}")
+    print(f"TAIL_START\t0x{tail_start:x}")
+    print(f"TAIL_SIZE\t{len(tail)}")
+    print(f"SIDECAR_ROWS\t{len(rows)}")
+    print(f"TARGET_ROWS\t{len(targets)}")
+    print(f"TARGET_CATEGORY_COUNTS\t{dict(sorted(category_counts.items()))}")
+    print(f"RAW_CANDIDATE_FORMULAS\t{len(raw_candidates)}")
+    print(f"EQUIVALENT_GROUPS\t{len(grouped)}")
+    print("NOTE\tarchive-relative and absolute are the same coordinate space for this archive")
+    print("NOTE\tA candidate is not accepted as an index family unless mapping is monotonic and independently corroborated")
+    for candidate, equivalent_count in grouped[:args.show]:
+        ordered = sorted(candidate.hits, key=lambda hit: hit[0])
         print(
-            f"FORMULA matches={total} unique_offsets={unique} width={width} "
-            f"stride=0x{stride:x} field=0x{field:x} alignment=0x{alignment:x} "
-            f"transform={transform}"
+            f"CANDIDATE unique={candidate.unique_targets} monotonic={candidate.monotonic} "
+            f"duplicates={candidate.duplicates} consecutive_sidecar={candidate.consecutive_transitions} "
+            f"equivalent_formulas={equivalent_count} width={candidate.width} "
+            f"stride=0x{candidate.stride:x} alignment=0x{candidate.alignment:x} "
+            f"field=0x{candidate.field:x} transform={candidate.transform}"
         )
-        shown = 0
-        for record_start, (candidate, matched_rows) in sorted(found.items()):
-            for off, container, member, line_no in matched_rows:
-                print(
-                    f"  record=0x{tail_start + record_start:x} value=0x{candidate:x} "
-                    f"sidecar_line={line_no} container={container!r} member={member!r}"
-                )
-                shown += 1
-                if shown >= 10:
-                    break
-            if shown >= 10:
-                break
-
-    print("\\nLIMITATION\\tA mathematical match is only a candidate relation, not proof of a table schema.")
+        for record_start, target, line_no, category in ordered[:args.show]:
+            print(
+                f"  RECORD=0x{tail_start + record_start:x} TARGET=0x{target:x} "
+                f"LINE={line_no} CATEGORY={category}"
+            )
+    print("STATUS\tNO_SECOND_INDEX_ESTABLISHED" if not any(c.monotonic for c, _ in grouped)
+          else "STATUS\tMONOTONIC_CANDIDATE_REQUIRES_INDEPENDENT_CORROBORATION")
+    print("LIMITATION\tNo field semantics, member lengths, chunkpack codec, or shader payload are inferred.")
     print("DONE_READ_ONLY")
 
 

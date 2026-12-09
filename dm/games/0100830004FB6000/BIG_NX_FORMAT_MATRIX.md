@@ -15,3 +15,16 @@ The 0x14 footer-table convention is treated as a candidate outer-table layout. T
 - Unknown codec means unsupported; never attempt speculative decompression.
 - Metadata parser first; payload decoder only after format identification and bounded fixture tests.
 - Source archives and sidecars remain read-only. No direct use of the legacy community unpacker/packer on originals.
+
+
+## SGES payload lead (reference implementation; not yet validated on this Switch sample)
+
+The external L.A. Noire LANExtractor project documents SGES v7 as a segmented container:
+- Header: magic `sges`, version u16 = 7, chunk count u16, object count u32.
+- Object IDs are u32 values.
+- Each chunk descriptor is u16 size, u8 flags (documented values 0x00, 0x10, 0x11), u8 size coefficient.
+- Stored chunk size is `size + coefficient * 0x10000`.
+- Data region begins at 16-byte alignment after the header/object/chunk descriptors.
+- The reference SGES implementation uses raw DEFLATE (`zlib.decompress(data, -15)`) for chunks whose 0x10 flag bit is set.
+
+This is a strong game-specific lead, not yet a verified match for the sampled Switch props members. Do not decompress a member until its `sges` magic, version, descriptor table, chunk ranges and output cap all validate against the exact member packed extent. The original reference code is not safe to execute directly on user archives; only bounded logic may be adapted.

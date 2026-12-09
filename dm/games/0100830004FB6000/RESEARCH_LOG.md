@@ -1105,3 +1105,37 @@ The record-profile output must not be overread: 3,613 records map physics+scenec
 Decoder gate: (1) establish per-family framing from repeatable raw header evidence; (2) reconcile parent/child paths without inferring physical boundaries from path strings; (3) establish true packed and raw extents for each format or explicitly mark unknown; (4) identify codecs and validate with known vectors/trusted independent outputs; (5) implement a standalone fail-closed decoder with bounded reads, checked arithmetic, count/size caps, explicit unsupported-codec outcomes and malformed/truncated synthetic fixtures; (6) validate all four archive families with reproducible samples before shader extraction. Runtime GLSLC capture remains a separate gate.
 
 No extraction/decompression is authorized based on candidate fields at this stage. The original archive and sidecar remain untouched. PR20 is OPEN / DRAFT / UNMERGED; do not modify main, the main APK, Persona 5 Strikers, or known-good profiles.
+
+## 49. Cross-family fixed-prefix results and bounded PTM archive inspection (2026-12-10)
+
+The user pulled commit \`12edf6937060876acfb910292f529d20e3f4440b\` and ran the revised read-only family sampler against the verified BIG.NX archive (8,472,138,912 bytes) and sidecar (7,722 rows), using fixed 0x100-byte windows.
+
+### User-observed family prefixes
+
+- **Physics**: line 3940, offset \`0xffe80000\`, begins \`03 c5 51 f1\`; TAG0 at +0x14, SDKV at +0x1c, exact four-byte DATA field at +0x2c. The 256-byte prefix SHA-256 is \`df49ed595b2f07d4825503a539e7197f41c609b3ad8b612c127a62f7ee423c04\`.
+- **Graphics PVScell**: line 3969, offset \`0x10162f510\`, begins \`ptM#\`; the exact textual parent is \`.../ffeb_1.env.chunkpack.nx\`, but that exact path is not represented as a sidecar member row. Prefix SHA-256: \`458996cce64f1a285bf0f46caf2757337b8bbb70e93f16dfba66b5a3feb904c2\`.
+- **Scenecell child**: line 4246, offset \`0x1143da9f0\`, begins \`ptM#\`; textual parent \`.../000c.chunkpack.nx\` is not independently indexed as a sidecar member. Prefix SHA-256: \`593f1bc94233eeb5381ebd5b0d7b82335b1447ddfcca91481a3d803974ef1963\`.
+- **Gridtextures**: line 2284, offset \`0x9d0a8000\`, has no known tested signature in the first 0x100 bytes. The aligned u16 values are all unique (128/128); u32 values are all unique (64/64), with 62 increasing steps and one decreasing step. Prefix SHA-256: \`d50bb79c1921ff180792cfc5c9a030502389832f4358babb50edc13c661fcb3d\`.
+- **Generic chunk**: no matching row under the mutually exclusive category rules. The previous generic/scenecell overlap is fixed; the scenecell child is no longer counted as generic.
+
+### Interpretation
+
+The current sample supports two visibly distinct starts: the physics header magic and PTM v7 magic. Graphics PVScell and scenecell child both start with PTM v7 but are different sidecar rows and different prefix hashes. Parent paths are metadata in this sidecar and neither selected parent occurs as an independently indexed member row. This does not prove that no physical parent container exists; it means this sidecar does not supply a separate parent row for these samples.
+
+Gridtextures needs its own structure analysis. The increasing u32 pattern is descriptive only; no field meanings or lengths are inferred. No packed member boundaries, codecs, decompression, or shader capture are established.
+
+### Bounded PTM parser improvement
+
+The existing \`scripts/la_noire_ptm_inspect.py\` parses PTM v7 framing only when the complete relevant header/pointer table is present in a supplied sample. It is not a BIG.NX/chunkpack decoder and does not follow pointer targets. It now also accepts \`--archive\`, \`--offset\`, and a fixed \`--window\` (default 0x100, hard cap 0x10000), reads directly from the archive with EOF checks, and refuses if the declared PTM main-block offset or pointer table extends outside the supplied window. No extra bytes are fetched automatically and no extraction/decompression or writes occur.
+
+New Termux command after pull:
+
+\`\`\`bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x10162f510 --window 0x100
+python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x1143da9f0 --window 0x100
+\`\`\`
+
+A bounded-window rejection is an expected and useful outcome when the PTM table requires more than 0x100 bytes; do not interpret it as corruption or automatically follow the declared offset. Only after observing a valid main-block location inside a supplied sample should we increase the fixed window in a later controlled run, staying within the explicit cap.
+
+The archive and sidecar remain unchanged. PR20 remains OPEN / DRAFT / UNMERGED. No main APK, main branch, Persona 5 Strikers, release-title list, or known-good profile changes.

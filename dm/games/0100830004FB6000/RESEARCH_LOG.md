@@ -3461,3 +3461,13 @@ This independently reproduces the rejection of the same backward-trailer / 0x14-
 4. Keep `populated.bd.big.nx` unsupported by this convention until independent framing/index evidence is found. Do not run the upstream eager-writing unpacker on it or force alternate trailer/stride guesses.
 
 No member extraction, decompression, payload decoding, shader capture, runtime GLSLC capture, or gameplay test was performed. Original archives and sidecars remain read-only. PR #20 remains open/draft/unmerged; main APK, Persona 5 Strikers assets/profile, release-title list, and known-good profiles remain untouched.
+
+## 138. Control archive search returned no visible paths (2026-12-10)
+
+The user ran the requested `find "$HOME" -type f` search for `props.big.nx` and `props.big.nx.offsets.txt`. The terminal returned immediately to the shell prompt with no printed paths. Therefore no matching control archive/sidecar pair was located beneath the searched HOME tree by that command.
+
+This does not establish that the files do not exist elsewhere on shared Android storage or in another extraction directory. The next search should inspect only likely user storage roots and the known LA Noire ROMFS tree, with bounded depth where practical, rather than scanning unrelated system paths.
+
+Do not fabricate a props archive path, copy/modify archive inputs, or run the upstream eager-writing unpacker. Continue to use the read-only preflight only after a genuine matching archive/sidecar pair is found. The previous 9/9 unit pass and the target archive's candidate table-walk rejection remain the only validated results.
+
+PR #20 remains open/draft/unmerged. Original dump, archives, sidecars, main APK, Persona 5 Strikers, release-title list, and known-good profiles remain unchanged.

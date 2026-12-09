@@ -696,3 +696,10 @@ Next safe step: use the already observed third sample as a tightly bounded local
 
 No APK, main branch, Persona 5 Strikers profile, source archive, sidecar, or checkpoint was modified. PR20 remains open, draft, and unmerged.
 
+## 33. Candidate-neighborhood comparison helper (2026-12-09)
+
+Added `scripts/la_noire_physics_candidate_neighborhood.py` and synthetic tests in `dm/tools/tests/test_la_noire_physics_candidate_neighborhood.py`. The helper uses the four established physics offsets by default, or caller-supplied sidecar offsets. It derives only the exploratory TAG0 sample coordinate from the observed header and reads a capped neighborhood around that point (radius 0..0x40, total at most 0x90 bytes), then identifies the known physics magic only inside that bounded read. When the magic is present, it reads a capped header window (0x30..0x100) and reports field relationships, exact bytes, and SHA-256. Every absolute read is checked against archive EOF. No decoding, extraction, decompression, or source writes occur.
+
+The helper labels all candidate coordinates as sample points rather than boundaries. Next-indexed offsets are printed for comparison only. The default comparison is intended to reproduce the reported third-sample pattern (eight `X` bytes before the next physics-style header) while checking whether similar headers appear near the other three sample points; this is an observational discriminator only and cannot establish member lengths or outer container framing.
+
+The workflow includes this helper's synthetic regression test. Run locally with the commands provided in the handoff. Preserve the BIG.NX, sidecar, checkpoints, user-local untracked files, main APK, and Persona 5 Strikers profile. PR20 remains open/draft/unmerged.

@@ -66,14 +66,17 @@ def summarize_group_bounds(spans: list[Word4Span], group: str) -> dict[str, int]
 
 
 def summarize_word4_spans(spans: list[Word4Span]) -> dict[str, int]:
-    """Count only boolean checks; never sum candidate lengths or offsets."""
-    return {
+    """Summarize archive bounds and each independent next-offset axis."""
+    result = {
         "archive_bounded": sum(span.bounded for span in spans),
         "before_global": sum(span.before_global for span in spans),
         "exact_global": sum(span.exact_global for span in spans),
-        "before_container": sum(span.before_container for span in spans),
-        "exact_container": sum(span.exact_container for span in spans),
+        "before_container_class": sum(span.before_container_class for span in spans),
+        "exact_container_class": sum(span.exact_container_class for span in spans),
+        "before_member_category": sum(span.before_member_category for span in spans),
+        "exact_member_category": sum(span.exact_member_category for span in spans),
     }
+    return result
 
 
 def load_sidecar(path: pathlib.Path, archive_size: int):

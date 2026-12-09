@@ -1686,3 +1686,25 @@ python scripts/la_noire_big_nx_gridtextures_post_table_survey.py "$ARCHIVE" --si
 Interpret output as fixed-window byte-pattern evidence only. Repeated prefixes may identify subfamilies; varying bytes do not by themselves disprove a shared record grammar. Do not follow table values, extrapolate a member extent, or generalize beyond gridtextures.
 
 PR20 remains OPEN / DRAFT / UNMERGED. Original archive and sidecar remain read-only; production APK/main/P5S and known-good profiles unchanged.
+
+
+## 74. Post-table probe bounds correction and exact-window regression coverage (2026-12-10)
+
+### Root cause from source inspection
+The user-run survey completed but two synthetic tests failed. Inspection found:
+- The helper sliced `data[table_end:table_end + post_window]` and checked only the resulting length. It did not explicitly reject negative table offsets or offsets beyond the supplied buffer.
+- The incomplete-window fixture used an escaped backslash sequence (`b"\\\\x00"`) rather than a byte-zero payload (`b"\\x00"`), so it did not exercise the intended boundary case.
+- The exact-position test built a candidate header/table but passed a hard-coded end position without asserting that the candidate parser independently computed the same boundary.
+
+### Correction
+- `summarize_post` now rejects a non-integer/negative table end, a table end beyond the supplied buffer, non-positive post-window lengths, and incomplete post windows before slicing.
+- The exact-window test derives the boundary from `TABLE.inspect_candidate`, asserts the computed `table_end`, then checks the exact byte range returned.
+- Added explicit negative-offset, beyond-buffer, zero/negative-window, and genuinely incomplete-window tests.
+- No archive, sidecar, checkpoint, or application asset is opened for writing by this patch.
+
+### Validation still required
+Run the focused unittest module and repeat the all-349 bounded survey with the original archive and sidecar. A passing synthetic test suite validates only the sampling helper contract; the archive report must still be reviewed as byte-pattern evidence, not a decoder result.
+
+The next format work remains: establish outer entry extents through independent framing evidence, compare a disjoint gridtextures holdout and a second member family, then characterize any nested chunkpack/container headers and codecs before writing a read-only decoder. Never infer member extents from the post-table window or reuse a candidate array value as an offset/length without independent proof.
+
+PR20 remains OPEN / DRAFT / UNMERGED. Production APK/main/Persona 5 Strikers and original game profile remain untouched.

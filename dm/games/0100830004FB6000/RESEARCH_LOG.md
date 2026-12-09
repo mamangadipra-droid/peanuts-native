@@ -1624,3 +1624,15 @@ Interpretation guardrails:
 - A second-family/holdout check is required before generalizing this framing to all BIG.NX member classes.
 
 PR20 remains OPEN / DRAFT / UNMERGED. Original archive/sidecar and checkpoints remain read-only. No codec, outer member boundary, generic BIG.NX decoder, shader extraction, or runtime GLSLC success is claimed.
+
+
+## 71. Correction: gridtextures hypothesis probe runtime and test fixtures (2026-12-10)
+
+The user's first execution exposed three independent tooling defects, not evidence about the archive format:
+- The sequence-census test fixture contains four distinct four-byte keys (`ABCD`, `BCDA`, `CDAB`, `DABC`), so its expected unique-key count is 4, not 5. The per-member deduplication assertion remains a separate check.
+- The table-hypothesis test module was absent from PR20 at the checked head, so unittest could not import it.
+- The hypothesis probe used a plain `Counter` for aggregate metrics and then indexed `counts['count_values']` as if it were a nested counter. This raised `TypeError` before any archive statistics were emitted.
+
+Corrected the sequence-census expected value, initialized a separate `count_values` Counter, applied the configurable `--max-count` to the candidate inspection itself, and added the missing focused test module. Added a direct unit test confirming the custom count cap is honored. These corrections affect only research scripts/tests/logging on this branch; no archive bytes or production application files were changed.
+
+Next, pull PR20 and rerun the two focused test modules, then rerun the bounded table-hypothesis command from section 70. A successful rerun will produce descriptive counts only; it will not validate member extents, pointer semantics, or compression.

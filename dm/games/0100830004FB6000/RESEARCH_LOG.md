@@ -1708,3 +1708,26 @@ Run the focused unittest module and repeat the all-349 bounded survey with the o
 The next format work remains: establish outer entry extents through independent framing evidence, compare a disjoint gridtextures holdout and a second member family, then characterize any nested chunkpack/container headers and codecs before writing a read-only decoder. Never infer member extents from the post-table window or reuse a candidate array value as an offset/length without independent proof.
 
 PR20 remains OPEN / DRAFT / UNMERGED. Production APK/main/Persona 5 Strikers and original game profile remain untouched.
+
+
+## 75. User-run post-table survey after bounds fix (2026-12-10)
+
+The user pulled PR20 head `d41fdff4` and reran the focused post-table tests plus the read-only all-family survey.
+
+### Test result
+- 5 of 6 tests passed.
+- `test_post_window_is_exactly_after_candidate_table` failed because the fixture expected `bytes(range(8, 24))`, while the candidate parser correctly computes `table_end = 4 + 2*4 = 12` for the synthetic `<HH2I` header plus two u32 entries.
+- The test expectation is corrected to `bytes(range(12, 28))`; this matches the table layout and the helper's contract. This is a test fixture correction, not evidence of an archive-format change.
+
+### Archive survey result
+The user's read-only all-349 survey completed against the 8,472,138,912-byte original archive and 7,722-row sidecar:
+- 349 gridtextures entries processed with a fixed 0x1000-byte per-entry read window and 0x80-byte post-table sample.
+- 345 unique post-window SHA-256 values and 328 distinct 16-byte prefixes.
+- All 349 rows passed the candidate invariants in this run; representative post-table byte samples were emitted.
+
+These counts establish diversity in the sampled fixed post-table windows only. They do not establish field semantics, nested entry bounds, physical member extents, parent-child framing, compression, or a generic BIG.NX decoder.
+
+### Next gate
+After pulling the test correction, rerun the focused six-test module. Once green, compare gridtextures on a disjoint holdout and perform equivalent bounded fixed-prefix/post-transition observations on an independently indexed second family. In parallel, prioritize trusted provenance for the sidecar/container-path generator: its current parent path labels did not resolve to exact member rows in the prior sample audit. The outer BIG.NX index and nested chunkpack boundaries remain unproven.
+
+Original archive and sidecar remain read-only. No extraction, decompression, or production APK/main/Persona 5 Strikers changes. PR20 remains OPEN / DRAFT / UNMERGED.

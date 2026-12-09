@@ -2347,3 +2347,30 @@ Added `scripts/la_noire_big_nx_gridtextures_post_table_census.py`.
 
 ### Next gate
 Run the census on the same archive/sidecar and inspect the distributions. Use those results to choose targeted samples and test whether the post-table prefix is consistent across the full 349-member family. Do not implement gridtextures decoding until actual member boundaries and payload framing are independently established.
+## 93. User-run all-member gridtextures post-table census (2026-12-10)
+
+The user ran `scripts/la_noire_big_nx_gridtextures_post_table_census.py` against the archive. It completed with `DONE_READ_ONLY`.
+
+### Population and count correlations
+- Archive size: 8,472,138,912 bytes.
+- Gridtextures members scanned: 349.
+- Fixed post-table window: 96 bytes per member.
+- `u32@04_equals_count`: 349/349.
+- Low 16 bits of `u32@08` equal count: 349/349; full `u32@08` equals count: 0/349.
+- `u32@0c` has only 8 distinct values across the family, with observed frequencies: 5120 (119), 2560 (83), 3584 (48), 7680 (32), 13824 (22), 3072 (21), 5632 (14), 4096 (10).
+- `u32@0c` and `u32@10` have identical distributions. In the printed sample rows, this corresponds to repeated adjacent LE32 values at relative word indices 3 and 4; the script's separate test for indices 4 and 5 was 0/349.
+- `u32@18` and `u32@1c` have highly similar but not identical distributions; adjacent equality at those word indices was 3/349.
+- All 349 windows begin with nonzero bytes (zero-prefix length 0). There are 345 distinct 96-byte window hashes.
+- `u32@00` has 201 distinct values; its most common values are 1,569,280 (111 members) and 1,568,768 (34 members).
+
+### Structural observations
+- The repeated count at relative offsets +0x04 and in the low 16 bits of +0x08 is exact across all 349 indexed members. The upper 16 bits of the +0x08 word vary, so it must not be treated as a plain count field.
+- The strong repeated-value pattern at +0x0c/+0x10 and the low-cardinality value set suggest a small set of recurring numeric parameters in this family. The evidence is compatible with paired values, but does not identify their meanings.
+- The many unique window hashes show that the 96-byte regions are not one common fixed blob.
+- Count-1 samples show a short, sparse structure with long zero regions later in the window, unlike larger-count samples. Count classes should remain separate for next-stage analysis.
+
+### Interpretation limits
+These are fixed-offset byte statistics, not a proven structure definition. No label such as width, height, pitch, texture format, byte length, pointer, index, or compressed size is assigned. This census does not establish member ends, data payload boundaries, codec, decompression, extraction, or runtime rendering. The script reads bounded windows only and made no writes.
+
+### Next experiment
+Add a second, narrowly targeted read-only analysis that groups the 349 records by count and by the recurring +0x0c/+0x10 pair; reports the pair's frequencies and relationships to count; examines the full 96-byte sequence as aligned LE16 and byte values for representative members; and checks whether repeated parameter pairs co-occur with stable signatures elsewhere in the window. In particular, keep count=1 and other small-count rows as separate cohorts. Do not yet name fields or use sidecar neighbor offsets as member lengths. In parallel, inspect independent archive-family framing and source-code paths for any known container reader that can establish real member boundaries.

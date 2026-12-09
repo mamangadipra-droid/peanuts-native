@@ -46,11 +46,13 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(result["data_bytes_after_main_block"], len(b"PAYLOAD"))
 
     def test_counts_high_bit_u32_encoding(self):
-        # One high-bit u32 entry followed by a type tag and an empty terminal
-        # block. The type tag advances the cursor to the terminal count field.
+        # Entry layout: count(u16), flagged u16 prefix (high bit set), the
+        # complete u32 encoded value, then a block-type tag and empty terminal
+        # block. The u32 read starts at the flagged prefix itself.
+        flagged_entry = struct.pack("<I", 0x80000034)
         table = (
             struct.pack("<H", 1)
-            + struct.pack("<I", 0x80000034)
+            + flagged_entry
             + struct.pack("<I", 1)
             + struct.pack("<H", 0)
         )
@@ -60,6 +62,7 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(result["raw_32_entries"], 1)
         self.assertEqual(result["raw_16_entries"], 0)
         self.assertEqual(result["blocks"][0]["entries"][0]["encoding"], "u32_high_bit")
+        self.assertEqual(result["blocks"][0]["entries"][0]["raw"], 0x80000034)
         self.assertEqual(result["blocks"][0]["type"], 1)
         self.assertIsNone(result["blocks"][1]["type"])
 

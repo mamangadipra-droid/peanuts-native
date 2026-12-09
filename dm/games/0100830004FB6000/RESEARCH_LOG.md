@@ -2839,3 +2839,17 @@ The small physics samples are consistent with an `0x58` fill pattern in those ex
 Next, extend the deterministic bounded sampler to select several examples per small gap class across distinct members (rather than one first-match sample), and separately inspect only a few bounded windows at the beginning of selected large scenecell gaps. Keep the original archive/sidecar read-only and retain a strict per-window cap. No member extraction, codec/decoder, runtime GLSLC capture, gameplay, or production APK success is established.
 
 User-run Termux verification is recorded separately from CI. As of this check, the queried PR-head workflow-runs collection and combined commit-status response contained no runs/status entries; CI is therefore unverified, not passed. PR #20 remains open/draft and unmerged.
+
+
+## 111. Independent PR-head and CI recheck after user verification (2026-12-10)
+
+A fresh GitHub read after the user's Termux report confirms PR #20 is open, draft, and unmerged. The PR currently reports head `5d7736016944236cbcd246c3ff0071e8c4661783`; the branch research log already contains Section 110 above.
+
+The user-run verification remains:
+- `py_compile` succeeded for `scripts/la_noire_big_nx_span_audit.py`.
+- All 8 tests in `dm.tools.tests.test_la_noire_big_nx_span_audit` passed.
+- The bounded original-archive gap sampler completed and reported the four exact small physics gaps as repeated `0x58` bytes; both large scenecell windows were correctly rejected by the configured 256-byte limit.
+
+A fresh workflow-run lookup for the earlier sampled commit `9d0b080c819027a938fee0fdc2c9cc88ae6659a5` returned no pull-request workflow runs, and its combined-status response contained no entries. This is not evidence of a CI pass. The current PR head differs from that sampled commit, so CI for the current head remains unverified as well.
+
+No source code change or archive write was made in this section. The archive and sidecar remain user-controlled read-only inputs. No decoder, extraction, graphics/gridtextures table coverage, runtime GLSLC capture, gameplay, or production APK success is established. PR #20 remains open/draft and unmerged.

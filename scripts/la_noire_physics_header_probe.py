@@ -194,19 +194,19 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                 )
             if next_offset is not None:
                 print(
-                    "BOUNDARY_CHECK_LIMITATION\\t"
+                    "BOUNDARY_CHECK_LIMITATION\t"
                     "Next sidecar entry may be nested, not a physical section boundary."
                 )
             for section in sections:
                 section_end_absolute = off + section.end
                 print(
-                    f"SECTION_END_REL_{section.signature.decode('ascii')}\\t"
+                    f"SECTION_END_REL_{section.signature.decode('ascii')}\t"
                     f"{hex(section_end_absolute)}"
                 )
                 if next_offset is not None:
                     delta = section.end - (next_offset - off)
                     print(
-                        f"SECTION_TO_NEXT_INDEXED_DELTA_{section.signature.decode('ascii')}\\t"
+                        f"SECTION_TO_NEXT_INDEXED_DELTA_{section.signature.decode('ascii')}\t"
                         f"{delta:+d}"
                     )
             sdkv = next((item for item in sections if item.signature == b"SDKV"), None)

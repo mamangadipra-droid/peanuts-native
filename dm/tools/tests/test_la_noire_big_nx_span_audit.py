@@ -31,6 +31,33 @@ class SpanAuditTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 MODULE.edge_sample(stream, 32, 20, 20, 8)
 
+    def test_gap_sample_reads_exact_gap_bytes(self):
+        with tempfile.TemporaryFile() as stream:
+            payload = bytes(range(64))
+            stream.write(payload)
+            stream.flush()
+            self.assertEqual(MODULE.gap_sample(stream, 64, 10, 8, 8), payload[10:18])
+
+    def test_gap_sample_accepts_zero_length(self):
+        with tempfile.TemporaryFile() as stream:
+            stream.write(b"abc")
+            stream.flush()
+            self.assertEqual(MODULE.gap_sample(stream, 3, 3, 0, 0), b"")
+
+    def test_gap_sample_rejects_out_of_bounds(self):
+        with tempfile.TemporaryFile() as stream:
+            stream.write(bytes(range(32)))
+            stream.flush()
+            with self.assertRaises(ValueError):
+                MODULE.gap_sample(stream, 32, 28, 8, 8)
+
+    def test_gap_sample_rejects_oversized_gap(self):
+        with tempfile.TemporaryFile() as stream:
+            stream.write(bytes(range(64)))
+            stream.flush()
+            with self.assertRaises(ValueError):
+                MODULE.gap_sample(stream, 64, 0, 17, 16)
+
     def test_histogram_keeps_exact_gap_values(self):
         self.assertIn("(0, 2)", MODULE.histogram([0, 0, 16, 32]))
         self.assertIn("(16, 1)", MODULE.histogram([0, 0, 16, 32]))

@@ -1357,3 +1357,9 @@ The user pulled the initial null-audit implementation and encountered two implem
 Important: neither archive null audit produced valid results in the failed run. The gridtextures traceback is a code error; the graphics2 AUDIT_REJECTED is a null-model design limitation. Do not treat either as evidence about archive structure.
 
 Regression tests were extended for explicit observed-hit handling and module-path resolution. PR20 remains OPEN / DRAFT / UNMERGED; no user data, archive, sidecar, production APK, main branch, or known-good profile was changed.
+### Follow-up correction to the null-control implementation
+The first null-control implementation assumed it could sample a target set whose cardinality equaled the family row count from the much smaller set of distinct candidate values. This is invalid for graphics2 and was rejected by the user's run. The control now uses the fixed candidate-value stream with a per-position Bernoulli baseline, where the hit probability is the selected family row count divided by an upper bound on the archive-offset population. This lets large target families be evaluated without impossible set sampling.
+
+This is only a rough diagnostic baseline: archive offsets are discrete, nonuniform, and not IID, and the population upper bound is not an empirical offset distribution. Therefore the empirical tail probability is not a formal p-value and cannot prove the presence/absence of an index. It is a sanity control to catch grossly unsurprising sparse matches. Stronger inference still requires matched/shuffled sidecar controls or a known distribution of valid member offsets.
+
+The deterministic regression test now calls the updated API with an explicit target set and observed count. Re-run the test suite before any archive command.

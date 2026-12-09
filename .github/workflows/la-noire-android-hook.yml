@@ -35,7 +35,7 @@ on:
       - "dm/tools/tests/test_la_noire_glslc_symbol_probe.py"
       - "scripts/la_noire_make_provisional_profile.py"
       - "dm/tools/tests/test_la_noire_make_provisional_profile.py"
-      - "dm/tools/tests/test_la_noire_vk_profile_guard.py"
+      - "dm/tools/tests/test_la_noire_vk_profile_guard.py dm/tools/tests/test_la_noire_physics_header_probe.py"
       - ".github/workflows/la-noire-android-hook.yml"
   workflow_dispatch:
 

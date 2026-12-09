@@ -13,12 +13,48 @@ def make_minimal_ptm(main_block=12):
     return b"ptM#" + struct.pack("<II", 7, main_block)
 
 
+def make_ptm_with_two_blocks():
+    # Block 0: u16 count=1, one u16 raw entry, type=1.
+    # Block 1: u16 count=1, one u16 raw entry, aligned terminal block.
+    table = (
+        struct.pack("<H", 1)
+        + struct.pack("<H", 0x0012)
+        + struct.pack("<I", 1)
+        + struct.pack("<H", 1)
+        + struct.pack("<H", 0x0024)
+    )
+    table += b"\x00\x00"  # align the second block end
+    main_block = 12 + len(table)
+    return b"ptM#" + struct.pack("<II", 7, main_block) + table + b"PAYLOAD"
+
+
 class PtmHeaderInspectionTests(unittest.TestCase):
     def test_accepts_minimal_ptm_header(self):
         result = MODULE.inspect_ptm(make_minimal_ptm())
         self.assertEqual(result["version"], 7)
         self.assertEqual(result["main_block_offset"], 12)
         self.assertEqual(result["pointer_entries"], 0)
+        self.assertEqual(result["table_bytes"], 0)
+
+    def test_parses_two_blocks_without_following_targets(self):
+        result = MODULE.inspect_ptm(make_ptm_with_two_blocks())
+        self.assertEqual(result["pointer_block_count"], 2)
+        self.assertEqual(result["pointer_entries"], 2)
+        self.assertEqual(result["raw_16_entries"], 2)
+        self.assertEqual(result["raw_32_entries"], 0)
+        self.assertEqual(result["blocks"][0]["type"], 1)
+        self.assertIsNone(result["blocks"][1]["type"])
+        self.assertEqual(result["data_bytes_after_main_block"], len(b"PAYLOAD"))
+
+    def test_counts_high_bit_u32_encoding(self):
+        # Single terminal block with one 4-byte entry. main block is aligned.
+        table = struct.pack("<H", 1) + struct.pack("<I", 0x80000034)
+        table += b"\x00\x00"
+        main_block = 12 + len(table)
+        data = b"ptM#" + struct.pack("<II", 7, main_block) + table + b"x"
+        result = MODULE.inspect_ptm(data)
+        self.assertEqual(result["raw_32_entries"], 1)
+        self.assertEqual(result["blocks"][0]["entries"][0]["encoding"], "u32_high_bit")
 
     def test_rejects_wrong_magic(self):
         with self.assertRaises(MODULE.FormatError):
@@ -35,6 +71,11 @@ class PtmHeaderInspectionTests(unittest.TestCase):
     def test_rejects_short_header(self):
         with self.assertRaises(MODULE.FormatError):
             MODULE.inspect_ptm(b"ptM#")
+
+    def test_rejects_truncated_pointer_entries(self):
+        data = b"ptM#" + struct.pack("<II", 7, 16) + struct.pack("<H", 2)
+        with self.assertRaises(MODULE.FormatError):
+            MODULE.inspect_ptm(data)
 
 
 if __name__ == "__main__":

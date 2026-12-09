@@ -2574,3 +2574,10 @@ python -m py_compile scripts/la_noire_big_nx_record_profile.py
 ```
 
 Only after both succeed, rerun the profile report against the original archive and sidecar. PR #20 remains draft/open, and no decoder, extraction, runtime GLSLC, or gameplay success is claimed.
+
+
+## 102. Follow-up syntax failure in BIG.NX record-profile script (2026-12-10)
+
+The user pulled commit `136e316f` and ran `python -m py_compile scripts/la_noire_big_nx_record_profile.py`. Python reported a syntax error at line 132: `continue    records = []`. This confirms the prior cleanup left a duplicated/incomplete loop fragment in the script; execution stopped before unit tests or archive analysis, so no archive findings were produced.
+
+The duplicate fragment was removed so the record list is initialized once and populated by one complete loop. This is a source-code correction only. It has not yet been executed by the user in Termux; require `py_compile` and the focused unittest to pass before any archive report.

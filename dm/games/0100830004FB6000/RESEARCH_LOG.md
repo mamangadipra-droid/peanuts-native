@@ -995,3 +995,27 @@ SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
 ```
 Before rerunning the probe, check both paths with `test -f` and `stat -c '%n %s bytes'`. Do not redownload or re-extract the 8.47 GB archive unless those checks prove the known file is genuinely missing. Preserve the archive, sidecar, checkpoints, and the two untracked local files. PR20 remains Open / Draft / Unmerged.
 
+## 43. Re-run after Termux archive path correction (2026-12-09)
+
+The user verified the original archive and sidecar at their established Termux paths and reran the bounded predecessor-transition comparison successfully. The read-only helper reported DONE_READ_ONLY; no extraction, decompression, or writes were performed.
+
+### Verified inputs
+
+- Archive: `$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx`, 8,472,138,912 bytes.
+- Sidecar: `$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt`, 1,068,058 bytes.
+- Sidecar rows: 7,722.
+- Survey configuration: radius 0x40, following-header read 0x80.
+
+### Observed comparison
+
+- **Line 5336**, member offset `0x15fde8000`: TAG0 candidate `0x7b9cc`; candidate sample point `0x15fe639dc`; next physics row (line 5337) starts at `0x15fe639e0`, 4 bytes later. The bounded neighborhood contains four `0x58` bytes followed by the next row's physics magic. Following-header SHA-256 (128 bytes): `bb0e3af524344406bef9a28c9d86ad9343f393f5c6423adf548c468ff0380e5b`. Its marker at the DATA-position field is `HDAT`.
+- **Line 5337**, member offset `0x15fe639e0`: TAG0 candidate `0x2c164`; sample point `0x15fe8fb54`; next physics row begins at `0x15ff51c80`, 794,924 bytes later. No physics magic is found in the sampled neighborhood.
+- **Line 5344**, member offset `0x15ffa8000`: TAG0 candidate `0x5f6d8`; sample point `0x1600076e8`; next physics row (line 5345) begins at `0x1600076f0`, 8 bytes later. The neighborhood contains eight `0x58` bytes followed by physics magic. Following-header SHA-256 (128 bytes): `b36255db9ad0d106ea273e7eac6e947b72137eb215d4b0696874915077f11486`; the marker is `DATA`.
+- **Line 5345**, member offset `0x1600076f0`: TAG0 candidate `0x306e4`; sample point `0x160037de4`; next physics row begins at `0x16088f8a0`, 8,747,708 bytes later. No physics magic is found in the sampled neighborhood.
+
+### Interpretation and next direction
+
+The two near transitions (4 and 8 bytes, with 0x58 padding) were reproduced in this run, but both non-near counterexamples also remain. The secondary marker variation `HDAT` versus `DATA` is also reproduced. Thus the TAG0-derived coordinate is still only a candidate comparison coordinate, not a validated physical member boundary or length. The sidecar appears to index a sequence of physics payload entries whose physical relationship cannot be inferred from this single size candidate. Do not base extraction/decompression on this field.
+
+The next discriminator should compare the local header fields and byte windows for the two near transitions and their successors against the non-near examples, focusing on the semantics of the `DATA`/`HDAT` secondary field and possible nested/logical payload organization. Keep it read-only and bounded. The archive and sidecar were verified in place; no re-download or extraction was needed. The two untracked local files remain untouched. PR20 remains Open / Draft / Unmerged.
+

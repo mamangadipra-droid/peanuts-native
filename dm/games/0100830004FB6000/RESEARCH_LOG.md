@@ -3182,3 +3182,64 @@ Keep the source archive and sidecar read-only, save the report under `$HOME/la-n
 A successful exact read proves only that the requested byte range was readable and hashed under this probe's archive-EOF/cap checks. It does not prove a physical member extent, a valid counted-array grammar, pointer/offset semantics, codec, decompression, or extraction. Candidate values remain literal integers and must not be followed as addresses. A candidate table ending before the next sidecar offset is not independent proof of a member boundary. No source writes or payload extraction are authorized by this step.
 
 PR20 remains open and draft. Keep L.A. Noire experimental APK isolated; do not change main APK, Persona 5 Strikers, release-title lists, or known-good profiles.
+
+
+## 123. User-run gridtextures 4 KiB probe — exact-read results and next discriminating analysis (2026-12-10)
+
+The user synchronized branch `research/la-noire-android-hook-validation` at `db6c9dc6` and ran:
+
+```sh
+python -m py_compile \
+  scripts/la_noire_big_nx_gridtextures_table_probe.py \
+  dm/tools/tests/test_la_noire_big_nx_gridtextures_table_probe.py \
+  scripts/la_noire_big_nx_community_footer_audit.py
+
+python -m unittest \
+  dm.tools.tests.test_la_noire_big_nx_gridtextures_table_probe \
+  dm.tools.tests.test_la_noire_big_nx_community_footer_audit -v
+```
+
+Result: compile succeeded; 14 tests passed (6 gridtextures table-probe + 8 community footer audit).
+
+The user then ran the existing read-only bounded table probe against the original archive and sidecar with `--max-samples 12 --max-table-bytes 0x1000`.
+
+### Observations
+- Archive size: 8,472,138,912 bytes; sidecar rows: 7,722; deterministic gridtextures holdout: 70 rows.
+- All 70 holdout headers reported candidate little-endian tag 4.
+- The tool selected 12 candidate tables; **12/12 returned READ_EXACT**, with no cap or EOF rejection under the 4,096-byte maximum.
+- Table sizes derived from the reported counts were: 4, 292, 672, 1,052, 1,156, 1,264, 1,416, 1,460, 1,492, 1,512, 1,568, and 1,676 bytes.
+- Sample identity and reported SHA-256:
+  - ordinal 44, line 2441, offset `0xa9c8f2e0`, count 1: `53c711364f40b95e0c34a4d71bf608c4655d4371e92af055f6690a880f7b221d`
+  - ordinal 58, line 2788, offset `0xc2a10000`, count 73: `d4dee0c2a9f05549d5701b7eef3c91e069f6e23616eb6f597ec6682682e67392`
+  - ordinal 24, line 1441, offset `0x63f38000`, count 168: `1e7584cf890174c8494810e47eda08c757710ce2360c6f6d8bdc146e4e7cb7b6`
+  - ordinal 13, line 1182, offset `0x515b23f0`, count 263: `20b73a5c0e3e71b19dba3c813fcbc53e9c60e4b12779f97e18aafaea9f6ad17e`
+  - ordinal 41, line 2373, offset `0xa52d7790`, count 289: `9173ffd0b078aeda7c96703124daa937ec5fdaa410b77f3e133b668f01ffabcd`
+  - ordinal 8, line 945, offset `0x3ded6c70`, count 316: `87ad54ca649408acf8dc8ae781915000751310d524ae45d08fc178fecdf33a2e`
+  - ordinal 9, line 968, offset `0x3f658000`, count 354: `e2c7b9ed6985469de7787a2a9c8a337fe30ee5d830accd2398693aef5c648a96`
+  - ordinal 54, line 2709, offset `0xbbdb8000`, count 365: `b0a8618fd21c71439691e973641a4fd29742de843447611aa7c3014ad1c78a3c`
+  - ordinal 32, line 2237, offset `0x987e8000`, count 373: `015d1fdba9fd3ebacd13868c1f3d238c10e4af4db33af3ddd65fd5252f5c8dd6`
+  - ordinal 38, line 2332, offset `0xa1a38000`, count 378: `4b8326408840decf71bafe97fd8370bd2e35d44456d4768f034921a8722fd119`
+  - ordinal 50, line 2621, offset `0xb4458000`, count 392: `f8f764f1465253f8b5117b801c055ebe55daf8328e1bce3f82a77c218b6085f7`
+  - ordinal 5, line 861, offset `0x36dc0000`, count 419: `bf27b2634cf3f2a176ff9fcdee5e3b4725f81618795308fa3c4b7dacbbc53f05`
+
+### Footer recheck
+The user reran `scripts/la_noire_big_nx_community_footer_audit.py`:
+- record count 3,613; 3,613 unique sidecar matches; 4,109 unmatched.
+- matched: physics 2,141, scenecell 1,472.
+- unmatched: graphics_pvscell 3,760, gridtextures 349.
+- invalid ranges 0, overlaps 0, payload/footer intersections 0, and candidate stored offsets 16-byte aligned.
+
+### Report integrity
+- `gridtextures-4k-investigation.txt` SHA-256: `69a839b85a94065a0bf9cf0b38afe087fa0adc41fa8a0a9697564c5c3498b1f2`
+- `community-footer-recheck.txt` SHA-256: `d4338e9d364b3f0a2472804fa475c4e8a98a2d834d9dc0e649a877356c8b470c`
+- Both reports are under `$HOME/la-noire-work/`.
+
+### Interpretation
+The tool is useful and the observed run is a strong bounded-read result: it enforces sidecar census/uniqueness/order checks, deterministic sampling, a hard byte cap, archive EOF bounds, exact reads, and hashes the raw table bytes. The fixture tests cover deterministic selection, literal reads, cap rejection, and EOF rejection.
+
+However, **READ_EXACT is not format validation**. It means exactly `count * 4` bytes were readable at the selected offsets within the configured cap and archive EOF. It does not prove the tag/count semantics, full array grammar, a physical member boundary at `candidate_end`, pointer/offset meaning for the values, or codec/decompression correctness. Gridtextures remains unmatched to the candidate 3,613-record outer footer table. Preserve all values as literals and do not follow them.
+
+### Next discriminating task
+Build a separate deterministic read-only comparator for the twelve captured tables (or re-read exactly the same twelve identities): compare u32 LE values as raw literals across samples, including set intersections, value frequencies, duplicate counts, monotonicity, and adjacent/sorted behavior; produce per-sample identities and hashes. Add unit tests using synthetic tables. Do not interpret values as offsets or pointers. In parallel, identify candidate physical boundaries from an independent framing source before attempting any member reader. Do not repeat the entire holdout census or expand reads beyond the existing cap without a specific falsifiable hypothesis.
+
+No decoding, decompression, extraction, graphics reconstruction, shader extraction, runtime GLSLC capture, or gameplay success is established. Keep the original archive/sidecar read-only. PR20 remains open and draft. Keep experimental L.A. Noire work separate; do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles.

@@ -110,14 +110,17 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                 if rel + 4 <= len(data):
                     v = struct.unpack_from("<I", data, rel)[0]
                     fields.append((rel, v))
+            # Candidate values are not lengths merely because they fit inside
+            # this much larger archive. Keep interpretation labels conservative.
             for rel, value in fields:
-                end = off + value
                 labels = []
-                if value > 0 and end <= size:
-                    labels.append("ARCHIVE_BOUNDED_AS_ABSOLUTE_LENGTH")
-                if value > 0 and off + value <= size:
-                    labels.append("RELATIVE_END_IN_ARCHIVE")
-                print(f"U32_REL_0x{rel:02x}\t0x{value:08x}\t{','.join(labels) or '-'}")
+                if rel == 0x04:
+                    labels.append("OBSERVED_HEADER_FIELD_CANDIDATE")
+                if rel == 0x10:
+                    labels.append("DUPLICATED_SIZE_WORD_CANDIDATE")
+                if value == 0x400:
+                    labels.append("COMMON_VALUE_0x400")
+                print(f"U32_REL_0x{rel:02x}\\t0x{value:08x}\\t{','.join(labels) or '-'}")
             for tag in KNOWN_TAGS:
                 positions = find_all(data, tag)
                 print(f"TAG_{tag.decode('ascii')}\t{[hex(x) for x in positions]}")

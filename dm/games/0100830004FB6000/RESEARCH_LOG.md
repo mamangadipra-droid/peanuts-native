@@ -605,3 +605,9 @@ The current evidence supports safe continuation of read-only format research, bu
 The next evidence gate should be to inspect multiple bounded raw windows from a small selection of physics member offsets (with a sufficiently larger but still capped read window, e.g. 0x1000), alongside an explicit byte-position report of the known section signatures. The report must distinguish (a) section candidates entirely inside the sample, (b) candidates extending beyond it, and (c) the next sidecar offset as a comparison-only coordinate. This is exploratory evidence only; do not use it as an extraction length or infer a physical member boundary.
 
 Do not touch the untracked local files, source archive, original sidecar, checkpoints, main APK, Persona 5 Strikers, production splitter, or production PTM inspector. PR20 remains open/draft/unmerged.
+
+## 29. Bound physics header reads and prepare a representative 4 KiB survey (2026-12-09)
+
+The physics-header probe already accepts explicit read windows from 0x80 through 0x10000 bytes and reads only the caller-selected sidecar offsets. A regression was added to ensure the CLI rejects 0x10001 bytes, preserving the hard 64 KiB maximum. Commit: `01aed5383fe25cf7a1bc9b7abe29e034572ca872`.
+
+The next device-side discriminator is a representative four-member physics survey with `--sample-physics 4 --header-size 0x1000`. This remains bounded to four 4 KiB windows and reports candidate markers, section size words, in-window status, and comparison-only deltas to the next indexed offset. It must not extract data or infer member length. Keep output intact for review before implementing any parser.

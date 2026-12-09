@@ -217,35 +217,68 @@ int main(int argc, char **argv) {
         CHECK(nximport_romfs_read_file(spec, "no/such/file.txt", small, sizeof small) < 0, "nximport_romfs_read_file fails cleanly on missing file");
     }
 
-    // Verify ExeFS before staging it: a corrupt code section must not produce a direct manifest or a partial game layout.
+    // ExeFS integrity is mandatory for direct mode. Corrupt the actual program NCA data at a fixture-derived offset.
     {
         char bad_code[600], bad_out[600], bad_main[700], bad_manifest[700];
         snprintf(bad_code, sizeof bad_code, "%s/bad_code.nsp", dir);
         snprintf(bad_out, sizeof bad_out, "%s/direct_bad_code", dir);
-        copy_file:
-        {
-            FILE *in = fopen(plain.base, "rb");
-            FILE *out = fopen(bad_code, "wb");
-            CHECK(in && out, "open fixture source and damaged copy");
-            if (in && out) {
-                int ch, pos = 0;
-                while ((ch = fgetc(in)) != EOF) {
-                    // Corrupt a byte of the base program NCA's ExeFS data, while preserving its container structure.
-                    // The program's first NCA entry is the fixture's main program content.
-                    if (pos == 0x4000 + 0xC00 + 0x100) ch ^= 0x5a;
-                    fputc(ch, out);
-                    pos++;
+
+        NxContainer csrc; NxTitle *titles = NULL; int ntitles = 0;
+        CHECK(!nx_container_open(&csrc, plain.base), "open source fixture container for ExeFS corruption test");
+        CHECK(!nx_container_titles(&csrc, &titles, &ntitles) && ntitles > 0,
+              "read source fixture title metadata");
+        uint64_t corrupt_at = UINT64_MAX;
+        if (ntitles > 0 && titles[0].program[0]) {
+            char nca_name[48];
+            snprintf(nca_name, sizeof nca_name, "%s.nca", titles[0].program);
+            const NxEntry *entry = nx_container_find(&csrc, nca_name);
+            NxNca program; memset(&program, 0, sizeof program);
+            if (entry && !nx_nca_open(&program, &csrc, entry) && program.key_ok) {
+                int pfs = nx_nca_find_section(&program, NX_FS_PFS0);
+                if (pfs >= 0) {
+                    NxNode *tree = nx_pfs0_tree(&program, pfs);
+                    NxNode *main_file = tree ? nx_node_find(tree, "main") : NULL;
+                    if (main_file && main_file->size) {
+                        uint64_t data_abs = entry->off + program.sec[pfs].off + main_file->off;
+                        // AES-CTR preserves a one-byte flip at the corresponding plaintext position.
+                        corrupt_at = data_abs + (main_file->size > 0x100 ? 0x100 : 0);
+                    }
+                    nx_node_free(tree);
                 }
+                nx_nca_close(&program);
             }
-            if (in) fclose(in);
-            if (out) fclose(out);
         }
+        free(titles);
+        nx_container_close(&csrc);
+
+        FILE *in = fopen(plain.base, "rb");
+        FILE *out = fopen(bad_code, "wb");
+        CHECK(in && out && corrupt_at != UINT64_MAX, "locate the program main bytes for corruption");
+        if (in && out && corrupt_at != UINT64_MAX) {
+            uint8_t buf[1 << 16];
+            uint64_t pos = 0;
+            size_t got;
+            int flipped = 0;
+            while ((got = fread(buf, 1, sizeof buf, in)) > 0) {
+                if (!flipped && corrupt_at >= pos && corrupt_at < pos + got) {
+                    buf[(size_t)(corrupt_at - pos)] ^= 0x5a;
+                    flipped = 1;
+                }
+                if (fwrite(buf, 1, got, out) != got) break;
+                pos += got;
+            }
+            CHECK(flipped, "flip one byte in the exact main payload");
+        }
+        if (in) fclose(in);
+        if (out) fclose(out);
+
         const char *bad_inputs[1] = { bad_code };
-        int bad_rc = nximport_extract_exefs(bad_out, bad_inputs, 1, tid, NULL, NULL);
+        int bad_rc = corrupt_at != UINT64_MAX ? nximport_extract_exefs(bad_out, bad_inputs, 1, tid, NULL, NULL) : 0;
         snprintf(bad_main, sizeof bad_main, "%s/base/exefs/main", bad_out);
         snprintf(bad_manifest, sizeof bad_manifest, "%s/nsp-direct.tsv", bad_out);
         CHECK(bad_rc != 0, "corrupt ExeFS hash refuses direct extraction (%s)", nximport_last_error());
-        CHECK(!file_exists(bad_main) && !file_exists(bad_manifest), "corrupt ExeFS leaves no main or direct manifest");
+        CHECK(!file_exists(bad_main) && !file_exists(bad_manifest),
+              "corrupt ExeFS leaves no executable or direct manifest");
     }
 
     // 3. Refusal cases

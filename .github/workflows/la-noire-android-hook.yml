@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "dm/host/hle_glslc.c"
+      - "dm/peanuts/import/**"
       - "dm/tools/tests/**"
       - "scripts/la_noire_*.py"
       - "android/host/**"

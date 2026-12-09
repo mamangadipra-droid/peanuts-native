@@ -2084,3 +2084,19 @@ The all-family prefix sampler read one 0x100-byte window for each directly suppo
 - The immediate next step is to inspect and test the gridtextures prefix/count/table candidate against all 349 rows with explicit bounds checks, classify the 16th sample's alternate-looking layout, and determine whether any candidate table values can be validated against independent archive structures. For graphics/scenecell, compare the complete header fields and keep the two family parsers distinct until equivalence is demonstrated.
 - Outer BIG.NX index framing, per-member extents, physical chunkpack containment, and codecs remain unresolved. No complete decoder, extraction, or decompression has been demonstrated.
 - Work remains read-only. PR #20 remains the sole L.A. Noire workstream; keep it open/draft/unmerged and preserve the main APK and Persona 5 Strikers profile.
+
+
+## 84. Next controlled gridtextures validation plan (2026-12-10)
+
+The next user-run experiment is defined against the already identity-checked archive (8,472,138,912 bytes; SHA-256 `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`) and sidecar (1,068,058 bytes; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`).
+
+Run three separate read-only surveys:
+1. `la_noire_big_nx_gridtextures_table_hypothesis.py` with its default 0x1000 fixed read window across all 349 gridtextures rows. Record tag/count distribution, bounded-table coverage, strict ordering, duplicates, and post-table nonzero/zero counts. A 349/349 pass is evidence for this candidate framing only, not proof of a complete member schema.
+2. `la_noire_big_nx_gridtextures_post_table_survey.py` with a 0x1000 read window and 0x80 post-table window. It deliberately rejects if any row violates tag=4, boundedness, or strict ordering. Compare post-table hashes/prefixes and first words, without assigning semantics.
+3. `la_noire_big_nx_gridtextures_sequence_census.py` over 0x100-byte prefixes for all 349 rows. Compare repeated 4-byte values by member coverage and alignment residues; treat all values as literal byte sequences only.
+
+Run the three corresponding unit-test modules before the surveys. Save outputs in a separate directory and preserve the source archive and sidecar read-only. Do not follow table values as addresses or infer member boundaries from adjacent sidecar offsets.
+
+Success criteria for this stage: tests pass; all 349 rows are accounted for; no sample is silently dropped; the post-table scan either completes all rows or reports the exact first invariant failure; repeated-sequence results include per-member coverage and alignment. A successful stage still does not establish outer BIG.NX framing, physical member extents, parent chunkpack containment, codec, or decompression.
+
+No decoder completion percentage is assigned from signature/table coverage. The decoder remains unverified until a reproducible member extraction/decompression path is implemented and validated against known outputs. PR #20 remains open/draft/unmerged; main APK and Persona 5 Strikers remain unchanged.

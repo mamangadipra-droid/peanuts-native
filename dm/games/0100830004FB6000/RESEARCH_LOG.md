@@ -1019,3 +1019,9 @@ The two near transitions (4 and 8 bytes, with 0x58 padding) were reproduced in t
 
 The next discriminator should compare the local header fields and byte windows for the two near transitions and their successors against the non-near examples, focusing on the semantics of the `DATA`/`HDAT` secondary field and possible nested/logical payload organization. Keep it read-only and bounded. The archive and sidecar were verified in place; no re-download or extraction was needed. The two untracked local files remain untouched. PR20 remains Open / Draft / Unmerged.
 
+## 44. Planned bounded DATA/HDAT header-field comparison (2026-12-09)
+
+Next experiment is a read-only, bounded comparison using the existing `la_noire_physics_header_probe.py` helper. The aim is to line up the candidate section headers and marker offsets across four already observed rows: lines 5336, 5337, 5344, and 5345 (archive offsets `0x15fde8000`, `0x15fe639e0`, `0x15ffa8000`, and `0x1600076f0`). Use the same 0x200-byte header window for all four so relative offsets and candidate section records can be compared consistently. The known line-5337 successor carries HDAT at the secondary marker position; line 5345 successor carries DATA. Also examine one non-close predecessor sample separately only as a comparison control if the output is concise.
+
+This experiment does not decode any payload, prove whether DATA/HDAT are compressed/raw variants, or validate TAG0 candidate size as a member boundary. The helper can only report byte strings, candidate section headers, window-bounded candidate ends, and hashes. Interpretation requires observed results from the user's Termux run. Preserve archive and sidecar; no output redirection to source paths. Existing 17 unit tests passed in the previous user run; GitHub Actions currently reports no workflow runs or status checks for the current PR head, so CI is not established.
+

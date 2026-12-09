@@ -69,7 +69,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertIn("OBSERVED_HEADER_FIELD_CANDIDATE", rendered)
             self.assertIn("DUPLICATED_SIZE_WORD_CANDIDATE", rendered)
             self.assertIn("FIELD_PLUS_0x10", rendered)
-            self.assertIn("U32_REL_0x10\\t0x00028188\\t", rendered)
+            self.assertIn("U32_REL_0x10\t0x00028188\t", rendered)
             self.assertIn("COMMON_VALUE_0x400", rendered)
             self.assertNotIn("ARCHIVE_BOUNDED_AS_ABSOLUTE_LENGTH", rendered)
             self.assertNotIn("RELATIVE_END_IN_ARCHIVE", rendered)

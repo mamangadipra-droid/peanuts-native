@@ -342,3 +342,22 @@ Do not yet generalize this as a canonical PTM v7 grammar. Lines27/28 remain reje
 ### Next discriminator
 
 We now have five accepted PTM samples. The next useful step is not another broad dump: compare the complete small header/table slices (0x00 through main offset) of lines26/29/30/32/33 using a new read-only compact structural report that prints only parser cursor positions and raw footer/count/padding bytes. Validate its arithmetic with synthetic samples before using it to drive any change. Preserve the existing inspector unchanged until that comparison is understood.
+
+
+## 18. Read-only PTM structural cursor reporter
+
+Added `scripts/la_noire_ptm_structure_report.py` and `dm/tools/tests/test_la_noire_ptm_structure_report.py` on PR20. The reporter independently mirrors the existing inspector's bounds-checked cursor arithmetic and emits exact count offsets, entry intervals, footer bytes/types, alignment bytes, final declared entries (optional), and main-block prefix. It does not modify or import the production parser, follow targets, or decode payloads.
+
+Synthetic tests cover: (1) two non-empty blocks with type-1 footer; (2) a type-0 footer followed by a zero-count terminal block with two-byte alignment; (3) a non-empty terminal block at main; plus invalid magic and out-of-file main offset. These are framing regression tests for the currently observed cursor model, not a claim that the complete PTM v7 specification is known.
+
+Run on Termux after pull:
+```bash
+python -m unittest -v dm.tools.tests.test_la_noire_ptm_structure_report
+python scripts/la_noire_ptm_structure_report.py \\
+  "$HOME/la-noire-member-samples/scenecell-line-26-64k.bin" \\
+  "$HOME/la-noire-member-samples/scenecell-line-29-64k.bin" \\
+  "$HOME/la-noire-member-samples/ptm-line-30-64k.bin" \\
+  "$HOME/la-noire-member-samples/ptm-line-32-64k.bin" \\
+  "$HOME/la-noire-member-samples/ptm-line-33-64k.bin" \\
+  --tail-u16 4 --main-bytes 16
+```

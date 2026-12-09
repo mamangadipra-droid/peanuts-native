@@ -1451,3 +1451,27 @@ python scripts/la_noire_big_nx_parent_member_probe.py "$ARCHIVE" --sidecar "$SID
 Interpretation: exact path matches show only that the sidecar also indexes a row with that path. They do not prove physical parent/child nesting. If no exact rows are found, parent path strings remain metadata labels, and the next step should be to identify how the sidecar producer encodes container identity.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No data extraction/decompression and no production APK/main/P5S changes.
+
+
+## 66. User-run exact parent/member lookup results (2026-12-10)
+
+### Test validation
+The user pulled commit `61503738` and ran `dm.tools.tests.test_la_noire_big_nx_parent_member_probe`; all 3 focused tests passed in Termux. This is a local test result, not GitHub Actions CI.
+
+### Graphics2 / PVScell parent lookup
+Using the original 8,472,138,912-byte archive and the 7,722-row sidecar:
+- 3,760 graphics2 child rows carry parent-path text.
+- 12 deterministic, evenly spaced child rows were sampled.
+- All 12 exact parent path strings returned `NOT_FOUND_EXACT_PATH` in the sidecar.
+- Therefore, this probe found no independently indexed parent member row for any of these 12 samples. It consequently read no parent prefix and cannot test parent header bytes.
+
+### Gridtextures
+- The probe returned `NO_CHILD_ROWS_WITH_PARENT_TEXT`.
+- This is expected for this metadata selection: there are no gridtextures child rows with nonblank parent-path text to sample. It is not evidence that gridtextures lacks a physical container.
+
+### Interpretation and next action
+This result rules out the simple strategy of resolving these sampled graphics2 parent labels by exact path equality against the current sidecar member-path column. It does **not** prove that the named parents are absent from the archive or that children are not physically nested. Parent labels may use a different namespace, refer to a non-indexed container, or be metadata-only; current evidence does not distinguish these possibilities.
+
+Do not derive a parent offset, length, or extent from a child row or neighboring sidecar offsets. The next investigation should inspect the sidecar producer/manifest provenance and the path-field generation/mapping logic, then compare independently sourced container identity metadata if available. Continue treating the archive and sidecar as read-only.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No parent offsets/extents, container boundaries, codec, decoder, extraction, decompression, runtime GLSLC capture, or gameplay success is established. No production APK, main branch, Persona 5 Strikers assets, or known-good profile was modified.

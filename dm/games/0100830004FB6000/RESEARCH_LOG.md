@@ -2146,3 +2146,47 @@ The 349-row result is strong repeatability evidence for the candidate counted-ar
 Next work remains: inspect candidate count/layout variants (including the previously noted short/alternate-looking sample) using a disjoint holdout; seek independent physical framing evidence and provenance for the sidecar/container metadata; compare against independently indexed families without extrapolating family-specific layouts. Only after exact member boundaries and packed/raw-size semantics are independently established may a decoder be implemented. Keep archive and sidecar read-only.
 
 PR #20 remains the single L.A. Noire workstream, open/draft/unmerged. Keep the experimental APK isolated; do not modify `main`, release catalogues, the main APK, Persona 5 Strikers, or known-good profiles. Do not claim successful Prepare, launch/gameplay, or runtime GLSLC capture from these archive survey results.
+
+
+## 85. User-run full 349-row gridtextures candidate-table and post-table validation (2026-12-10)
+
+The user ran the three targeted read-only surveys and all corresponding unit tests on the same input identities recorded previously:
+- Archive: 8,472,138,912 bytes; SHA-256 `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar: 1,068,058 bytes; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Sidecar census: 7,722 rows; gridtextures: 349 rows.
+
+### Unit tests
+- The three gridtextures test modules completed 13 tests; all passed (`Ran 13 tests`, `OK`). This is a user-run Termux result, not a GitHub Actions CI result.
+
+### Candidate table census across all gridtextures rows
+- Candidate framing tested: u16 little-endian tag/version, u16 little-endian count, then count u32 little-endian values.
+- Tag distribution: `{4: 349}`.
+- Candidate table bounded: 349/349.
+- Values nondecreasing: 349/349.
+- Values strictly increasing: 349/349.
+- Tables with duplicates: 0/349.
+- The fixed post-table 0x20-byte window had nonzero data: 349/349; all-zero: 0/349.
+- Counts vary substantially (examples in the printed top distribution include 11, 32, 45, 73, through values above 400); this is not a fixed-size table.
+- This is strong evidence that the tested tag/count/u32-list framing is consistent across all 349 indexed gridtextures starts. It still does not prove the semantic meaning of the u32 values or establish each actual member's outer extent.
+
+### Post-table fixed-window census
+- The 0x80-byte windows after the candidate table completed across all 349 rows.
+- Unique post-table SHA-256 values: 345.
+- Unique first-16-byte post-table prefixes: 328.
+- Per-member nonzero-byte counts varied (most common counts included 43 and 45, each in 34 members); all examined post-table windows contained nonzero data.
+- Repeated prefixes generally occur only twice in the displayed top set. The data is therefore mostly member-specific, with some repeated small structures.
+- This survey is fixed-window only. It does not identify the post-table fields, payload encoding, or end-of-member boundaries.
+
+### Repeated 4-byte sequence census
+- The 0x100-byte prefix census completed for all 349 rows.
+- It reported 2,122 distinct 4-byte sequences meeting the minimum coverage threshold of 8 members.
+- Examples: `36b4df17` appears in 290 members; `9ba8c924` in 278; `a1a52214` in 250; `f37fc80d` in 246.
+- Several sequences have strong fixed alignment residues, and related shifted byte windows also appear. This can arise from overlapping byte windows within structured data; it does not by itself prove a field type or shared pointer/index table.
+- Some small-count examples show a noticeably different-looking post-table region (e.g. the count=11 member at sidecar line 822), which should be treated as a small-layout variant candidate and compared separately rather than forced into the dominant payload interpretation.
+
+### Interpretation and next work
+- The gridtextures candidate framing has passed a complete 349/349 structural-consistency census, including tag, count-derived bounds within the 0x1000 read window, strict u32 ordering, and nonzero post-table bytes.
+- The repeated post-table and cross-member byte statistics provide the next target for controlled field-boundary analysis. Do not label the sorted u32 values as offsets or hashes without independent cross-validation.
+- Next experiment: compare each candidate table's u32 values against other independently grounded structures and inspect a small, typical member plus the count=11 and count=32 members over progressively larger fixed windows. First obtain exact member lengths/extents from a validated outer index or independent container parser; do not use the next sidecar offset as a member end.
+- No extraction, decompression, rendering, or in-game test is demonstrated by these results. No BIG.NX decoder completion or GLSLC runtime fix is claimed.
+- Archive and sidecar were not modified. PR #20 remains the sole L.A. Noire workstream and stays open/draft/unmerged. The special L.A. Noire APK remains separate; main APK and Persona 5 Strikers remain untouched.

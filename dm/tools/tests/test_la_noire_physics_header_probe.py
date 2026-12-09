@@ -213,5 +213,40 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(archive.read_bytes(), before)
 
 
+    def test_hdat_contains_overlapping_data_substring_but_is_one_exact_marker(self):
+        header = bytearray(0x40)
+        header[0x2C:0x30] = b"HDAT"
+        self.assertEqual(header[0x2C:0x30], b"HDAT")
+        self.assertEqual(header.find(b"HDAT"), 0x2C)
+        self.assertEqual(header.find(b"DATA"), 0x2D)
+        self.assertNotEqual(header[0x2C:0x30], b"DATA")
+
+    def test_probe_prints_exact_secondary_marker_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "sample.big.nx"
+            sidecar = root / "sample.big.nx.offsets.txt"
+            header = bytearray(0x200)
+            header[:4] = MODULE.MAGIC
+            struct.pack_into("<I", header, 4, 0x1234)
+            struct.pack_into(">I", header, 0x10, 0x00001244)
+            header[0x14:0x18] = b"TAG0"
+            struct.pack_into(">I", header, 0x18, 0x40000010)
+            header[0x1C:0x28] = b"SDKV20150100"
+            struct.pack_into(">I", header, 0x28, 0x40000010)
+            header[0x2C:0x30] = b"HDAT"
+            archive.write_bytes(header + bytes(0x1E00))
+            lines = ["0 : : root.physics.chunk.nx"]
+            lines.extend(f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722))
+            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            import contextlib
+            import io
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                MODULE.inspect(archive, sidecar, [0], 0x200)
+            rendered = output.getvalue()
+            self.assertIn("SECONDARY_MARKER_AT_REL_0x2c\\tHDAT", rendered)
+            self.assertIn("ASCII_SUBSTRING_DATA\\t['0x2d']", rendered)
+
 if __name__ == "__main__":
     unittest.main()

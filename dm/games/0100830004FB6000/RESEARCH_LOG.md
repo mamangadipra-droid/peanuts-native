@@ -3820,3 +3820,18 @@ The first four props records are not SGES containers by their sampled prefixes a
 Do not sample more arbitrary records. Use the trusted archive member names in the already validated sidecar/manifest to select a single record family likely to contain model/texture data, then scan a strictly bounded set of member starts for known container markers (`sges`, `trM#`, `ptM#`, `ATB`, `SGES` casing as appropriate) and report only index, path, offset, marker, and bytes inspected. Prefer selecting entries by names/type mapped in LANExtractor's documented file taxonomy. Keep scans read-only, cap total bytes, and preserve all existing sample files. No decompression until a matching SGES header and chunk table are validated.
 
 This result was reported by the user in Termux and should be recorded separately from CI; it is not a decoder/decompression success. Preservation guardrails in §147 remain mandatory.
+
+
+## 153. Selected-member prefix scanner — reduce random payload sampling (2026-12-10)
+
+Added two new files without modifying or removing the validated reader, sampler, or SGES inspector:
+- `scripts/la_noire_big_nx_member_prefix_scan.py`
+- `dm/tools/tests/test_la_noire_big_nx_member_prefix_scan.py`
+
+Purpose: choose archive members by sidecar path keywords (default: props, graphics, texture, model, vehicle, character) and read only a bounded prefix at each validated member offset. Reports record index/path/offset/packed_size/raw_size, bytes read, known-marker hits (`sges`, `trM#`, `ptM#`, `ATB`, `SGES`) and a short hex prefix.
+
+Safety caps: at most 64 candidates; per-member prefix 4–256 bytes; total read at most 16 KiB; default command limits are 16 candidates, 64 bytes each, 1 KiB total. Requires candidate 0x14 table + sidecar offsets to validate first. It performs no decompression/extraction and refuses to overwrite an existing JSON report path.
+
+Four synthetic tests were added for marker hit on a keyword-selected member, total-byte cap, no matching names, and invalid prefix cap. User-run test results are not yet available.
+
+Next: user runs the focused tests and the scanner once against `props.big.nx` with a narrow keyword group and low caps. Do not broaden to a large scan until the first output indicates which named family is useful. All earlier sample files/reports remain preserved; output reports must use new unique paths. No codec/decompression result is claimed.

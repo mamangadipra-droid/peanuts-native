@@ -2055,3 +2055,32 @@ User ran the corrected read-only header and parent probe commands against the sa
 - The `ptM#` prefix is now a useful reproducible signature for sampled graphics PVScell entries. Next, inspect the source and tests for the dedicated `la_noire_big_nx_gridtextures_pattern_compare.py` and `la_noire_big_nx_family_prefix_sample.py` tools, then run the targeted gridtextures read-only survey. For graphics, compare more fixed-prefix samples across the 3,760 entries and correlate the apparent header fields with independently observed structure; do not infer sizes from the next sidecar offset.
 - Continue to treat graphics parent chunkpack framing, child extents, and codecs as unresolved. Do not build an extractor or claim a complete BIG.NX decoder from the current header signatures.
 - PR #20 remains the only L.A. Noire workstream and stays open/draft/unmerged. Keep the experimental APK separate; do not modify `main`, Persona 5 Strikers, or the main APK.
+
+
+## 83. User-run 16-sample gridtextures pattern comparison and cross-family prefix survey (2026-12-10)
+
+User pulled the latest PR20 branch and ran both read-only survey scripts against the same archive and sidecar. Input identity matched the previously recorded evidence:
+- Archive size: 8,472,138,912 bytes; SHA-256 `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar size: 1,068,058 bytes; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Gridtextures family rows: 349. The dedicated pattern comparison selected 16 samples across the sidecar order and read 0x100 bytes (256 bytes) at each indexed offset.
+
+### Gridtextures observations
+- All 16 selected samples begin with the two-byte little-endian value `04 00`; the following u16 varies by sample (examples include `55 00`, `a5 01`, `36 00`, and `0e 00`). This supports a stable small prefix plus a variable field, but the field's semantics are not yet proven by this comparison alone.
+- In most samples, the aligned u32 view across the sampled window is strongly increasing (often 63–64 increasing values out of 64 inspected). This is consistent with a sorted 32-bit value sequence being present in the early bytes. It is not enough to identify those values as offsets, indices, hashes, or lengths.
+- The 16th sample differs materially from the common-looking early sequence: after its initial `04 00 0e 00`, the window contains a compact structured region around offsets 0x40–0xAF, followed by visibly different/high-entropy bytes. This is a useful candidate for a smaller/alternate gridtextures layout, not proof of a separate codec or schema.
+- Repeated byte patterns and monotonic-run statistics remain descriptive. The tool explicitly did not follow candidate values, infer member lengths/bounds, identify a codec, extract data, decompress, or write to the archive.
+
+### Cross-family prefix samples
+The all-family prefix sampler read one 0x100-byte window for each directly supported family:
+- `physics`: starts `03 c5 51 f1`; reported `TAG0`, `SDKV`, and `DATA` markers at the previously observed relative offsets.
+- `graphics_pvscell`: starts `70 74 4d 23` (`ptM#`), consistent with the prior graphics PVScell samples.
+- `scenecell`: also starts `70 74 4d 23` (`ptM#`), but its first header words and following fields differ from the graphics PVScell sample. The shared four-byte marker therefore does not establish identical family schemas.
+- `gridtextures`: starts `04 00`; no ASCII signature was reported in the sampled window.
+- `generic_chunk`: no matching direct row was selected by this prefix sampler.
+
+### Interpretation and next work
+- The targeted 16-sample gridtextures run adds repeatability and cross-sample variation evidence to the earlier 349-row table hypothesis. It does not yet establish the count field's exact meaning, the full table bounds, the semantics of the u32 sequence, or how to locate the payload.
+- The `ptM#` marker is shared by the sampled graphics PVScell and scenecell entries; parsers must use additional fields/context rather than treating this marker as a unique family identifier.
+- The immediate next step is to inspect and test the gridtextures prefix/count/table candidate against all 349 rows with explicit bounds checks, classify the 16th sample's alternate-looking layout, and determine whether any candidate table values can be validated against independent archive structures. For graphics/scenecell, compare the complete header fields and keep the two family parsers distinct until equivalence is demonstrated.
+- Outer BIG.NX index framing, per-member extents, physical chunkpack containment, and codecs remain unresolved. No complete decoder, extraction, or decompression has been demonstrated.
+- Work remains read-only. PR #20 remains the sole L.A. Noire workstream; keep it open/draft/unmerged and preserve the main APK and Persona 5 Strikers profile.

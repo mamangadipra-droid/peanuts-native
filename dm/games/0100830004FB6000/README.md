@@ -40,3 +40,26 @@ Next engineering gates:
 4. Re-run the dedicated Android APK workflow, then test Prepare, launch, menu and gameplay on device.
 
 Keep the title experimental and PR #20 in draft. Do not claim compatibility or merge to main until archive shader coverage and device testing pass.
+
+
+## Delegated continuation checkpoint — 2026-12-09
+
+The focused physics-header probe is validated by the user's Termux result: 9 tests passed on commit `b4aee204`. Keep this separate from the shader-readiness claim.
+
+Current PR20 audit confirms the primary remaining device blocker: the existing `shader_split.py` large-`.big.nx` fallback only performs a raw read-only mmap signature scan and explicitly returns incomplete coverage. For `populated.bd.big.nx`, it specifically warns that nested `.env.chunkpack.nx` / `.graphics.pvscell.chunk.nx` payloads are not decoded. The device log records only six shaders from ExeFS main and an empty `base/glslc_capture` directory. The native `hle_glslc.c` hook and Android `RuntimeShaders.java` bounded capture workflow already exist; no actual device capture output has been supplied yet.
+
+The separate helper `scripts/la_noire_big_nx_table_validate.py` implements a trailer-table formula documented for a different Switch archive family and has an explicit evidence note that its assumption is NOT validated for `populated.bd.big.nx`; its candidate record offsets mismatch the supplied 7,722-row sidecar. Do not reuse that assumed formula for this archive, and do not equate the Havok physics chunk header with the container format for all BIG.NX archives.
+
+No safe code change to the production splitter is justified until the correct archive/member/chunkpack boundaries and codecs are established from device bytes. Keep work read-only, bounded, and on PR20. Do not modify `main`, `peanuts/release-titles.txt`, or the Persona 5 Strikers APK. Do not merge PR20. Current head at audit: `b4aee204f0a1e48e056ab5c636dec4223270265f`.
+
+### Exact next device evidence requested
+Run the existing read-only validator against the archive and sidecar, then report the full output:
+
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+cd "$HOME/peanuts-native" || exit 1
+python scripts/la_noire_big_nx_table_validate.py "$ARCHIVE" --sidecar "$SIDECAR" --show 8
+```
+
+If it rejects or shows mismatches, preserve that result; it confirms only that this particular candidate table formula does not fit this archive. No extraction or write is performed. Separately, the exact original RomFS and ExeFS main, sidecar, and resume/checkpoint directories must remain unchanged.

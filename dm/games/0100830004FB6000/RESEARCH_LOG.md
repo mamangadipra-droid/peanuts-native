@@ -3750,3 +3750,38 @@ This stage validates the bounded sample acquisition, not decompression or extrac
 Analyze the already-created 4 × 256-byte samples before expanding the sample set. Any codec identification must be supported by independent format documentation or a reference implementation plus reproducible framing checks. Keep unknown formats unsupported rather than guessing. Retain all previous reports/samples; use a new output directory for every later sample batch.
  
 The user-run evidence was also recorded in PR20 comment #7569294712. Preservation-first policy in §147 remains mandatory. PR20 stays open/draft/unmerged; main APK, Persona 5 Strikers, release-title list and known-good profiles stay unchanged.
+
+
+## 150. Faster path identified: reuse LANExtractor's documented SGES structure safely (2026-12-10)
+
+Repository source review identified an existing L.A. Noire reference implementation, `SirMallard/LANExtractor`, with:
+- `src/archives/big.py`: BIG v3-style footer and 0x14 entries; stored offsets are in 0x10-byte units. It also distinguishes size1, size2, and size3.
+- `src/files/sges.py`: SGES v7 header, per-chunk size/flags/coefficient, alignment to 16 bytes, and a compressed-chunk path using raw DEFLATE via `zlib.decompress(data, -15)`.
+- README format notes describe SGES as “Segmented Compressed File - Models”, with flags 0x00, 0x10, and 0x11, and chunk size reconstructed from u16 size plus coefficient * 0x10000.
+- `src/files/trm/__init__.py` and ImHex patterns document TRM v1 / PTM v7 structures, matching the separate research track already in PR20.
+
+Sources:
+- LANExtractor repository: https://github.com/SirMallard/LANExtractor
+- BIG reader: https://github.com/SirMallard/LANExtractor/blob/main/src/archives/big.py
+- SGES reader: https://github.com/SirMallard/LANExtractor/blob/main/src/files/sges.py
+- README format descriptions: https://github.com/SirMallard/LANExtractor#formats
+
+### Why this is a faster lead
+The previous raw samples from props contained structured payload prefixes, but did not independently identify a codec. LANExtractor provides a directly relevant game-specific model for SGES chunk framing and raw DEFLATE. This is a stronger path than continuing blind entropy/signature scans.
+
+### Important differences and cautions
+- The community implementation is a reference, not trusted production code. It uses assertions, unbounded reads, recursive parsing, and some assumptions (including extra-SGES handling) that are not suitable for the current decoder without hard bounds.
+- The BIG reader described upstream is a BIG v3 format, while PR20's current candidate 0x14 footer mapping is validated using separate exact archive/sidecar evidence. Do not assume every Switch BIG.NX has an identical outer structure.
+- A sampled prefix beginning `trM#` at archive offset 0 is an archive-level header, not evidence that every record payload begins with TRM.
+- Raw DEFLATE is a plausible SGES chunk codec only after the payload itself is identified as SGES and its chunk flag indicates compression. Do not run decompression on arbitrary record bytes.
+- The existing props samples need to be inspected for an SGES marker and structurally valid header before any decompressor is attempted. If those first four record payloads are not SGES, select a manifest record known to contain SGES based on an independently validated file signature scan / community file-type mapping.
+
+### Immediate safe implementation path
+1. Add an isolated, bounded SGES header/chunk inspector (new files only) using exact archive extents and a strict maximum sample/output size.
+2. Parse header: `sges`, version 7, num_chunks, num_objects; verify object table and chunk table fit inside packed_size.
+3. Parse chunk descriptors: u16 size, u8 flags limited to 0x00/0x10/0x11, u8 coefficient; compute chunk size = size + (coefficient << 16), aligned data start = align(header + objects + descriptors, 16).
+4. Check every chunk's compressed extent against the member packed_size, aggregate declared/decompressed output against a hard cap, and preserve chunk order.
+5. Only for chunks with validated compressed flag 0x10 or 0x11, test raw DEFLATE as an isolated one-chunk experiment on a copied sample buffer. Never decode into an unbounded buffer; enforce output caps while streaming.
+6. Validate decompressed size/content against any independently known expected SGES subfile structure before adding support. No bulk extraction.
+
+This is a research lead and does not yet change the overall decoder completion estimate. No codec is considered validated until one known SGES member is parsed and its bounded decompressed result is structurally validated. Preserve the original sample report and all existing source files; additive-only rule (§147) remains mandatory.

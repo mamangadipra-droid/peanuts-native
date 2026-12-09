@@ -1363,3 +1363,28 @@ The first null-control implementation assumed it could sample a target set whose
 This is only a rough diagnostic baseline: archive offsets are discrete, nonuniform, and not IID, and the population upper bound is not an empirical offset distribution. Therefore the empirical tail probability is not a formal p-value and cannot prove the presence/absence of an index. It is a sanity control to catch grossly unsurprising sparse matches. Stronger inference still requires matched/shuffled sidecar controls or a known distribution of valid member offsets.
 
 The deterministic regression test now calls the updated API with an explicit target set and observed count. Re-run the test suite before any archive command.
+## 62. User-run candidate null-audit outputs (2026-12-10)
+
+### Graphics2 / PVScell candidate
+- User ran the explicit formula: tail 0x11a50, stride 0x14, alignment 0x6, u32 field +0, absolute transform.
+- Observed full: 27 hits, 27 unique, no duplicates; targets and sidecar lines are non-monotonic; zero consecutive sidecar transitions.
+- First half: 11 hits, all non-monotonic; second half: 16 hits, all non-monotonic.
+- Current diagnostic null baseline: 2,000 iterations, mean 0.003, p95 0, max 1, observed 27, no simulated count >= observed. This number is NOT a formal p-value: the model assumes independent uniform sidecar membership over an offset-population upper bound and does not preserve real archive offset density, file-family clustering, or candidate search multiplicity.
+- Interpretation: repeated sparse matches across both halves are interesting enough for byte-context inspection, but the absence of monotonicity and any sidecar sequence continuity argues strongly against calling this a table/index.
+
+### Gridtextures candidate
+- User ran the explicit formula: tail 0x11a50, stride 0x2c, alignment 0x6, u32 field +0, absolute transform.
+- Observed full: 3 hits, 3 unique, no duplicates, monotonic targets and lines, one consecutive sidecar transition; line deltas are +1 and +1386.
+- First half: 0 hits. Second half: all 3 hits.
+- Current diagnostic null baseline: 2,000 iterations, mean 0, p95 0, max 0, observed 3, no simulated count >= observed. Same caveat: this is not a statistically calibrated p-value and the null ignores nonuniform/indexed archive layouts and multiple candidate search.
+- Interpretation: too few hits, concentrated in the second half, with only one adjacent transition. It is a weak local correlation, not an index schema.
+
+### Critical correction to the null-audit interpretation
+The user output's `empirical_p_ge=0.00049975` is merely the minimum add-one Monte Carlo estimate because no simulated iteration reached the observed hit count. It must not be reported as a statistically valid significance result. The control currently samples independent Bernoulli membership using a crude upper-bound population model; it does not randomize the sidecar layout, preserve archive clustering, or correct for searching many formulas. Section 61 describes this as diagnostic only; this section reinforces that restriction.
+
+### Next discriminating experiment
+Do not change the candidate formula yet. First inspect bounded raw context for both matched and unmatched record slots using the prior candidate hypotheses and the same fixed tail window. For graphics2, the 27 hits occur across both halves but sidecar ordering is random; compare word patterns and surrounding bytes at those hit slots against same-formula non-hit slots. For gridtextures, compare the three second-half hits against adjacent non-hit slots. Report byte identity, field stability, repeated markers, and record-level regularity without assigning semantics. Candidate byte context can establish whether hit positions share structure; it cannot alone prove a table.
+
+After structural context, a better null should preserve observed sidecar offset distribution and family clustering, for example by circularly shifting or permuting the sidecar's family labels across the actual sorted offset set while keeping the tail candidate stream fixed, with correction for all tested formulas. Avoid treating the current Bernoulli diagnostic as proof. Any follow-up implementation must include deterministic synthetic tests and be described as exploratory.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No candidate targets were followed; no member length/boundary, parent container, codec, extraction, decompression, or shader payload was identified. No archive/sidecar or production APK/main/P5S assets were changed.

@@ -110,7 +110,7 @@ def summarize(hits, row_by_offset):
 
 
 def null_distribution(data, tail_start, target_count, stride, alignment, field,
-                      kind, iterations, seed):
+                      kind, iterations, seed, observed):
     rng = random.Random(seed)
     # Sample control values from sidecar offsets with replacement-free sets.
     # Each iteration preserves the same target-set cardinality.
@@ -196,7 +196,7 @@ def main(argv=None):
     observed = summarize(full_hits, row_by_offset)
     null = null_distribution(data, tail_start, len(targets), args.stride,
                              args.alignment, args.field, args.transform,
-                             args.iterations, args.seed)
+                             args.iterations, args.seed, observed["hits"])
     print("LA_NOIRE_BIG_NX_CANDIDATE_NULL_AUDIT_READ_ONLY")
     print(f"ARCHIVE_BYTES\t{size}")
     print(f"SIDECAR_ROWS\t{len(all_rows)}")

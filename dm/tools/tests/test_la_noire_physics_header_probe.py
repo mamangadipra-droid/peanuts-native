@@ -54,7 +54,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             header[0x14:0x18] = b"TAG0"
             header[0x1C:0x28] = b"SDKV20150100"
             # The probe requires 7,722 unique in-bounds offsets.
-            archive.write_bytes(header + b"\\0" * 0x1E00)
+            archive.write_bytes(header + b"\0" * 0x1E00)
             lines = ["0 : : root.chunk.nx"]
             lines.extend(
                 f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722)
@@ -86,7 +86,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             header[0x28:0x34] = b"SDKV20150100"
             header[0x40:0x44] = b"WDATA"
             # The probe requires 7,722 unique in-bounds offsets.
-            archive.write_bytes(header + b"\\0" * 0x1E00)
+            archive.write_bytes(header + b"\0" * 0x1E00)
             lines = ["0 : : root.chunk.nx"]
             lines.extend(
                 f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722)

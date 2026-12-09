@@ -132,6 +132,27 @@ def main():
     print(f"ADJACENT_SIDECAR_ROW_TRANSITIONS\t{consecutive_sidecar}")
     print(f"SIDECAR_LINE_DELTA_TOP\t{line_deltas.most_common(12)}")
 
+    print(f"WORD4_NONZERO_SPANS\t{len(span_rows)}")
+    print(f"WORD4_ARCHIVE_BOUNDED\t{sum(x[2] for x in span_rows)}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{sum(x[3] for x in span_rows)}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{sum(x[4] for x in span_rows)}")
+    print("WORD4_CATEGORY_SPANS")
+    for category, items in sorted(span_categories.items()):
+        print(
+            f"  {category}: count={len(items)} "
+            f"bounded={sum(x[2] for x in items)} "
+            f"before_next={sum(x[3] for x in items)} "
+            f"exact_next={sum(x[4] for x in items)}"
+        )
+    print("WORD4_SPAN_EXAMPLES")
+    for category, candidate_span, bounded, before_next, exact_next, start, end, next_offset in span_rows[:16]:
+        print(
+            f"  category={category} start=0x{start:x} "
+            f"candidate_span=0x{candidate_span:x} end=0x{end:x} "
+            f"next={('none' if next_offset is None else hex(next_offset))} "
+            f"bounded={bounded} before_next={before_next} exact_next={exact_next}"
+        )
+
     for index in range(5):
         values = [r[1][index] for r in records]
         nonzero = [v for v in values if v]

@@ -1139,3 +1139,31 @@ python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x1143da9f0
 A bounded-window rejection is an expected and useful outcome when the PTM table requires more than 0x100 bytes; do not interpret it as corruption or automatically follow the declared offset. Only after observing a valid main-block location inside a supplied sample should we increase the fixed window in a later controlled run, staying within the explicit cap.
 
 The archive and sidecar remain unchanged. PR20 remains OPEN / DRAFT / UNMERGED. No main APK, main branch, Persona 5 Strikers, release-title list, or known-good profile changes.
+
+
+## 50. Termux verification of bounded PTM archive inspection (2026-12-10)
+
+The user pulled commit \`4b6a8b97a87089eb6bdd84addac6463938b939d8\` and ran the focused PTM inspector unit module. All **15 tests passed**.
+
+The user then invoked direct fixed-window archive inspection for two previously sampled PTM-family rows, with a 0x100-byte window:
+
+- Graphics PVScell, archive offset \`0x10162f510\`: rejected with \`main block pointer outside supplied sample: 0x620 (sample size 0x100)\`.
+- Scenecell child, archive offset \`0x1143da9f0\`: rejected with \`main block pointer outside supplied sample: 0x1110 (sample size 0x100)\`.
+
+Both results are expected bounds-safe incomplete-sample outcomes. They show that the PTM header's declared main-block coordinate lies beyond the supplied 256-byte window. They do not indicate a corrupt archive, invalid PTM file, or invalid pointer; the inspector correctly did not read beyond the user-specified window or follow any pointer.
+
+### Next bounded experiment
+
+Repeat the same two inspections with a fixed \`--window 0x2000\` (8 KiB), which covers the observed main-block coordinates \`0x620\` and \`0x1110\` plus space to inspect the pointer-table framing. The parser will still reject if any table block or entry crosses the sample boundary. The 0x10000 hard cap remains in force; do not automatically resize from the header. Do not follow pointer targets, infer packed/raw extents, decode payloads, or decompress.
+
+Suggested commands:
+
+\`\`\`bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x10162f510 --window 0x2000 --stats
+python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x1143da9f0 --window 0x2000 --stats
+\`\`\`
+
+If either run succeeds, compare table counts/widths/block structure and raw-entry statistics only. Raw values remain opaque until an independent format reference or multiple controlled samples establishes semantics. If rejected, record the exact boundary and plan a separately capped window only after checking it is within the 0x10000 limit.
+
+The user-reported 15/15 local unit-test pass is not GitHub Actions CI. Do not claim CI success without an observed workflow run/status. PR20 remains OPEN / DRAFT / UNMERGED. No archive, sidecar, main APK, main branch, Persona 5 Strikers, or known-good profile was modified.

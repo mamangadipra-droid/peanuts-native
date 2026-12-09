@@ -2335,3 +2335,15 @@ This run strengthens the evidence that gridtextures members contain a structured
 
 ### Next experiment
 Run a census over all 349 gridtextures members that compares post-table prefixes at fixed relative offsets: LE32/LE16 candidates, count repetition, repeated adjacent LE32 pairs, zero-run positions, and bounded-window hashes. Preserve raw bytes and report distributions/correlations against count; do not label fields or derive member extents from neighboring sidecar offsets.
+## 92. Added all-member fixed-window gridtextures census tool (2026-12-10)
+
+Added `scripts/la_noire_big_nx_gridtextures_post_table_census.py`.
+
+- Reads all 349 indexed gridtextures entries and validates the candidate tag-4/count framing and bounded post-table windows.
+- Reports distributions for the first eight LE32 words, count-correlations at relative offsets 0x04 and 0x08, selected adjacent duplicate-word tests, zero-prefix lengths, and fixed-window SHA-256 uniqueness.
+- Prints a small sample of records for reproducibility.
+- This is a read-only byte census. It does not label fields, infer member extents, follow candidate values, decode, extract, or modify source files.
+- The tool is committed but awaits a user-run result and CI verification.
+
+### Next gate
+Run the census on the same archive/sidecar and inspect the distributions. Use those results to choose targeted samples and test whether the post-table prefix is consistent across the full 349-member family. Do not implement gridtextures decoding until actual member boundaries and payload framing are independently established.

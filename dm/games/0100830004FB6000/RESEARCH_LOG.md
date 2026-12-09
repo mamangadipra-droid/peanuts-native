@@ -1519,3 +1519,34 @@ python scripts/la_noire_big_nx_gridtextures_survey.py "$ARCHIVE" --sidecar "$SID
 - Only after an independently validated table/extent and codec can a bounded read-only member decoder be implemented. Add malformed/truncated/overflow/overlap/duplicate tests before integrating it into the app.
 
 PR20 remains OPEN / DRAFT / UNMERGED. User archive and sidecar remain read-only. No decoder success, member extents, codec, extraction, decompression, or shader coverage is claimed. Main branch, main APK, Persona 5 Strikers, and known-good profiles remain untouched.
+
+
+## 68. User-run gridtextures fixed-prefix survey (2026-12-10)
+
+### Input and provenance
+The user ran `scripts/la_noire_big_nx_gridtextures_survey.py` against the unchanged `populated.bd.big.nx` archive (8,472,138,912 bytes) and its 7,722-row sidecar. The survey sampled 12 of 349 gridtextures rows and read exactly 0x100 bytes at each independently indexed offset. It did not write, extract, or decompress.
+
+### Observed repeatable prefix families
+The samples do not support a single uniform gridtextures prefix grammar. At least three visually distinct patterns occur:
+
+1. **Compact numeric/lookup prefix:** Several samples begin `04 00 <u16>`, followed by many 4-byte values that recur across different files. Examples include repeated byte sequences `b7 1e 98 00`, `4a df 21 03`, `a8 f7 6e 03`, `dc 03 f3 0a`, `72 9a 48 2e`, `9c 57 ee 7c`. Some occur at different positions in different sampled prefixes. This may be a shared dictionary/table or references into a shared data structure, but semantics are unknown.
+2. **Embedded small-table/data pattern:** Samples 3, 5, 9, and 12 contain a transition from high-entropy-looking bytes into aligned little-endian small integers and repeated paired values, followed by short permutation-like byte sequences. Sample 3 shows a clear transition around +0x70; sample 5 and sample 9 around +0xd8; sample 12 around +0x3c. This is consistent with a structured section or subrecord, but exact field meanings and boundaries are unproven.
+3. **Sparse/zero-heavy prefix:** Sample 8 begins with `04 00 01 00`, includes compact small fields and a long zero region through roughly +0x80, then contains repeated 8-byte patterns. This differs substantially from the mostly dense prefix samples.
+
+### Interpretation
+- The 12 sampled windows contain heterogeneous structure; they should not be described as one common compression header or a single table without further validation.
+- Repeated 4-byte values across independently indexed gridtextures entries are the strongest new clue. They justify an exact cross-sample occurrence/offset census, including positions and alignment, to determine whether those values form a shared vocabulary or occur by coincidence.
+- The integer statistics printed by the survey are descriptive only. No field semantics, member length, physical extent, container boundary, or codec is established.
+- This does not establish that all 349 gridtextures rows share the same layout; 12 deterministic samples are a limited subset.
+
+### Next discriminating experiment
+Perform a read-only byte-level comparison over bounded 0x100-byte prefixes for all 349 gridtextures rows. Report:
+- exact repeated 4-byte sequences and the number of distinct member offsets containing each sequence;
+- per-sequence local positions and alignment residues;
+- whether sequences recur at common relative positions or are merely scattered;
+- distinct prefix hashes and first-byte pattern groups;
+- a small set of representative examples and negative/control sequences.
+
+Do not follow any value as an offset, infer sizes from adjacent sidecar rows, or decompress. If a stable table/dictionary grammar emerges across the full family, test it on a disjoint holdout subset and then compare against another family before defining a parser. If there is no stable grammar, inspect trusted upstream format/tool provenance instead of widening heuristics.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No gridtextures decoder, member extent, codec, extraction, decompression, or shader discovery is claimed. The original archive and sidecar remain read-only; main APK, main branch, Persona 5 Strikers, and known-good profiles remain untouched.

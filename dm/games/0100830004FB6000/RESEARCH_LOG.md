@@ -3037,3 +3037,39 @@ The user pulled PR20 through commit `12d6ede0dbcdbeef6d72b1beaf2dc35e41cc923e` a
 
 ### Next discriminating task
 Do not keep generating broad descriptive censuses. Focus next on the gridtextures counted-array hypothesis using a disjoint holdout set: test whether the same candidate layout/relations predict untouched members, compare candidate element values and count against independently identified byte extents (not next sidecar offsets), and preserve raw bounded windows with exact line/offset/hash. In parallel, extend PTM fixed-prefix samples using stratified distinct members and determine whether any independently verifiable container framing can be found. Do not follow candidate integers as offsets or extract until target bounds and field semantics are independently proven.
+
+ 
+## 117. Review of local untracked member probe script (2026-12-10)
+
+The user supplied the complete terminal output for two untracked local files:
+- `la_noire_member_probe.py`: 2.6 KiB, mode `-rw-------`, dated Dec 9 07:26.
+- `probe_write_test`: 0 bytes, mode `-rw-------`, dated Dec 9 07:25. The Termux `file` utility is not installed, so file-type identification did not run; zero-byte size is directly reported by `ls -lh`.
+
+### Static review of la_noire_member_probe.py
+The script:
+- Hardcodes the user's BIG.NX archive and offsets sidecar paths under $HOME.
+- Hardcodes five (offset, span) pairs: physics_1, scenecell_1, physics_2, physics_3, physics_4.
+- Parses sidecar lines by splitting each line into three colon-separated components, with integer offset parsing; stores path and line keyed by offset.
+- For each offset match, checks only that the declared candidate span is positive and does not pass archive EOF.
+- Reads/prints a 256-byte header, SHA-256 of that header, and up to 128 tail bytes at offset+span; hex+ASCII formatting emits at most 128 bytes.
+- Reads at most 1 MiB from the candidate span and scans for the byte signatures `ptM#`, `GLSLC` (91 68 86 19), `BNSH`, `BAHS`, and SPIR-V (03 02 23 07), stopping after up to eight hits per signature.
+- Prints `DONE_READ_ONLY`; it does not write to the archive or extract payloads.
+
+### Important limitations / risks
+- The five spans are prior candidate values, not validated member lengths. EOF bounds alone do not prove the span belongs to one member or that the tail is the actual member tail.
+- The sidecar parser here is simpler than the repository's canonical parser: `int(text, 0)` followed by decimal fallback may not handle every accepted syntax identically; it also overwrites duplicate offsets silently and does not check expected row count/uniqueness.
+- The sidecar is read into a dictionary without validating the full row census, offset ordering, overlap, or archive-bound semantics.
+- Scanning only the first 1 MiB can miss signatures later in a larger span. A positive signature hit is only raw-byte evidence and not proof of a decoded shader.
+- The hard-coded sample values and candidate spans should remain hypotheses. Never use them as extraction boundaries or decoder rules.
+- `probe_write_test` is zero bytes in the supplied output. Do not execute it. There is no evidence it is needed or should be committed.
+- These files are untracked in the user's Termux working tree; this static review does not establish their origin, and neither was fetched from PR20.
+
+### Next safe local validation
+The repository's canonical read-only audit scripts remain the source of truth. To inspect the local Python file safely, run syntax compilation only:
+```bash
+cd "$HOME/peanuts-native" || exit 1
+python -m py_compile la_noire_member_probe.py || exit 1
+```
+Do not execute `probe_write_test`. Do not execute the Python probe against the source archive until its five hardcoded spans have been cross-checked against canonical audit records and are explicitly treated as candidate ranges only. Keep the script untracked until it is refactored to use the canonical parser and labels all values as candidate spans. Preserve both local files for now; no deletion or staging is recommended.
+
+The provided terminal output did not include stdout from executing `la_noire_member_probe.py`; no header hashes, signature hits, or member validation result are claimed here. No decoder, extraction, codec, or gameplay/GLSLC success is established. PR20 remains open/draft/unmerged; no tracked PR code was changed by this review.

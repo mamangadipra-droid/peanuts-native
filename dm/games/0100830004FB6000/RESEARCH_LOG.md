@@ -3471,3 +3471,13 @@ This does not establish that the files do not exist elsewhere on shared Android 
 Do not fabricate a props archive path, copy/modify archive inputs, or run the upstream eager-writing unpacker. Continue to use the read-only preflight only after a genuine matching archive/sidecar pair is found. The previous 9/9 unit pass and the target archive's candidate table-walk rejection remain the only validated results.
 
 PR #20 remains open/draft/unmerged. Original dump, archives, sidecars, main APK, Persona 5 Strikers, release-title list, and known-good profiles remain unchanged.
+
+## 139. Second props control search returned no paths (2026-12-10)
+
+The user repeated the search under both `$HOME` and `$HOME/storage/downloads` for `props.big.nx` and `props.big.nx.offsets.txt`. The terminal returned to the prompt without printing any paths.
+
+Thus the known-good `props.big.nx` control pair is not currently discoverable under those two searched roots. This is a local file availability/path issue; it does not invalidate the upstream report that `props.big.nx` was tested by LANoireNX, and it does not validate the candidate convention against the user's local file.
+
+Next step: use the previously inventoried L.A. Noire ROMFS root and inspect its bounded top-level contents / manifest and the existing archive offset sidecar names. Determine whether the ROMFS copy includes `props.big.nx` or a differently named archive. Do not assume the archived file is present merely because an archive family appears in a previous scan log. If no local control pair exists, defer the positive control instead of substituting an unverified archive.
+
+The existing 9/9 preflight unit pass and the target `populated.bd.big.nx` candidate-record-walk rejection remain recorded. No archive was extracted, copied, or modified. PR #20 remains open/draft/unmerged; unrelated game profiles and main APK remain untouched.

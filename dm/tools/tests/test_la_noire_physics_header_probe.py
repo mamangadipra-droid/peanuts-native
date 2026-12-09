@@ -245,7 +245,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 MODULE.inspect(archive, sidecar, [0], 0x200)
             rendered = output.getvalue()
-            self.assertIn("SECONDARY_MARKER_AT_REL_0x2c\\tHDAT", rendered)
+            self.assertIn("SECONDARY_MARKER_AT_REL_0x2c\tHDAT", rendered)
             self.assertIn("ASCII_SUBSTRING_DATA\\t[]", rendered)
             self.assertIn("ASCII_SUBSTRING_HDAT\\t['0x2c']", rendered)
 

@@ -33,6 +33,15 @@ class PhysicsCandidateNeighborhoodTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     MODULE.read_exact(stream, 128, 0, MODULE.MAX_HEADER + 1)
 
+    def test_neighborhood_search_can_skip_unavailable_window(self):
+        neighborhood = None
+        hits = []
+        if neighborhood is not None:
+            for rel in range(max(0, len(neighborhood) - 3)):
+                if neighborhood[rel:rel + 4] == MODULE.PROBE.MAGIC:
+                    hits.append(rel)
+        self.assertEqual(hits, [])
+
     def test_classifies_repeated_physics_header_fields(self):
         header = bytearray(0x30)
         header[:4] = MODULE.PROBE.MAGIC

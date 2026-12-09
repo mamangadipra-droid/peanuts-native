@@ -55,3 +55,14 @@ that the archive is corrupt.
 All L.A. Noire work remains in PR #20. The original archives, sidecars, main
 APK, Persona 5 Strikers profile/assets, release-title list, and known-good
 profiles remain unchanged.
+
+## Latest user-run controls (2026-12-10)
+
+The user ran the current preflight against both original ROMFS control pairs with `--require-all-matches`:
+
+- `cases.big.nx`: 73/73 offsets match; 0 invalid payload ranges, 0 overlaps, 0 table intersections; archive SHA-256 `e8117b08a230ad1fcbe02b3c51e6305654786f3cabd32b62eace0b5e217a64a6`; sidecar SHA-256 `da2e0466f4a2e5169f9384c4256b820747965f45b33a1f12294055cabe605fba`.
+- `props.big.nx`: 5,606/5,606 offsets match; 0 invalid payload ranges, 0 overlaps, 0 table intersections; archive SHA-256 `b595141ac41dc33d99979803f09fb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`; sidecar SHA-256 `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+
+Both were read-only metadata preflights with no extraction/decompression. See research log §144 for report hashes and details. This validates the candidate outer table convention only on these two controls; it does not validate codec/decompression or apply to `populated.bd.big.nx`.
+
+Next milestone: metadata-only `TrmV1Reader` with synthetic tests and immutable manifest output. `PtmV7Reader` remains separate.

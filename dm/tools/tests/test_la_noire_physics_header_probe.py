@@ -104,6 +104,16 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
         )
         self.assertEqual(candidate.end, 0x40)
         self.assertLessEqual(candidate.end, len(data))
+    def test_probe_cli_rejects_header_size_above_hard_cap(self):
+        import subprocess
+        import sys
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "unused.big.nx", "--sidecar",
+             "unused.offsets.txt", "--offset", "0", "--header-size", "0x10001"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--header-size must be between 0x80 and 0x10000", result.stderr)
     def test_physics_sample_selector_is_evenly_spaced_and_suffix_filtered(self):
         rows = {
             0: ("a/one.physics.chunk.nx", 1),

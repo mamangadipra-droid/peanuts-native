@@ -262,10 +262,10 @@ def main() -> int:
             all_values.extend(values)
             summary = summarize_pointer_values(values)
             print(
-                f"STATS_BLOCK\\t{i}\\tcount={summary['count']}"
-                f"\\tunique={summary['unique']}\\tduplicates={summary['duplicates']}"
-                f"\\tmin={summary['min']}\\tmax={summary['max']}"
-                f"\\tadjacent_equal={summary['adjacent_equal']}"
+                f"STATS_BLOCK\t{i}\tcount={summary['count']}"
+                f"\tunique={summary['unique']}\tduplicates={summary['duplicates']}"
+                f"\tmin={summary['min']}\tmax={summary['max']}"
+                f"\tadjacent_equal={summary['adjacent_equal']}"
             )
             print(f"  TOP_VALUES={summary['top_values']}")
             print(f"  MOD16={summary['modulo_16']}")
@@ -274,9 +274,9 @@ def main() -> int:
             print(f"  ADJACENT_DELTAS={summary['adjacent_deltas']}")
         summary = summarize_pointer_values(all_values)
         print(
-            f"STATS_ALL\\tcount={summary['count']}\\tunique={summary['unique']}"
-            f"\\tduplicates={summary['duplicates']}\\tmin={summary['min']}"
-            f"\\tmax={summary['max']}\\tadjacent_equal={summary['adjacent_equal']}"
+            f"STATS_ALL\tcount={summary['count']}\tunique={summary['unique']}"
+            f"\tduplicates={summary['duplicates']}\tmin={summary['min']}"
+            f"\tmax={summary['max']}\tadjacent_equal={summary['adjacent_equal']}"
         )
         print(f"  TOP_VALUES={summary['top_values']}")
         print(f"  MOD16={summary['modulo_16']}")

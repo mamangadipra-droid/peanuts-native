@@ -1044,3 +1044,18 @@ Candidate sizes remain unvalidated. For line 5336 TAG0 size 0x7b9cc and DATA siz
 The common header layout does not establish whether HDAT is compressed, a different section flavor, or merely another payload tag. No decoder or extraction is justified by this evidence. The user's 30 local unit tests passed; GitHub Actions had no run/status for the then-current PR head, so CI was not established.
 
 A small diagnostic improvement adds an explicit exact-field label SECONDARY_MARKER_AT_REL_0x2c to the read-only probe and tests the HDAT/DATA substring overlap so future reports cannot mistake overlapping matches for two independent tags. Continue with bounded byte comparisons only; no archive or sidecar writes.
+
+## 46. Marker probe regression suite verified (2026-12-09)
+
+The user pulled commit `56fac044fc85cee56e6c2585775ff65785f790b7` and ran the exact-marker unit suite plus the complete bounded physics suite in Termux. Results:
+
+- Header probe module: 15 tests, OK.
+- Complete physics suite: 32 tests, OK.
+- Latest local branch log: `56fac044` (`Assert exact HDAT field without substring scan coupling`).
+- Working tree still shows exactly the two previously known untracked user files: `la_noire_member_probe.py` and `probe_write_test`; both remain untouched.
+
+The exact secondary marker diagnostic is now verified by tests. The four observed archive headers retain the same marker-field position +0x2c, with HDAT in sidecar line 5337 and DATA in the other three comparison samples. This is a header classification only; no codec semantics or payload decompression has been established.
+
+Next safe experiment: read a small fixed window immediately after the observed DATA/HDAT marker fields, using the existing archive offsets and no writes, then compare byte prefixes / entropy-neutral signatures / short SHA-256 values for the four known rows. The candidate section sizes are still outside the header window and are NOT validated boundaries, so do not seek using them or infer payload starts from them. Establish payload start only from the proven fixed header layout (after the known 0x30-byte header prefix) and constrain each read to a small fixed count that stays within archive EOF. No extraction, decompression, shader decoding, APK changes, or main/P5S profile changes.
+
+PR20 stays Open / Draft / Unmerged. The user-visible local test pass is not GitHub Actions CI; Actions workflow runs and commit statuses must be checked separately.

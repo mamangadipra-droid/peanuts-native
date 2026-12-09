@@ -19,8 +19,8 @@ SAMPLE_RE = re.compile(
     r"\s+tag=(\d+)\s+count=(\d+)\s+table_bytes=(\d+)"
     r"\s+candidate_end=(0x[0-9a-fA-F]+)\s+status=(\S+)$"
 )
-VALUES_RE = re.compile(r"^\s+VALUES_U32_LE_LITERAL_ONLY\s+\[(.*)\]\s*$")
-HASH_RE = re.compile(r"^\s+TABLE_SHA256\s+([0-9a-f]{64})\s*$")
+VALUES_RE = re.compile(r"^[\t ]+VALUES_U32_LE_LITERAL_ONLY[\t ]+\[(.*)\][\t ]*$")
+HASH_RE = re.compile(r"^[\t ]+TABLE_SHA256[\t ]+([0-9a-f]{64})[\t ]*$")
 
 
 class ReportError(ValueError):

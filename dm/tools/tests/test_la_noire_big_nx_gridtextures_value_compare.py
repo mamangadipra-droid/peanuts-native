@@ -69,6 +69,38 @@ class GridtexturesValueCompareTests(unittest.TestCase):
         self.assertEqual(parsed[0]["ordinal"], 335)
         self.assertEqual(parsed[0]["values"], [1241843510, 1562482091])
 
+
+    def test_parses_exact_validation_probe_record_spacing(self):
+        report = "\n".join([
+            "LA_NOIRE_GRIDTEXTURES_DISJOINT_VALIDATION_READ_ONLY",
+            "ARCHIVE_BYTES\t8472138912",
+            "SIDECAR_ROWS\t7722",
+            "GRIDTEXTURES_TOTAL\t349",
+            "VALIDATION_COHORT_ROWS\t70",
+            "PRIOR_HOLDOUT_ROWS\t70",
+            "VALIDATION_PARTITION\tfamily_ordinal_mod_5_eq_0",
+            "PRIOR_HOLDOUT_PARTITION\tfamily_ordinal_mod_5_eq_1",
+            "VALIDATION_TAGS\t{4: 70}",
+            "SELECTED_SAMPLES\t1",
+            "MAX_TABLE_BYTES\t4096",
+            "READ_STATUS\t{'READ_EXACT': 1}",
+            "SAMPLE\tfamily_ordinal=335\tline=6634\toffset=0x1b534ce50\ttag=4\tcount=2\ttable_bytes=8\tcandidate_end=0x1b534ce5c\tstatus=READ_EXACT",
+            " MEMBER\tintermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
+            " TABLE_SHA256\t4c3e66d1d5e12f9164d99a3b11b8149a45acfb59fd63369d0531a7f0889f3606",
+            " VALUES_U32_LE_LITERAL_ONLY\t[1241843510, 1562482091]",
+            "LIMITATION\tCandidate table end is not a physical member boundary.",
+            "LIMITATION\tValues remain literal integers; never followed as pointers or offsets.",
+            "LIMITATION\tNo decoding, decompression, extraction, or source writes.",
+            "DONE_READ_ONLY",
+            "",
+        ])
+        parsed = self.parse(report)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["ordinal"], 335)
+        self.assertEqual(parsed[0]["member"], "intermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx")
+        self.assertEqual(parsed[0]["values"], [1241843510, 1562482091])
+        self.assertEqual(parsed[0]["sha256"], "4c3e66d1d5e12f9164d99a3b11b8149a45acfb59fd63369d0531a7f0889f3606")
+
     def test_pairwise_intersections_and_presence(self):
         samples = [self.sample(0, [1, 2, 2, 3]), self.sample(1, [2, 3, 4])]
         parsed = self.parse(build_report(samples))

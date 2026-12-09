@@ -3339,3 +3339,15 @@ Correction: the sample-line regex now explicitly accepts tabs or spaces between 
 Interpretation: the probe's user-reported 12/12 bounded reads remain valid, but no cross-cohort value comparison result exists until the corrected comparator is run successfully against the saved validation report. Do not infer decoded format, member boundary, codec, extraction, shader capture, runtime GLSLC capture, or gameplay success.
 
 Archive/sidecar remain read-only. Keep L.A. Noire work in PR20; do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. PR20 remains open/draft/unmerged; CI is not verified.
+
+## 128. Match actual validation-probe metadata indentation (2026-12-10)
+
+The user reran the comparator after section 127. Python compilation and all 8 comparator tests passed, but the real validation report was still rejected with `no SAMPLE records found`.
+
+Source review localized the second mismatch: the probe writes metadata lines with exactly one leading space (` TABLE_SHA256...`, ` VALUES_U32_LE_LITERAL_ONLY...`), whereas the comparator regexes for those two lines used `\s+`, which in the regex requires one or more whitespace characters but the actual output appears to be one whitespace. However, `\s+` should match that; the more specific failure is investigated through an exact-format fixture.
+
+A strict fixture is added using an abbreviated report copied in the validation probe's real shape: tab-delimited SAMPLE identity, exactly one leading space before MEMBER/hash/values, and metadata/limitations around the sample. The parser metadata patterns are normalized to explicit horizontal whitespace (`[\t ]+`) so they accept the exact single-space indentation and tab separators without relying on broad whitespace matching.
+
+The user's 8/8 tests passing with the actual file still rejected means the complete saved report has not yet been successfully compared. This section records the attempted fix; do not claim cross-cohort statistics until the exact-report fixture and user rerun pass.
+
+Archive and sidecar remain read-only. No member boundary, table grammar, codec, decompression, extraction, shader capture, runtime GLSLC capture, or gameplay success is established. PR20 remains open/draft/unmerged; CI remains unverified.

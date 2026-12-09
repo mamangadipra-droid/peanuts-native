@@ -3103,3 +3103,39 @@ All output labels preserve candidate status. The code does not claim these are p
 Added fixture tests for deterministic holdout/disjointness, invalid partition rejection, complete/incomplete candidate table windows, EOF crossing, and separate PTM family predicates. These new tests have not yet been run in Termux or CI.
 
 Next: user pulls PR20; runs py_compile and the focused tests; then runs the two bounded modes against the original archive and sidecar, saving outputs under `$HOME/la-noire-work`. Preserve the untracked local `la_noire_member_probe.py` and zero-byte `probe_write_test`; neither is staged or overwritten. PR20 remains open/draft/unmerged. No decoder, extraction, or gameplay/GLSLC success is claimed.
+
+
+## 120. User-run gridtextures holdout and stratified PTM results (2026-12-10)
+
+The user pulled PR20 commit `f62277f09b4010ca7eea5a1947910e60d87b6c1b`, ran `py_compile`, all six focused fixture tests, and the new read-only probe against the original archive/sidecar. The shell reached `HOLDOUT_AUDIT_FINISHED`; all commands returned success.
+
+### Verification
+- `python -m py_compile scripts/la_noire_big_nx_holdout_probe.py dm/tools/tests/test_la_noire_big_nx_holdout_probe.py` succeeded.
+- `python -m unittest dm.tools.tests.test_la_noire_big_nx_holdout_probe -v`: 6 tests passed.
+- Archive report completed through `DONE_READ_ONLY` for both modes.
+
+### Gridtextures holdout (70 rows)
+- Archive size: 8,472,138,912 bytes; sidecar rows: 7,722; gridtextures population: 349.
+- Deterministic split: 279 training-context rows and 70 holdout rows (family ordinal modulo 5 equals 1).
+- All 70 holdout rows had little-endian candidate tag value 4: `TAG_U16_LE_COUNTS {4: 70}`.
+- Candidate count u16 values were varied; the most common values in the output were 2 (3 rows), 373 (3), 364 (3), and 363 (2), followed by several one/two-count values.
+- Only **5/70** candidate counted arrays fit wholly within the fixed 0x100-byte prefix window. Reported candidate table-end positions were 8 (1), 12 (3), and 36 (1).
+- The other 65 rows have a candidate table end beyond the 256-byte prefix window; the script deliberately did not follow values or read a larger window.
+
+### Correct interpretation
+The tag candidate (`u16_le == 4`) is consistent across this deterministic holdout sample, but the earlier simplistic counted-array interpretation (u16 count followed immediately by count*4 bytes) is **not validated by the 256-byte window** for 65/70 holdout members. This is not proof the other 65 are invalid: the table could extend beyond the sample window, the field interpretation could be incomplete, or other framing may be involved. Do not call 5/70 a format pass rate, member validity rate, or decoder success. Do not expand read windows or follow candidate integers until a separately justified bounded plan exists.
+
+### PTM prefix survey
+Five quantile samples were read from each family:
+- graphics_pvscell: 3,760 total; 5 samples (sidecar lines 1, 1985, 3969, 5846, 7722).
+- scenecell: 1,472 total; 5 samples (sidecar lines 26, 2279, 4246, 6010, 7715).
+- All 10/10 sampled windows begin with bytes `70 74 4d 23` (`ptM#`) at offset zero.
+- Each sample had a distinct reported SHA-256 for its 256-byte prefix (the values are retained in the user-provided report).
+
+### Interpretation and next work
+- There is now reproducible evidence that the sampled graphics_pvscell and scenecell prefixes share `ptM#` across five deterministic quantiles each. This establishes a common sampled prefix only, not that both families share a full grammar, sizes, nesting rules, or codecs.
+- Gridtextures tag candidate consistency is strong in the 70-row holdout, but the candidate count/table layout is unresolved because 65 candidate ends extend beyond the 0x100 sample. The next discriminating step is not a blind larger read. First inspect the existing full 16-sample pattern-compare report and compare its tag/count fields with the holdout findings; then design stratified bounded follow-up windows using candidate counts and explicit max-byte caps, without following any array values as offsets.
+- PTM next step: compare fixed 0x100 prefix fields across the 10 samples, preserving hashes and sidecar identities, to determine which bytes are constant, count-like, or variable. Keep field labels hypothetical.
+- No archive writes, decompression, extraction, codec identification, member-boundary proof, decoder, shader extraction, runtime GLSLC, or gameplay success occurred.
+- The user's untracked local `la_noire_member_probe.py` and zero-byte `probe_write_test` remain separate and must not be staged or executed.
+- PR20 remains open/draft/unmerged. Main APK, Persona 5 Strikers, release titles, and known-good profiles remain untouched.

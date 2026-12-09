@@ -3638,3 +3638,30 @@ A source review found that the implementation's original module/class/report lab
 The follow-up commit preserves the same bounded metadata-only logic and test coverage, with updated names. Before real-archive use, the user should pull that commit, run py_compile + the 9 focused tests, and then perform metadata-only inspect runs on cases and props into separate JSON report paths. Keep populated.bd on its separate PTM v7 path; do not pass it to this reader as a forced test.
 
 PR20 stays open/draft/unmerged. Original archives/sidecars remain read-only; no extraction, decoding, decompression, shader capture, device Prepare, launch, or gameplay is claimed. Main APK, Persona 5 Strikers, known-good profiles and release-title list remain untouched.
+
+
+## 146. User-run real-archive metadata reader validation — cases + props (2026-12-10)
+
+The user ran the renamed metadata-only candidate 0x14 footer-table reader against both original ROMFS archives and their matching sidecars. Both commands completed with `DONE_METADATA_ONLY` and wrote reports to the isolated output folder `$HOME/la-noire-community-reader-check/`.
+
+### cases.big.nx
+- Archive size: 33,092,598 bytes; SHA-256: `e8117b08a230ad1fcbe02b3c51e6305654786f3cabd32b62eace0b5e217a64a6`.
+- Sidecar SHA-256: `da2e0466f4a2e5169f9384c4256b820747965f45b33a1f12294055cabe605fba`.
+- Reader parsed all 73 records with 0x14 record size. Candidate table start 33,091,138; end-exclusive 33,092,590; trailer start 33,092,594; trailer distance 1,472.
+- Previewed 12 rows only; all records passed parser checks before the report was written. The displayed rows have raw_size=0.
+
+### props.big.nx
+- Archive size: 490,363,732 bytes; SHA-256: `b595141ac41dc33d99979803f09fb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`.
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+- Reader parsed all 5,606 records with 0x14 record size. Candidate table start 490,251,612; end-exclusive 490,363,724; trailer start 490,363,728; trailer distance 112,132.
+- Previewed 12 rows only; all records passed parser checks before the report was written. The displayed rows retain nonzero raw_size values as a distinct field alongside packed_size.
+
+### Interpretation
+This is successful user-run metadata-only parsing of two real archive/sidecar pairs, and it confirms the candidate outer-table interpretation against all 73 and 5,606 sidecar entries respectively. Parser checks include sidecar-offset agreement, bounded packed extents, no payload overlaps, and no payload intersection with the candidate table. The JSON output is explicitly marked `METADATA_ONLY_READ_ONLY_NO_DECOMPRESSION_NO_EXTRACTION`.
+
+It does not identify codecs, prove decompressed output, settle raw_size semantics beyond retaining the field, establish nested chunkpack framing, validate shader extraction, or apply to `populated.bd.big.nx` (PTM v7). It does not establish GLSLC runtime capture, Prepare, launch, or gameplay.
+
+### Next bounded investigation
+Prioritize a small read-only payload sample from `props.big.nx` with nonzero raw_size. Record exact archive offset, packed_size, raw_size, bounded raw bytes, and payload SHA-256; seek independent framing/codec evidence before implementing decompression. Keep `cases.big.nx` as the zero-raw_size comparison cohort. Do not bulk-extract. Do not feed PTM v7 `populated.bd.big.nx` into this candidate 0x14 reader. Preserve all original archives and sidecars read-only.
+
+The user-run evidence was also recorded in PR20 comment #7569190526. PR20 remains draft/open/unmerged; main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched.

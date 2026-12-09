@@ -1824,3 +1824,25 @@ If either focused test module does not exist on the pulled branch, do not silent
 - Keep all work in PR20. Do not change `main`, the main APK, Persona 5 Strikers, or known-good game profiles.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No general BIG.NX decoder, member extent, codec, or gameplay/runtime GLSLC success is claimed.
+
+## 79. User-run outer-tail candidate coverage: physics/scenecell only (2026-12-10)
+
+User ran the four read-only regression modules on the 2026-12-10 branch head. Result: **11 tests passed**; `UNIT_TEST_EXIT=0`. The supplied input hashes match the previously recorded archive and sidecar:
+- `populated.bd.big.nx` SHA-256: `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- `populated.bd.big.nx.offsets.txt` SHA-256: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+
+The tail hypothesis scan (`TAIL_START=0x1f8f97a50`, `TAIL_BYTES=0x11a50`, candidate stride `0x14`) found the strongest correlation at field `0x0c`, alignment `0x00`, transform `units16`:
+- 3,613 candidate records matched 3,613 unique sidecar offsets, with no duplicate targets.
+- Matched offsets and matched sidecar lines are increasing.
+- All 2,141 physics rows and all 1,472 scenecell rows are covered.
+- None of the 3,760 graphics_pvscell rows nor the 349 gridtextures rows are covered.
+- The other tested alignment/field correlations are much weaker or have duplicate/non-monotone targets.
+
+The candidate-index coverage tool independently reports:
+- `RECORD_STRIDE 0x14`, `OFFSET_FIELD 0xc`, `TRANSFORM units16`, `ALIGNMENT 0`.
+- `RECORDS_SCANNED 3613`, `COVERED_ROWS 3613`, `UNIQUE_TARGETS 3613`.
+- `UNCOVERED_ROWS 4109`: graphics_pvscell 3,760 and gridtextures 349.
+
+**Interpretation / limits:** this is strong evidence that one tail-table candidate describes an index segment for the physics and scenecell sidecar families. It is not the complete archive index: the graphics_pvscell and gridtextures families remain unaccounted for. It does not identify member lengths, physical end boundaries, compression codecs, or extraction rules. The correlation cannot yet be promoted to a complete BIG.NX parser or decoder.
+
+**Next investigation:** compare the 4,109 uncovered graphics_pvscell/gridtextures rows against the archive's remaining metadata/index structures, without assuming their parent `.env.chunkpack.nx` labels are resolvable physical containers. Keep all probes read-only. Continue to avoid using the Switch-specific EOF table validator as a schema assumption for this archive.

@@ -3625,3 +3625,16 @@ This validates outer table/offset/bounds consistency only. It does NOT identify 
 
 Original archives and sidecars remain read-only. PR20 stays draft/open/unmerged. Main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched. No decoder, decompression, extraction, shader discovery, GLSLC capture, or gameplay success is claimed.
 
+
+
+## 145. Metadata-only reader tests pass; correct candidate-format naming (2026-12-10)
+
+The user pulled PR20 head `0184d6265c16275a0067e7623e36587290a42aee`, successfully compiled the reader and test module, and ran all nine focused unit tests. Result: `Ran 9 tests ... OK`.
+
+The suite covers valid record parsing and raw_size preservation, sidecar mismatch, out-of-bounds payload, duplicate and unsorted offsets, payload overlap, table crossing the trailer boundary, out-of-archive sidecar offsets, and row-cap rejection. This is synthetic-fixture evidence only; no real archive was parsed by this new reader yet.
+
+A source review found that the implementation's original module/class/report labels called the candidate footer table `trM# v1`. That is too strong: the 0x14 footer/table convention is supported by the cases and props preflight reports, while cases has a different header signature from props. The parser does not inspect/validate the header signature. The implementation is therefore being renamed and described as a LANoireNX-style candidate 0x14 footer-table reader; header family/version, codec, decompression, extraction, and PTM v7 compatibility remain unclaimed.
+
+The follow-up commit preserves the same bounded metadata-only logic and test coverage, with updated names. Before real-archive use, the user should pull that commit, run py_compile + the 9 focused tests, and then perform metadata-only inspect runs on cases and props into separate JSON report paths. Keep populated.bd on its separate PTM v7 path; do not pass it to this reader as a forced test.
+
+PR20 stays open/draft/unmerged. Original archives/sidecars remain read-only; no extraction, decoding, decompression, shader capture, device Prepare, launch, or gameplay is claimed. Main APK, Persona 5 Strikers, known-good profiles and release-title list remain untouched.

@@ -438,3 +438,29 @@ Use the existing bounded sampler to obtain small 256-byte prefixes for represent
 4. one `graphics.pvscell.chunk.nx` child.
 
 For each sample, record its sidecar line, absolute offset, parent string, member path, marker and first 64 bytes. These are bounded prefixes only. Compare whether the named parent is metadata context only or whether the raw bytes at child offsets carry direct member magic. Never infer child lengths from gaps or use the rejected candidate tail-table formula.
+
+
+## 21. Bounded BIG.NX member-prefix comparison (2026-12-09)
+
+The user supplied output from `scripts/la_noire_big_nx_member_sample.py` for four sidecar rows in the extracted `populated.bd.big.nx`. Each sample was read-only and limited to 256 bytes at the sidecar offset.
+
+| Sidecar line | Absolute offset | Sidecar container | Member path | First 32 bytes |
+|---|---:|---|---|---|
+| 2 | `0x237c80` | empty | `intermediate/chunks/populated/physics/001a/ffd7.physics.chunk.nx` | `03 c5 51 f1 78 81 02 00 00 00 00 00 00 00 00 00 00 02 81 78 54 41 47 30 40 00 00 10 53 44 4b 56` |
+| 4236 | `0x113882b30` | `intermediate/chunks/populated/scenecells/fff1/000c.chunkpack.nx` | `intermediate/chunks/populated/scenecell/088be14bffffbfa1.chunk.nx` | `70 74 4d 23 07 00 00 00 f0 01 00 00 d4 00 02 00 02 00 04 00 4a 00 02 00 02 00 0e 00 12 00 22 00` |
+| 1212 | `0x536da760` | `intermediate/chunks/populated/scenecells/0005/fffa.chunkpack.nx` | `intermediate/chunks/populated/scenecell/4b8c93ab000f0088.chunk.nx` | `70 74 4d 23 07 00 00 00 10 06 00 00 a9 02 02 00 02 00 04 00 6a 00 02 00 02 00 0e 00 12 00 22 00` |
+| 30 | `0x13ee480` | `intermediate/chunks/populated/graphics2/001a/ffdb_1.env.chunkpack.nx` | `intermediate/chunks/populated/graphics2/001a/ffdb/1fdbf01a.graphics.pvscell.chunk.nx` | `70 74 4d 23 07 00 00 00 90 06 00 00 d6 01 02 00 02 00 04 00 08 00 02 00 d2 00 0c 00 0c 00 0c 00` |
+
+### Direct observations
+
+- Three sampled member starts (lines 4236, 1212 and 30) begin with bytes `70 74 4d 23` (ASCII `ptM#`) followed by version field `07 00 00 00`. This is consistent with the previously accepted PTM v7 sample family.
+- The physics sample (line 2) begins with `03 c5 51 f1`, not the PTM magic. Its following bytes are recorded above, but this prefix alone does not identify its complete format or codec.
+- The two scenecell samples are children listed under different named `.chunkpack.nx` containers; the graphics sample is listed under a named `.env.chunkpack.nx` container. At the sampled child offsets, the bytes begin directly with PTM magic rather than a visible outer-container signature.
+- This does **not** show that the parent container is absent, that the sidecar child offsets/lengths are fully validated, or that the child payloads are complete or uncompressed. The 256-byte windows establish only the bytes observed at those indexed offsets.
+- The user's follow-up `xxd` display attempt did not run because `xxd` is not installed in Termux. No additional bytes beyond the sampler's reported FIRST_32 field have been asserted here. The missing utility did not invalidate the four bounded samples; no installation is required for the conclusions above.
+
+### Current discriminator and limits
+
+The samples strengthen the working hypothesis that the sidecar points to nested member payload starts for at least these three PTM v7 members, while the physics family has a distinct leading signature. They do not establish the BIG.NX outer directory format, parent/child framing, child lengths, compression state, or a general PTM decoding rule.
+
+Keep the production splitter and PTM inspector unchanged. Do not infer member sizes from neighboring offsets or apply the rejected trailer-table formula. Next safe work is a read-only inventory of the actual archive and parent/child byte regions using corroborated offsets and independently validated boundaries; preserve the archive and sidecar unchanged. For readable hex output in Termux, Python's built-in `bytes.hex()` can replace the unavailable `xxd`, but only when more byte context is specifically needed.

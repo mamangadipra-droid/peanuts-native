@@ -3716,3 +3716,37 @@ This additive implementation follows the preservation-first rule in §147. No va
 
 ### Next user-side validation
 Run py_compile and the five focused tests. Then choose only up to four `props.big.nx` indexes from already parsed manifest rows with nonzero raw_size (for example the first few records, which the user's metadata report displayed). Use a fresh non-existing output directory. Sampling remains raw and bounded; do not attempt codec/decompression based on an unknown prefix.
+
+
+## 149. User-run sampler tests and initial props payload bytes (2026-12-10)
+
+The user pulled the sampler and its test module. User-reported results:
+- Python compilation passed.
+- Five focused synthetic unit tests passed.
+- `la_noire_big_nx_payload_sample.py` completed against the original `props.big.nx` + its matching sidecar in `READ_ONLY_BOUNDED_RAW_SAMPLES_NO_DECOMPRESSION_NO_EXTRACTION` mode.
+- Sampled record indexes 0, 1, 2, 3; exactly 256 bytes per sample; total 1,024 bytes (within 4,096-byte global cap).
+- Output is in the new user-local folder `$HOME/la-noire-payload-samples-01`, with `sample-report.json` and four `member-*.sample.bin` files. The command refused any existing output directory, and this run completed normally.
+
+Source archive identity:
+- `props.big.nx` size 490,363,732 bytes; SHA-256 `b595141ac41dc33d99979803f09fb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`.
+- Sidecar SHA-256 `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+- Candidate outer table: 5,606 rows; record size 0x14; candidate table [490,251,612, 490,363,724), trailer start 490,363,728.
+
+### Bounded sample inventory
+
+| Index | Archive offset | packed_size | raw_size | Bytes read | Sample SHA-256 |
+|---:|---:|---:|---:|---:|---|
+| 0 | 0 | 8,144 | 28,672 | 256 | `7cc95ad955cab4e9216438158f249ca526a3fecaa4a3d4f0c86a6b9c575c5056` |
+| 1 | 36,816 | 3,120 | 238,592 | 256 | `592a0d9b0da26e8a16a8b36cafb0c75483b7168092fdd2264b3a3e5e2eddd8e9` |
+| 2 | 278,528 | 8,128 | 28,672 | 256 | `a5fbc9bb98af22f10d0c8c1aff1d02bcb538688ccfde4abe4df88eb639d0dc8a` |
+| 3 | 315,328 | 6,192 | 182,272 | 256 | `922053d963083ed652dcb139859d02609a8b5afe999280b717997b8fe24c4845` |
+
+The report captured exact prefix hex and printable-ASCII previews. The common `trM#` prefix at archive offset zero is known outer archive header evidence, not proof of a payload codec. Repeated byte patterns appear in the small prefixes, but no codec/container grammar has been independently identified.
+
+This stage validates the bounded sample acquisition, not decompression or extraction. No original archive/sidecar was modified, no bulk extraction occurred, and the existing sample directory should remain preserved.
+
+### Next step
+
+Analyze the already-created 4 × 256-byte samples before expanding the sample set. Any codec identification must be supported by independent format documentation or a reference implementation plus reproducible framing checks. Keep unknown formats unsupported rather than guessing. Retain all previous reports/samples; use a new output directory for every later sample batch.
+ 
+The user-run evidence was also recorded in PR20 comment #7569294712. Preservation-first policy in §147 remains mandatory. PR20 stays open/draft/unmerged; main APK, Persona 5 Strikers, release-title list and known-good profiles stay unchanged.

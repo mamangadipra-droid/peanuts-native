@@ -2273,3 +2273,27 @@ The user ran the bounded 0x100-byte post-table inspection on the two 4 KiB gridt
 
 ### Next read-only experiment
 Generate side-by-side raw byte, little-endian u16, and big-endian u16 views for the first 0x60 bytes after each table end. Also print the candidate small-integer sequence and its sorted values separately. Keep the analysis bounded to these two samples and avoid assigning field semantics until the same offsets/patterns are confirmed across a broader set of gridtextures members.
+
+## 89. User-run raw-byte and dual-endian gridtextures comparison (2026-12-10)
+
+The user supplied a bounded 0x60-byte raw/LE16/BE16 view from each of the two 4 KiB gridtextures samples. This is a user-run Termux observation, not CI.
+
+### COUNT_11 (table end 0x30)
+- Raw bytes at 0x30 begin `00 dc 00 00 0b 00 00 00 0b 00 05 00 00 1e 00 00`.
+- LE16 interpretation includes 11 at offsets 0x34 and 0x38, then repeated values 30, 22, 12, 14, and 20 at offsets 0x3c–0x60 when interpreted as BE16 pairs `00 1e`, `00 16`, `00 0c`, `00 0e`, `00 14`.
+- The compact sequence at 0x64–0x78 is consistently small under LE16: `2,9,7,10,4,5,6,8,0,1,3`; the same bytes interpreted as BE16 are 256x those values (except zero).
+- Bytes at 0x7a onward include `00 01 02 03 00 04 04 04 04 02 00 00...`, showing additional compact byte-oriented-looking structure; no schema is assigned.
+
+### COUNT_32 (table end 0x84)
+- Raw bytes begin `00 20 02 00 20 00 00 00 20 00 07 00 00 0c 00 00`.
+- Repeated pairs `00 0c`, `00 1e`, `00 16`, `00 10`, `00 0a`, `00 14`, and `00 0e` appear in the initial post-table region. These produce small values 12, 30, 22, 16, 10, 20, and 14 under BE16, while the compact sequence beginning at 0xc8 is small under LE16.
+- The sequence at 0xc8–0xe2 begins `31,7,28,6,17,4,8,9,18,10,14,30,11,0` under LE16 and continues beyond the 0x60-byte comparison window in the earlier dump. No semantics are assigned.
+
+### Interpretation and limits
+- The dual-endian comparison demonstrates that a single global 16-bit byte order should not be assumed for every apparent field: some byte pairs are numerically compact under BE16, while the small-integer sequences are compact under LE16. This may reflect mixed-width/byte-oriented fields, packed structures, or an incorrect assumed field alignment; the evidence does not yet distinguish these possibilities.
+- Preserve raw bytes as the primary evidence. Do not label the BE16 values as dimensions or the LE16 sequences as indices/remaps without corroboration from more members and independent structural checks.
+- The earlier u32 view is only a regrouping of the same bytes and is not independent evidence.
+- No member boundaries, complete payload length, codec, texture dimensions, topology, decode, extraction, or runtime behavior have been established. The pvscell cross-family control remains excluded.
+
+### Next read-only experiment
+For a broader but still bounded comparison, select several additional gridtextures rows with varied table counts. For each, print raw bytes and both endian views for the first 0x60 bytes after the candidate table, plus the candidate sequence's sorted values and uniqueness count. Compare patterns by relative offset and count; do not infer member extents from adjacent sidecar offsets.

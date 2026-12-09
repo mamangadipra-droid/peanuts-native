@@ -361,3 +361,30 @@ python scripts/la_noire_ptm_structure_report.py \\
   "$HOME/la-noire-member-samples/ptm-line-33-64k.bin" \\
   --tail-u16 4 --main-bytes 16
 ```
+
+
+## 19. User validation of PTM structural cursor reporter (2026-12-09)
+
+The user pulled PR20 HEAD `610017ba02d6c78b0b962833fc0619d5d26d7fdf` in Termux and ran the new tests and structural report.
+
+### Test result
+- `python -m unittest -v dm.tools.tests.test_la_noire_ptm_structure_report`: **5 tests passed**.
+
+### Five-sample structural report
+The reporter ran successfully on accepted samples 26, 29, 30, 32 and 33, each 65,536 bytes, version 7:
+
+| Line | Block cursor summary | Main prefix |
+|---|---|---|
+| 26 | B0 count 723 at 0x0c, entries 0x0e–0x5b4, type-1 footer at 0x5b4; B1 count 82 at 0x5b8, entries 0x5ba–0x65e, 2-byte alignment 0x65e–0x660 | `01 05 00 00 00 00 00 00 50 00 00 00 00 00 00 00` |
+| 29 | B0 count 85 at 0x0c, entries 0x0e–0xb8, type-1 footer at 0xb8; B1 count 48 at 0xbc, entries 0xbe–0x11e, 2-byte alignment 0x11e–0x120 | `01 03 00 00 00 00 00 00 50 00 00 00 00 00 00 00` |
+| 30 | B0 count 470, entries 0x0e–0x3ba, 2-byte alignment, type-1 footer at 0x3bc; B1 count 354, entries 0x3c2–0x686, 2-byte alignment, type-0 footer at 0x688; B2 count 0 at 0x68c, empty entry range 0x68e–0x68e, 2-byte alignment to 0x690 | `01 05 00 00 00 00 00 00 50 00 00 00 00 00 00 00` |
+| 32 | B0 count 214, entries 0x0e–0x1ba, 2-byte alignment, type-1 footer at 0x1bc; B1 count 155, entries 0x1c2–0x2f8, type-0 footer at 0x2f8; B2 count 0 at 0x2fc, empty entry range 0x2fe–0x2fe, 2-byte alignment to 0x300 | `01 04 00 00 00 00 00 00 50 00 00 00 00 00 00 00` |
+| 33 | B0 count 253, entries 0x0e–0x208, type-1 footer at 0x208; B1 count 169, entries 0x20e–0x360, terminal with no alignment | `01 04 00 00 00 00 00 00 50 00 00 00 00 00 00 00` |
+
+All reported footer and alignment byte ranges matched the tool's current cursor arithmetic. Lines30/32 have zero-count terminal blocks after type-0 footer values. Lines26/29/33 end in non-empty terminal blocks. These remain observations consistent with the existing inspector's model, not an independently established PTM specification.
+
+### Next project priority: BIG.NX container coverage
+
+The PTM cursor report and its synthetic regression now have user-side verification. Further PTM semantic interpretation is deferred until new independent raw evidence appears. The practical Prepare blocker is now the large BIG.NX/member coverage gap: the current splitter scans raw bytes only and does not decode the outer BIG.NX/nested chunkpack/member structure; the device log reported 11 affected large archives and no `base/glslc_capture` outputs.
+
+Next safe task is to audit the existing 7,722-row `populated.bd.big.nx.offsets.txt` independently of the incorrect candidate trailer-table formula: summarize outer-container grouping, member path categories, offset order and child-member counts, then select a small number of representative parent/child prefix samples with the existing bounded sampler. Do not label any candidate word as member length or offset until corroborated. Preserve original archive, sidecar and checkpoints.

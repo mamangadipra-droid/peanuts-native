@@ -2475,3 +2475,50 @@ These are fixture-level tests over synthetic bytes. They validate the tested par
 
 ### Next gate
 Proceed to the existing whole-tail candidate record and span audits in read-only mode. Compare candidate packed extents across all sidecar families, and require independent confirmation of actual payload boundaries before implementing extraction or decompression. Preserve the special L.A. Noire APK isolation and keep PR20 open/draft until the decoder and runtime evidence gates are met.
+
+
+## 99. User-run whole-tail correlation and candidate-span audit (2026-12-10)
+
+The user supplied the complete visible output from:
+- `scripts/la_noire_big_nx_tail_record_hypothesis.py` with `--show 5 --show-nonmatches 3`
+- `scripts/la_noire_big_nx_span_audit.py` with `--samples 12`
+
+Both commands completed in the user's Termux session after fast-forwarding from `d589ab3c` to the then-current PR head `2abbbf26`. This is user-run archive evidence, not a GitHub Actions run.
+
+### Whole-tail record correlation
+
+The archive size was 8,472,138,912 bytes; the sidecar parser accepted 7,722 rows. The candidate tail begins at `0x1f8f97a50` and spans `0x11a50` (72,272) bytes.
+
+The strongest record hypothesis was:
+- stride `0x14`, alignment `0x00`;
+- field `+0x0c`, interpreted only as a candidate value in 16-byte units;
+- 3,613/3,613 records matched distinct sidecar offsets, with zero duplicate targets;
+- matched target offsets and sidecar line numbers were strictly monotonic;
+- family coverage was exactly physics 2,141/2,141 and scenecell 1,472/1,472, with graphics_pvscell 0/3,760 and gridtextures 0/349.
+- 1,741 consecutive matched sidecar line transitions were reported.
+
+Several other alignment/field views are shifted interpretations of the same 0x14-byte stream and must not be counted as independent corroboration. The displayed absolute-value candidates produced only 55 hits/54 unique targets with non-monotonic line order; they are materially weaker.
+
+This is a strong index-to-tail correlation for physics and scenecell records. It does not identify a complete table schema, nor explain the 4,109 sidecar rows in graphics_pvscell and gridtextures.
+
+### Candidate span audit
+
+With the same `+0x0c * 16` target hypothesis and word4 treated as a candidate span:
+- 3,613 records matched, 3,613 unique targets;
+- all 3,613 candidate ranges were within archive bounds;
+- 255 candidate ends equaled the next globally sorted sidecar offset;
+- 3,358 had positive gaps; none had negative gaps;
+- gap range was 0..6,168,576 bytes.
+- category split: physics 2,141 records (255 exact-next, 1,886 positive gaps); scenecell 1,472 records (0 exact-next, 1,472 positive gaps).
+
+Representative physics records show near-adjacency gaps of 504, 0, 28, 8, 8, 1,444, 396, 4 bytes, while representative scenecell gaps include 278,608, 33,680, and 61,728 bytes. The candidate spans are bounded, but span end agreement is not consistent across categories. The first physics payload edge samples visibly include a `TAG0` string and Havok-like marker bytes; sampled scenecell payloads begin with `ptM#` bytes. These raw signatures are observations, not a complete decoder or codec identification.
+
+### Interpretation and limitations
+
+The 3,613 matches strongly support that the tail contains a 0x14-stride index-like record stream for the physics and scenecell populations, with a +0x0c value that maps to their sidecar offsets in 16-byte units. The word4 value is a candidate extent, but the span audit does not justify treating it as the full member length: most spans do not end at the next sidecar offset, and scenecell spans systematically leave positive gaps. The sidecar offsets may interleave different logical data or point to nested objects; the supplied output does not prove which.
+
+Do not extract by candidate word4 yet. Do not infer compressed length, uncompressed length, codec, or full BIG.NX layout from this audit. The 3,760 graphics_pvscell and 349 gridtextures records remain unrepresented by the strongest tail correlation. Preserve all source files read-only.
+
+### Next engineering gate
+
+Investigate the other two sidecar families independently. Identify whether their candidate offsets appear in another tail/table region or are referenced through another structure. For physics/scenecell, compare candidate word4 ends with the next offset within the same family, with neighboring records in tail order, and with the observed payload signatures; explicitly test whether gaps correspond to aligned padding or separate subobjects. Use bounded read-only samples and synthetic fixtures before any extractor changes. PR #20 remains open/draft; no decoder, extraction, gameplay, or GLSLC runtime success is claimed.

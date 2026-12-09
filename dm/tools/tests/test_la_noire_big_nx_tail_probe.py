@@ -80,6 +80,9 @@ class RecordProfileTests(unittest.TestCase):
         self.assertIn("values = [r[1][index] for r in records]", source)
         self.assertIn("MATCH_TARGETS_STRICTLY_INCREASING", source)
         self.assertIn("DUPLICATE_MATCHES", source)
+        self.assertIn("WORD4_ARCHIVE_BOUNDED", source)
+        self.assertIn("WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET", source)
+        self.assertIn("span_categories", source)
 
 
 if __name__ == "__main__":

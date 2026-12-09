@@ -3073,3 +3073,14 @@ python -m py_compile la_noire_member_probe.py || exit 1
 Do not execute `probe_write_test`. Do not execute the Python probe against the source archive until its five hardcoded spans have been cross-checked against canonical audit records and are explicitly treated as candidate ranges only. Keep the script untracked until it is refactored to use the canonical parser and labels all values as candidate spans. Preserve both local files for now; no deletion or staging is recommended.
 
 The provided terminal output did not include stdout from executing `la_noire_member_probe.py`; no header hashes, signature hits, or member validation result are claimed here. No decoder, extraction, codec, or gameplay/GLSLC success is established. PR20 remains open/draft/unmerged; no tracked PR code was changed by this review.
+
+
+## 118. User confirms PR20 head synchronization and local probe remains untracked (2026-12-10)
+
+The user reran Git status after pulling commit `305c57ebbf59acec11dcbc2330ab6d9b4d5f10ff`:
+- `git log -1` shows `305c57eb (HEAD -> research/la-noire-android-hook-validation, origin/research/la-noire-android-hook-validation) Record static review of local BIG.NX member probe`.
+- `git status --short --branch` shows only two untracked local files: `?? la_noire_member_probe.py` and `?? probe_write_test`.
+- `git rev-parse HEAD` returns the exact full SHA `305c57ebbf59acec11dcbc2330ab6d9b4d5f10ff`.
+Conclusion: local branch is synchronized with origin and there are no tracked modifications/staged changes in the supplied status output. The two untracked files remain local and were not added to PR20.
+
+PR20 remains the only L.A. Noire workstream and remains open/draft/unmerged. Keep both untracked files untouched until their purpose/provenance is resolved; never run the zero-byte `probe_write_test`. Do not use `git add .` or `git clean -fd`. The user previously reported `python -m py_compile la_noire_member_probe.py` passed; this is syntax-only and does not validate its hardcoded candidate spans as member lengths. No decoder, member extraction, codec, runtime GLSLC, or gameplay success is established.

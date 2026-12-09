@@ -1,3 +1,146 @@
+# PR20 MASTER HANDOFF / EVIDENCE INDEX
+Updated: 2026-12-10
+Canonical workstream: PR #20 — L.A. Noire Android experimental bring-up
+Repository: mamangadipra-droid/peanuts-native
+Branch: `research/la-noire-android-hook-validation`
+Canonical detailed log: `dm/games/0100830004FB6000/RESEARCH_LOG.md`
+
+This index is a navigation and decision record. The numbered sections below preserve detailed investigations and source/test history. Do not replace them with this summary.
+
+## 1. Non-negotiable project decisions
+
+1. **PR20 is the only L.A. Noire workstream.** Consolidate follow-up work here; do not create more parallel PRs for the same research.
+2. Keep PR20 open and draft while evidence gates remain unresolved. Do not merge to `main` merely because packaging or source tests pass.
+3. Keep the L.A. Noire experimental APK isolated. Do not merge it into the main APK until on-device Prepare, launch, and gameplay are demonstrated.
+4. Preserve Persona 5 Strikers in the main APK. Do not change its profile/assets or any known-good game profile.
+5. Do not modify `main`, release-title lists, production APK metadata, or compatibility claims as part of this research.
+6. Keep the source archive, sidecar, user dump, checkpoint/resume data, and original files read-only. Put reports and any future derived data in separate output directories.
+7. Never claim a BIG.NX decoder, complete shader extraction, GLSLC runtime fix, successful device Prepare, launch, or gameplay unless the corresponding evidence is actually available.
+8. Separate local Termux results supplied by the user from GitHub Actions CI results. Do not present one as the other.
+
+## 2. Repository / build / APK state recorded to date
+
+- Main research profile: `dm/games/0100830004FB6000`.
+- PR20 title: L.A. Noire Android — unified GLSLC, shader split and bring-up.
+- Earlier CI build recorded in PR description: workflow run `48110682696`, commit `ab87fcc04871f2780dc3f4ee79e50f5483c45a62`; it assembled an experimental debug APK, verified package-map/hash consistency and APK v2 signature, and uploaded artifact `la-noire-experimental-debug-apk` (artifact ID `16189554463`, 27,021,537 bytes; stated expiry 2026-12-22).
+- That artifact/build evidence is **not** proof of on-device Prepare, game launch, gameplay, or successful L.A. Noire GLSLC runtime capture.
+- PR description records that the device Prepare report showed only six shaders from ExeFS main and an empty `base/glslc_capture` directory. End-to-end GLSLC capture remains unverified.
+- Shader BINs previously added to the research profile: `vs_final.bin` (5,662,464 bytes), `ps_final.bin` (16,845,552 bytes), `vs_main.bin` (26,160 bytes), `ps_main.bin` (26,160 bytes). Historical parsing of `out.wad.nx` reported 1,985 SHM records, 1,985 program paths, 1,985 shader paths, and 2,442 unique paths. This is package/source inventory evidence; it does not establish valid live capture or gameplay.
+- Earlier shader split outputs included map/facts/pairs/PSO-pairs TSV files. Preserve provenance and matching ROMFS/ExeFS input identity when regenerating or asserting coverage.
+
+## 3. Canonical archive inputs and integrity metadata
+
+User-provided Termux paths:
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+```
+
+Previously reported metadata:
+- Archive size: **8,472,138,912 bytes**.
+- Archive SHA-256: `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar size: **1,068,058 bytes**.
+- Sidecar SHA-256: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Parsed sidecar rows: **7,722**; unique offsets: **7,722**; duplicate offsets: **0**; prior summary reported no unparsed nonempty lines.
+- The archive was uploaded as six pieces and rejoined/extracted by the user. Earlier joined ZIP SHA-256: `80a2f9ce90465daec1bd15257a0c68cf899fb2b24dd3f20ffc90ba3172758ac9`.
+- Sidecar paths are textual member/container metadata. They must not be mistaken for a proven physical index or byte-boundary map.
+
+## 4. Findings ledger — confirmed observations vs unresolved hypotheses
+
+### 4.1 Sidecar families and ordering
+The 7,722 direct path suffixes split into:
+- graphics_pvscell: **3,760**
+- physics: **2,141**
+- generic_chunk: **1,821**
+- gridtextures: **349**
+The family-order audit found **4,735 contiguous family runs** and all 12 directed family transitions. Families are strongly interleaved in sidecar order; do not model the sidecar as four contiguous family blocks. Text order does not prove physical archive order.
+
+### 4.2 Sidecar relationship audit
+- 7,722 unique member paths and 7,722 unique offsets.
+- 2,490 rows have blank container metadata; 5,232 have nonblank container metadata.
+- 2,955 unique parent/container path strings.
+- All 5,232 nonblank parent strings have chunkpack suffixes.
+- No repeated member path values, no repeated parent-child pairs, and no container path string also appearing as a member path in this audit.
+- These are string/path facts only. They do not prove that a named parent is physically present as a contiguous container, nor establish parent-child byte extents.
+
+### 4.3 Partial tail-record correlation — physics and scenecell only
+- Candidate tail begins at `0x1f8f97a50`, candidate tail length `0x11a50`.
+- Strongest observed relation: stride `0x14`, candidate u32 field offset `0x0c`, alignment `0`, transform `units16`.
+- 3,613 records map to 3,613 unique sidecar offsets; no duplicate targets; increasing offsets and sidecar line order.
+- Coverage: physics 2,141/2,141; scenecell 1,472/1,472; graphics_pvscell 0/3,760; gridtextures 0/349.
+- This is a partial family correlation, not a complete outer index. No field semantics, member lengths, extents, codec, or extraction rules have been proven.
+- The same formula was rejected by explicit context audits for graphics2 and gridtextures. Do not force it onto those families.
+- Null-control result was zero observed hits for graphics2 and gridtextures with `empirical_p_ge=1.0`; that means zero was not surprising under the reported null distributions. It is not positive evidence for the formula.
+
+### 4.4 Gridtextures internal counted-array hypothesis
+- Earlier all-349 survey reported that all 349 entries fit the candidate pattern: u16 first field `4`, u16 count, followed by `count * u32_le` values, with candidate end `4 + count*4` inside the fixed sampled window.
+- Arrays were strictly increasing with no duplicates in that survey.
+- **Value semantics remain unknown.** Do not call the values offsets, pointers, sizes, lengths, or table references.
+- Fixed 0x1000 member windows and 0x80 post-table windows produced 345 unique post-window SHA-256 hashes and 328 unique 16-byte prefixes across 349 entries.
+- All-349 4-byte sequence census and cross-member frequency statistics were descriptive only. Repeated sequences did not by themselves identify a common field or schema.
+- Post-table test regression history is in Sections 69–78 and PR comments. A helper bounds-check issue was found; a fixture offset assertion was corrected (synthetic table end at byte 12, not byte 8); the user later reported all six focused tests passing. Those tests validate the helper's synthetic behavior, not archive member extents or a decoder.
+
+### 4.5 Bounded graphics PVScell / physics header survey (Section 82)
+- 8/8 selected graphics PVScell samples show `ptM#` at relative offset 0; first bytes `70 74 4d 23`.
+- The sample windows are fixed `0x100` bytes each. Field semantics, sizes, member boundaries, internal table grammar, and codec are not established.
+- 8 physics samples show prefix `03 c5 51 f1`; `TAG0` at `0x14`, `SDKV` at `0x1c`, and `DATA` around `0x2c`; some samples show `HDAT` / `XDAT` around `0x2b`.
+- Physics and graphics samples show different family signatures; do not generalize one family parser to another.
+- 24/24 graphics2 parent strings were not exact member-path rows in the sidecar. This rejects simple exact path lookup only, not physical nesting.
+- Gridtextures parent probe says no child rows with parent text; it does not provide gridtextures header evidence.
+- Direct class survey for `env` and `chunkpack` returned `AVAILABLE=0`: these are not direct suffix member classes in this survey. This does not prove parent containers are absent.
+
+### 4.6 Rejected assumptions / prior command corrections
+- The Switch-specific `la_noire_big_nx_table_validate.py` assumed a 0x14-style EOF table layout and rejected this archive because its candidate table appears outside the archive. Do not use that schema as the populated BIG.NX decoder. Rejection does not prove archive corruption or sidecar invalidity.
+- `la_noire_big_nx_class_header_survey.py` max `--samples` is 8; values 12/16 fail argument validation.
+- Its accepted class selectors are `generic_chunk`, `graphics_pvscell`, `physics`, `env`, `chunkpack`; gridtextures is not a direct supported selector.
+- `la_noire_big_nx_parent_member_probe.py --family` choices are `graphics2` and `gridtextures`; `graphics_pvscell` is invalid.
+- Treat invocation errors as errors, not zero-hit survey results.
+
+## 5. Tests and verification evidence recorded from user runs
+
+- Focused tail-record / candidate-index audit batch: **11 tests passed**.
+- Family-record reconciliation / context audit / null audit / sidecar family-order batch: **13 tests passed**.
+- Gridtextures post-table helper focused tests: after bounds/fixture corrections, user reported **6 tests passed**.
+- These are user-run Termux outputs, not CI runs. They support regression properties of the specific research scripts, not complete archive parsing or runtime gameplay.
+- GitHub Actions experimental APK build from 2026-12-08 is a separate CI event (run `48110682696` on commit `ab87fcc...`) and its scope is limited to artifact assembly, package consistency, and signature verification.
+
+## 6. Current open engineering gates — do not skip
+
+1. Inspect current branch source and tests for `la_noire_big_nx_gridtextures_pattern_compare.py` and `la_noire_big_nx_family_prefix_sample.py`; verify exact CLI flags and test paths before giving commands.
+2. Run the dedicated gridtextures pattern comparison / prefix survey against the unchanged archive and sidecar; add a disjoint holdout sample to avoid selecting and testing on the same observations.
+3. Extend graphics PVScell fixed-prefix survey across a broader deterministic sample, preferably stratified across sidecar lines/offsets and different parent path strings. Do not exceed script limits.
+4. Investigate source/provenance of sidecar/container metadata, and discover independent physical framing evidence for `.env.chunkpack.nx` / nested `.graphics.pvscell.chunk.nx`.
+5. Establish the complete outer index independently: valid table bounds, record grammar, field semantics, and full family reconciliation. Do not rely solely on correlations or sidecar next-offset gaps.
+6. Establish physical member start/end/size and non-overlap using validated framing. Do not treat the next sidecar offset as member end.
+7. Identify codec only after exact framing and packed/raw sizes are independently grounded.
+8. Implement staged tools: read-only outer index validator first; bounded member reader next; codec-specific decoder only after evidence and malformed-input tests.
+9. Extract candidate shaders only into isolated directories after boundaries/codec are proven. Keep archive, sidecar, resume files, checkpoints and prior outputs untouched.
+10. Regenerate and validate shader maps/packages from matching ROMFS + ExeFS inputs with hashes and provenance.
+11. Test the experimental APK on device: Prepare, launch, menu, gameplay, runtime GLSLC capture output. Capture logs and concrete generated shader files. Do not infer success from source tests or APK build.
+12. Only when those gates pass should release integration be considered. Until then, leave PR20 draft and do not merge to main.
+
+## 7. Current status at audit time (2026-12-10)
+
+- PR #20: OPEN, DRAFT, UNMERGED; current head before this master-index update was `db679289df72ae5621b61307f1273e55d0b4e58d`.
+- GitHub reports `mergeable=false`; this is not interpreted as a specific conflict cause without further branch/status diagnostics.
+- The PR contains 716 commits and 131 changed files at the audit snapshot.
+- Latest detailed research entry is Section 82.
+- No complete populated BIG.NX decoder, complete shader extraction from this BIG.NX, successful on-device Prepare/gameplay, or end-to-end GLSLC capture is established by the evidence summarized here.
+
+## 8. Operational rule for future handoffs
+
+Every new user-run command/output must be recorded with:
+- date and exact command/script/test module;
+- exact input archive/sidecar identity or hashes if available;
+- actual stdout/stderr and exit status (preserve failures as failures);
+- observed result separated from interpretation;
+- known limitations and what the result does **not** prove;
+- next discriminating experiment and output path.
+
+Update this master index only when a new result changes a decision, state, or next gate. Put detailed per-experiment records in the numbered research sections, and append a PR comment summarizing the commit. Never rewrite historical entries to make a failed test appear successful.
+
+---
+
 # L.A. Noire research log — current status and evidence ledger
 
 Title ID: `0100830004FB6000` (Nintendo Switch NSP)

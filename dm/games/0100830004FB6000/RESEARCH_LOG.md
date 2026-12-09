@@ -464,3 +464,28 @@ The user supplied output from `scripts/la_noire_big_nx_member_sample.py` for fou
 The samples strengthen the working hypothesis that the sidecar points to nested member payload starts for at least these three PTM v7 members, while the physics family has a distinct leading signature. They do not establish the BIG.NX outer directory format, parent/child framing, child lengths, compression state, or a general PTM decoding rule.
 
 Keep the production splitter and PTM inspector unchanged. Do not infer member sizes from neighboring offsets or apply the rejected trailer-table formula. Next safe work is a read-only inventory of the actual archive and parent/child byte regions using corroborated offsets and independently validated boundaries; preserve the archive and sidecar unchanged. For readable hex output in Termux, Python's built-in `bytes.hex()` can replace the unavailable `xxd`, but only when more byte context is specifically needed.
+
+## 22. Read-only BIG.NX prefix samples: physics, scenecell, and graphics (2026-12-09)
+
+The user ran `scripts/la_noire_big_nx_member_sample.py` on four sidecar rows from the extracted `populated.bd.big.nx`. Each read is bounded to 256 bytes at the recorded sidecar offset; the sampler itself reported the offset, parent/container field, member path, and first 32 bytes.
+
+| Sidecar line | Offset | Container field | Member path | First 32 bytes |
+|---|---:|---|---|---|
+| 2 | `0x237c80` | empty | `intermediate/chunks/populated/physics/001a/ffd7.physics.chunk.nx` | `03 c5 51 f1 78 81 02 00 00 00 00 00 00 00 00 00 00 02 81 78 54 41 47 30 40 00 00 10 53 44 4b 56` |
+| 4236 | `0x113882b30` | `intermediate/chunks/populated/scenecells/fff1/000c.chunkpack.nx` | `intermediate/chunks/populated/scenecell/088be14bffffbfa1.chunk.nx` | `70 74 4d 23 07 00 00 00 f0 01 00 00 d4 00 02 00 02 00 04 00 4a 00 02 00 02 00 0e 00 12 00 22 00` |
+| 1212 | `0x536da760` | `intermediate/chunks/populated/scenecells/0005/fffa.chunkpack.nx` | `intermediate/chunks/populated/scenecell/4b8c93ab000f0088.chunk.nx` | `70 74 4d 23 07 00 00 00 10 06 00 00 a9 02 02 00 02 00 04 00 6a 00 02 00 02 00 0e 00 12 00 22 00` |
+| 30 | `0x13ee480` | `intermediate/chunks/populated/graphics2/001a/ffdb_1.env.chunkpack.nx` | `intermediate/chunks/populated/graphics2/001a/ffdb/1fdbf01a.graphics.pvscell.chunk.nx` | `70 74 4d 23 07 00 00 00 90 06 00 00 d6 01 02 00 02 00 04 00 08 00 02 00 d2 00 0c 00 0c 00 0c 00` |
+
+### Direct observations
+
+- Lines 4236 and 1212 (both named scenecell children) and line 30 (a graphics PVSCELL child) begin with ASCII `ptM#` (`70 74 4d 23`) followed by a little-endian version field `07 00 00 00`. These prefixes match the previously accepted PTM v7 sample family.
+- Line 2, a physics child with an empty sidecar container field, begins `03 c5 51 f1`, not PTM magic. This is a distinct observed signature; the prefix alone does not identify its complete format, codec, or container.
+- At these three named child offsets, the sampled bytes begin directly with PTM magic; no visible outer-container marker precedes PTM within the 256-byte sample start.
+- The sampler reports only a 256-byte bounded prefix. It does not validate member completeness, length, compression state, parent-child framing, or the BIG.NX directory format. Empty container text in the sidecar is not proof that a parent is absent.
+- The follow-up attempt to print the samples with `xxd` did not execute because that utility is not installed in the user's Termux environment. This does not invalidate the sampler output; no additional bytes beyond the reported first 32 are claimed.
+
+### Implication and next safe step
+
+The evidence strengthens a narrow working hypothesis: at least these three sidecar-indexed child offsets land at the start of PTM v7 payloads, while the sampled physics family has a different leading signature. It is not yet a validated general BIG.NX/chunkpack decoder. Keep `shader_split.py`, the production PTM inspector, and all archive/sidecar/checkpoint inputs unchanged. Do not infer lengths from adjacent offsets or revive the rejected trailer-table formula.
+
+Next engineering step is a read-only, bounded byte-context comparison around these corroborated offsets and any independently verified container boundaries. Extend the parser only after a framing rule is supported by multiple samples and synthetic boundary tests.

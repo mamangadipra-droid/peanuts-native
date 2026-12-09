@@ -1347,3 +1347,13 @@ The user synced branch `research/la-noire-android-hook-validation` from commit `
 - Also investigate whether graphics PVScell rows have a different physical organization (e.g., parent chunkpack records) using independently observed byte-level evidence. Sidecar parent path strings alone do not prove containment.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No archive or sidecar was modified. No extraction, decompression, member-boundary validation, or codec identification occurred. Main APK, Persona 5 Strikers, main branch, and known-good profiles remain untouched.
+## 61. Candidate null-audit runtime fixes from Termux report (2026-12-10)
+
+The user pulled the initial null-audit implementation and encountered two implementation defects before any valid archive-level conclusion:
+- The unit test resolved the script as `dm/scripts/...` because `parents[2]` was used; the repository script is at root `scripts/...`. The test now resolves from `parents[3]`.
+- `null_distribution()` compared null counts with an undefined `observed` name. The function now accepts the observed full-window hit count explicitly, and the call site passes `observed["hits"]`.
+- The graphics2 run also correctly exposed a modeling issue: choosing a 3,760-offset target set cannot be sampled without replacement from the much smaller set of distinct values produced by one candidate formula. The null design must not require a random target subset larger than that candidate-value universe. This is fixed separately by defining the control over target membership against the formula's candidate stream, not by forcing a set-size sample.
+
+Important: neither archive null audit produced valid results in the failed run. The gridtextures traceback is a code error; the graphics2 AUDIT_REJECTED is a null-model design limitation. Do not treat either as evidence about archive structure.
+
+Regression tests were extended for explicit observed-hit handling and module-path resolution. PR20 remains OPEN / DRAFT / UNMERGED; no user data, archive, sidecar, production APK, main branch, or known-good profile was changed.

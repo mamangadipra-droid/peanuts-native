@@ -134,6 +134,12 @@ def select_physics_offsets(rows: dict[int, tuple[str, int]], count: int) -> list
     return [offsets[index] for index in indexes]
 
 
+def next_indexed_offset(rows: dict[int, tuple[str, int]], offset: int) -> int | None:
+    """Return the next indexed archive offset after offset, if any."""
+    candidates = [candidate for candidate in rows if candidate > offset]
+    return min(candidates) if candidates else None
+
+
 def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], header_size: int):
     size = archive.stat().st_size
     rows = parse_index(sidecar, size)
@@ -175,12 +181,29 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                     f"end=0x{section.end:x} within_header={section.end <= len(data)}"
                 )
             tag0 = next((item for item in sections if item.signature == b"TAG0"), None)
+            next_offset = next_indexed_offset(rows, off)
+            print(
+                f"NEXT_INDEXED_OFFSET\\t"
+                f"{'none' if next_offset is None else hex(next_offset)}"
+            )
             if tag0 is not None and len(data) >= 8:
                 outer_word = struct.unpack_from("<I", data, 4)[0]
                 print(
                     f"ROOT_SIZE_MINUS_U32_LE_REL_0x04"
                     f"\t0x{(tag0.size - outer_word) & 0xFFFFFFFF:08x}"
                 )
+            for section in sections:
+                section_end_absolute = off + section.end
+                print(
+                    f"SECTION_END_REL_{section.signature.decode('ascii')}\\t"
+                    f"{hex(section_end_absolute)}"
+                )
+                if next_offset is not None:
+                    delta = section.end - (next_offset - off)
+                    print(
+                        f"SECTION_TO_NEXT_INDEXED_DELTA_{section.signature.decode('ascii')}\\t"
+                        f"{delta:+d}"
+                    )
             sdkv = next((item for item in sections if item.signature == b"SDKV"), None)
             if sdkv is not None and sdkv.start + 16 <= len(data):
                 version = data[sdkv.start + 8:sdkv.start + 16]

@@ -47,6 +47,20 @@ class MemberSampleTests(unittest.TestCase):
             self.assertIn("SIDE_LINE\t9", result.stdout)
             self.assertIn("OFFSET\t0x8", result.stdout)
 
+    def test_load_rows_rejects_non_monotonic_offsets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive, sidecar, _ = self.make_inputs(root)
+            rows = sidecar.read_text(encoding="utf-8").splitlines()
+            # Keep every offset unique and in range while swapping two rows.
+            rows[8], rows[9] = rows[9], rows[8]
+            sidecar.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            output = root / "must-not-exist.bin"
+            result = self.run_sampler(archive, sidecar, output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("sidecar offsets must be strictly increasing", result.stderr)
+            self.assertFalse(output.exists())
+
     def test_cli_refuses_existing_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

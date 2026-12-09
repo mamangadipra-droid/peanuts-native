@@ -22,7 +22,8 @@ from typing import NamedTuple
 
 ROW = re.compile(
     r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*"
-    r"(?P<container>[^:]*?)\s*:\s*(?P<member>.+?)\s*$"
+    r"(?:(?P<container>[^:]*?)\s*:\s*)?"
+    r"(?P<member>.+?)\s*$"
 )
 MAGIC = bytes.fromhex("03 c5 51 f1")
 KNOWN_MARKERS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
@@ -52,22 +53,12 @@ def parse_index(path: pathlib.Path, archive_size: int):
         for line_no, line in enumerate(stream, 1):
             if not line.strip():
                 continue
-            match = ROW.match(line.rstrip("\n"))
+            match = ROW.match(line.rstrip("\r\n"))
             if not match:
-                # Accept the no-outer-container variant too.
-                simple = re.match(
-                    r"^\s*(0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(.+?)\s*$",
-                    line.rstrip("\n"),
-                )
-                if not simple:
-                    raise ProbeError(f"unparsed nonempty sidecar line {line_no}")
-                raw = simple.group(1)
-                off = int(raw, 16) if raw.lower().startswith("0x") else int(raw)
-                member = simple.group(2)
-            else:
-                raw = match.group("offset")
-                off = int(raw, 16) if raw.lower().startswith("0x") else int(raw)
-                member = match.group("member")
+                raise ProbeError(f"unparsed nonempty sidecar line {line_no}")
+            raw = match.group("offset")
+            off = int(raw, 16) if raw.lower().startswith("0x") else int(raw)
+            member = match.group("member")
             if not 0 <= off < archive_size:
                 raise ProbeError(f"sidecar offset out of bounds at line {line_no}: {off}")
             if off in rows:

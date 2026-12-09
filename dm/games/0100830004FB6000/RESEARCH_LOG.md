@@ -2794,3 +2794,48 @@ Added four fixture tests for exact byte capture, zero-length gaps, out-of-bounds
 ### Verification required
 
 The source edits are not yet verified by Termux or CI. Run `py_compile` and `python -m unittest dm.tools.tests.test_la_noire_big_nx_span_audit -v` before using the new flag. Then run against the original archive/sidecar with `--gap-samples --max-gap-bytes 0x100`. The largest scenecell gap will be rejected by the cap if it exceeds 0x100 bytes; this is intentional. Do not increase the cap without a specific bounded sampling plan. No padding, nested-object, member-length, codec, or decoder semantics are inferred.
+
+
+## 110. User-run gap-byte sampling results (2026-12-10)
+
+The user ran the required checks on the updated branch:
+`python -m py_compile scripts/la_noire_big_nx_span_audit.py` completed successfully, and `python -m unittest dm.tools.tests.test_la_noire_big_nx_span_audit -v` passed all 8 tests (including the four gap-sampling tests).
+
+The user then ran the read-only gap sampler against the original archive and sidecar with `--samples 0 --gap-samples --max-gap-bytes 0x100`. The report completed through `DONE_READ_ONLY`.
+
+### Aggregate confirmation
+
+- Archive size: 8,472,138,912 bytes; sidecar rows: 7,722.
+- Matched tail records and unique targets: 3,613 / 3,613.
+- Candidate spans archive-bounded: 3,613.
+- Gap population: 3,613; zero gaps: 255; positive gaps: 3,358; negative gaps: 0.
+- Gap range: 0..6,168,576 bytes.
+- Physics: 2,141 matches, with 255 zero gaps and 1,886 positive gaps.
+- Scenecell: 1,472 matches, all with positive gaps.
+- Highest-frequency gap sizes include 12 bytes (285), 4 bytes (277), 0 (255), and 8 bytes (251).
+
+### Direct bytes observed in bounded small gaps
+
+Four deterministic physics examples were read exactly:
+- 4-byte gap at sidecar line 61: `58 58 58 58`.
+- 8-byte gap at sidecar line 38: eight `58` bytes.
+- 12-byte gap at sidecar line 65: twelve `58` bytes.
+- 28-byte gap at sidecar line 34: twenty-eight `58` bytes.
+
+Thus all four inspected small-gap samples contain repeated byte `0x58` (ASCII `X`), not zero-filled bytes. This is a concrete observation for these four selected samples only; it does not establish a universal fill convention or prove the role/semantics of the bytes.
+
+### Large scenecell gap handling
+
+Two scenecell cases were selected:
+- 33,680-byte gap at sidecar line 54.
+- 6,168,576-byte gap at sidecar line 4112.
+
+Both were reported as `GAP_READ_ERROR=gap exceeds configured sample limit` under the 256-byte cap. No bytes from either large gap were read. The cap behaved as intended; no larger read was attempted.
+
+### Interpretation and next test
+
+The small physics samples are consistent with an `0x58` fill pattern in those exact gaps. More samples across different members and gap sizes are required before describing this as a general alignment/fill convention. The two large scenecell gaps remain unexplained and uninspected; do not infer padding, nested payloads, or a container boundary from their sizes alone. The 3,613-record tail correlation still covers physics/scenecell only, not graphics_pvscell/gridtextures.
+
+Next, extend the deterministic bounded sampler to select several examples per small gap class across distinct members (rather than one first-match sample), and separately inspect only a few bounded windows at the beginning of selected large scenecell gaps. Keep the original archive/sidecar read-only and retain a strict per-window cap. No member extraction, codec/decoder, runtime GLSLC capture, gameplay, or production APK success is established.
+
+User-run Termux verification is recorded separately from CI. As of this check, the queried PR-head workflow-runs collection and combined commit-status response contained no runs/status entries; CI is therefore unverified, not passed. PR #20 remains open/draft and unmerged.

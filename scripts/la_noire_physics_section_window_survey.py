@@ -47,7 +47,7 @@ def build_targets(member_offset: int, tag0_size: int):
         ("TAG0_HEADER", member_offset + 0x10),
         ("SDKV_HEADER", member_offset + 0x18),
         ("DATA_HEADER", member_offset + 0x28),
-        ("TAG0_CANDIDATE_END", member_offset + 0x10 + tag0_size),
+        ("TAG0_CANDIDATE_END_SAMPLE_POINT_NOT_BOUNDARY", member_offset + 0x10 + tag0_size),
     )
 
 

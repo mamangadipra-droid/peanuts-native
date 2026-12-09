@@ -121,27 +121,37 @@ class GridtexturesValueCompareTests(unittest.TestCase):
 
     def test_parses_literal_backslash_tab_report_from_termux(self):
         sample_values = [1241843510, 1562482091]
-        packed = b"".join(value.to_bytes(4, "little") for value in sample_values)
-        digest = hashlib.sha256(packed).hexdigest()
+        digest = hashlib.sha256(
+            b"".join(value.to_bytes(4, "little") for value in sample_values)
+        ).hexdigest()
+        escaped_tab = "\\\\" + "t"
         report = "\n".join([
             "LA_NOIRE_GRIDTEXTURES_DISJOINT_VALIDATION_READ_ONLY",
-            "ARCHIVE_BYTES" + "\\" * 3 + "t8472138912",
-            "SAMPLE" + "\\" * 3 + "tfamily_ordinal=335" + "\\" * 3 + "tline=6634" + "\\" * 3 + "toffset=0x1b534ce50" + "\\" * 3 + "ttag=4" + "\\" * 3 + "tcount=2" + "\\" * 3 + "ttable_bytes=8" + "\\" * 3 + "tcandidate_end=0x1b534ce5c" + "\\" * 3 + "tstatus=READ_EXACT",
-            "  MEMBER" + "\\" * 3 + "tintermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
-            "  TABLE_SHA256" + "\\" * 3 + "t" + digest,
-            "  VALUES_U32_LE_LITERAL_ONLY" + "\\" * 3 + "t[1241843510, 1562482091]",
-            "LIMITATION" + "\\" * 3 + "tNo decoding or extraction.",
+            "ARCHIVE_BYTES" + escaped_tab + "8472138912",
+            "SAMPLE" + escaped_tab + "family_ordinal=335" + escaped_tab
+            + "line=6634" + escaped_tab + "offset=0x1b534ce50" + escaped_tab
+            + "tag=4" + escaped_tab + "count=2" + escaped_tab
+            + "table_bytes=8" + escaped_tab + "candidate_end=0x1b534ce5c"
+            + escaped_tab + "status=READ_EXACT",
+            "  MEMBER" + escaped_tab
+            + "intermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
+            "  TABLE_SHA256" + escaped_tab + digest,
+            "  VALUES_U32_LE_LITERAL_ONLY" + escaped_tab + str(sample_values),
+            "LIMITATION" + escaped_tab + "No decoding or extraction.",
             "DONE_READ_ONLY",
             "",
         ])
+        self.assertIn(escaped_tab, report)
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "probe.txt"
             path.write_text(report, encoding="utf-8")
             raw = path.read_text(encoding="utf-8")
-            self.assertIn("\\\\\\\\t", raw)
+            self.assertIn(escaped_tab, raw)
             parsed = MODULE.parse_report(path)
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["ordinal"], 335)
+        self.assertEqual(parsed[0]["line"], 6634)
+        self.assertEqual(parsed[0]["offset"], 0x1b534ce50)
         self.assertEqual(parsed[0]["values"], sample_values)
         self.assertEqual(parsed[0]["sha256"], digest)
 

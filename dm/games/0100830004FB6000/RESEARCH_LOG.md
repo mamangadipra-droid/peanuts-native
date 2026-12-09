@@ -3399,3 +3399,11 @@ Correction: replace fixed-count string substitutions with a narrow regular expre
 The escaped-tab fixture is rewritten to construct literal backslashes explicitly, write the file, assert the raw text contains the escaped separator, and then verify the sample identity, literal values, and SHA-256. The test now checks the persisted fixture representation rather than relying on ambiguous raw-string escaping.
 
 Full comparison of the user's 12 validation samples remains pending. The archive and sidecar remain read-only. No member-boundary, format, codec, extraction, shader capture, runtime GLSLC, or gameplay conclusion is drawn.
+
+## 134. Make escaped-tab regression fixture deterministic (2026-12-10)
+
+The user's latest run after section 133 fails only in the new escaped-tab fixture assertion; 10 other comparator tests pass. The assertion expected a different number of literal backslashes than the fixture actually persisted. The production normalizer is not yet considered validated by this result.
+
+Correction: rebuild the fixture using an explicit `escaped_tab = "\\\\" + "t"` value and use that exact same value in the report fields and assertions. Persist the report to a temporary UTF-8 file, verify the escaped separator is present in the persisted text, then pass it to `parse_report` and assert identity, values, and SHA-256. This avoids ambiguous raw-string escaping and hard-coded slash counts in the assertion.
+
+No full validation-report comparison result is claimed. PR20 remains draft/open/unmerged; original archive and sidecar remain read-only.

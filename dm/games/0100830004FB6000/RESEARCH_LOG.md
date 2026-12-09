@@ -308,3 +308,37 @@ Their inspector layouts remain: preceding nonterminal block type `0x00000000`, f
 
 ### Next action
 Use a compact byte-level boundary table across accepted lines26/29/30/32/33: print (a) each declared terminal block's start/count/end from inspector, (b) the exact bytes from end-of-entry through main offset, (c) first 16 bytes at main. Do not use broad 16-bit loops as a substitute for parser cursor arithmetic. Keep parser unchanged.
+
+
+## 17. Full PTM inspector cursor reconciliation (2026-12-09)
+
+User supplied complete default inspector output for accepted PTM v7 samples 26, 29, 30, 32 and 33. This reconciles the declared block counts/cursors with the previously supplied final-entry byte windows.
+
+| Sample | Block 0 | Next/final block | Terminal form |
+|---|---|---|---|
+| Line26 | count 723, entries `0x0e`, end `0x5b4`, padding 0, type 1 | count 82, entries `0x5ba`, end `0x660`, padding 2 | non-empty final block |
+| Line29 | count 85, entries `0x0e`, end `0xb8`, padding 0, type 1 | count 48, entries `0xbe`, end `0x120`, padding 2 | non-empty final block |
+| Line30 | count 470, entries `0x0e`, end `0x3bc`, padding 2, type 1 | count 354, entries `0x3c2`, end `0x688`, padding 2, type 0; then count 0 at `0x68c`, entries cursor `0x68e`, end `0x690`, padding 2 | zero-entry final block |
+| Line32 | count 214, entries `0x0e`, end `0x1bc`, padding 2, type 1 | count 155, entries `0x1c2`, end `0x2f8`, padding 0, type 0; then count 0 at `0x2fc`, entries cursor `0x2fe`, end `0x300`, padding 2 | zero-entry final block |
+| Line33 | count 253, entries `0x0e`, end `0x208`, padding 0, type 1 | count 169, entries `0x20e`, end `0x360`, padding 0 | non-empty final block |
+
+### Confirmed cursor facts
+
+- The current inspector accepts three examples of a non-empty final block (lines 26, 29, 33) and two examples with an additional zero-count final block (lines 30, 32).
+- For lines 26 and 29, the last declared u16 entry ends at `0x65e` / `0x11e`; the inspector's alignment padding is 2 bytes up to main offset `0x660` / `0x120`.
+- For line33, the final declared entry ends exactly at main offset `0x360`, with no padding.
+- For lines30 and32, the zero-count final block is parsed at the main-boundary cursor; its entry cursor is two bytes before main, with 2-byte padding reaching main. The preceding type-0 footer and empty final count are separate parser elements; the zero bytes must not be collapsed into a generic padding span.
+- In lines30/32 the prior non-terminal blocks have explicit footer/type value `0x00000000`; the zero-count final block is marked terminal by reaching the declared main offset, not by a decoded semantic marker.
+- These facts describe the current inspector's bounded parse. They do not establish the PTM specification, target semantics, member boundaries or payload decoding.
+
+### Current conclusion
+
+The evidence now demonstrates two accepted terminal block shapes in the inspector:
+1. A non-empty last block whose entry end is at or within the declared main boundary, with optional 2-byte alignment.
+2. A zero-count terminal block following a type-0 footer, occupying the final cursor-to-main interval.
+
+Do not yet generalize this as a canonical PTM v7 grammar. Lines27/28 remain rejected alternate layouts and need separate treatment. No parser change has been made.
+
+### Next discriminator
+
+We now have five accepted PTM samples. The next useful step is not another broad dump: compare the complete small header/table slices (0x00 through main offset) of lines26/29/30/32/33 using a new read-only compact structural report that prints only parser cursor positions and raw footer/count/padding bytes. Validate its arithmetic with synthetic samples before using it to drive any change. Preserve the existing inspector unchanged until that comparison is understood.

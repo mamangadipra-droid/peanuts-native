@@ -20,24 +20,24 @@ class GridtexturesPostTableSurveyTests(unittest.TestCase):
 
     def test_incomplete_post_window_rejected(self):
         with self.assertRaisesRegex(ValueError, "incomplete"):
-            MODULE.summarize_post(b"\\x00" * 12, 8, 8)
+            MODULE.summarize_post(b"\x00" * 12, 8, 8)
 
     def test_negative_table_end_rejected(self):
         with self.assertRaisesRegex(ValueError, "nonnegative"):
-            MODULE.summarize_post(b"\\x00" * 32, -1, 8)
+            MODULE.summarize_post(b"\x00" * 32, -1, 8)
 
     def test_table_end_beyond_data_rejected(self):
         with self.assertRaisesRegex(ValueError, "beyond"):
-            MODULE.summarize_post(b"\\x00" * 12, 13, 4)
+            MODULE.summarize_post(b"\x00" * 12, 13, 4)
 
     def test_zero_or_negative_post_window_rejected(self):
         with self.assertRaisesRegex(ValueError, "positive"):
-            MODULE.summarize_post(b"\\x00" * 32, 8, 0)
+            MODULE.summarize_post(b"\x00" * 32, 8, 0)
         with self.assertRaisesRegex(ValueError, "positive"):
-            MODULE.summarize_post(b"\\x00" * 32, 8, -1)
+            MODULE.summarize_post(b"\x00" * 32, 8, -1)
 
     def test_hash_is_stable_for_identical_bytes(self):
-        data = b"\\x00" * 8 + b"ABCD" + b"\\x01" * 28
+        data = b"\x00" * 8 + b"ABCD" + b"\x01" * 28
         left = MODULE.summarize_post(data, 8, 16)
         right = MODULE.summarize_post(data, 8, 16)
         self.assertEqual(left["hash"], right["hash"])

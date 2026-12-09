@@ -3369,3 +3369,14 @@ The parser has been refactored to use explicit tab/space separators for each met
 The earlier exact-record fixture has been replaced with a full validation-probe-shaped block including the report header, census metadata, READ_STATUS summary, tab-separated SAMPLE line, two-space-indented MEMBER/hash/value rows, limitation lines, and DONE_READ_ONLY. It checks identity, member path, literal values, and hash.
 
 This is a parser compatibility correction only. The full saved report still requires a user-side rerun; no cross-cohort comparison statistics are yet accepted as evidence. Original archive and sidecar remain read-only. No member boundary, grammar, codec, decompression, extraction, shader capture, GLSLC runtime capture, or gameplay success is proven. PR20 remains open/draft/unmerged; CI status is not verified.
+
+## 131. Add input-report diagnostics before parsing (2026-12-10)
+
+The user reran the comparator after section 130. Python compilation and 9 unit tests passed, but the tool still returned `no SAMPLE records found`.
+
+Current source review confirms the compiled `SAMPLE_RE` pattern text is compatible with the validation probe's emitted sample line (`SAMPLE` + tab + `family_ordinal=...` + tab-separated fields). Therefore, avoid another unproven regex modification. Add pre-parse input diagnostics to the comparator: report path, file byte size, first lines, count of lines containing `SAMPLE` (at least, bounded to the preview), and repr-style sample-line excerpts. Missing/empty input files receive explicit errors.
+
+Also add a direct unit test against `MODULE.SAMPLE_RE` with the exact probe sample line. This distinguishes a parser regression from a wrong path, empty file, truncated report, or unexpected bytes/newline encoding in the user-side artifact.
+
+Next user run should inspect diagnostics. If path/size/header/sample-line excerpts show the wrong file or zero sample lines, regenerate the validation report with the validation probe before re-running the comparator. No comparison results are claimed at this stage.
+

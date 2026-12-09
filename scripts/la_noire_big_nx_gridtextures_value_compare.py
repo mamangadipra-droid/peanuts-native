@@ -205,7 +205,29 @@ def main(argv=None) -> int:
     if not 1 <= args.expect_samples <= 24:
         parser.error("--expect-samples must be 1..24")
     try:
-        samples = parse_report(args.report.expanduser())
+        report_path = args.report.expanduser()
+        if not report_path.is_file():
+            raise ReportError(f"report file does not exist: {report_path}")
+        report_size = report_path.stat().st_size
+        if report_size == 0:
+            raise ReportError("report file is empty")
+        with report_path.open("r", encoding="utf-8", errors="strict") as stream:
+            preview = []
+            sample_lines = []
+            for line_no, raw_line in enumerate(stream, 1):
+                line = raw_line.rstrip("\r\n")
+                if len(preview) < 8:
+                    preview.append(f"{line_no}: {line[:240]!r}")
+                if "SAMPLE" in line:
+                    sample_lines.append(f"{line_no}: {line[:320]!r}")
+                    if len(sample_lines) >= 5:
+                        break
+        print(f"INPUT_REPORT\t{report_path}")
+        print(f"INPUT_BYTES\t{report_size}")
+        print(f"INPUT_PREVIEW\t{preview}")
+        print(f"INPUT_SAMPLE_LINE_COUNT_AT_LEAST\t{len(sample_lines)}")
+        print(f"INPUT_SAMPLE_LINES\t{sample_lines}")
+        samples = parse_report(report_path)
         if len(samples) != args.expect_samples:
             raise ReportError(f"expected {args.expect_samples} samples, found {len(samples)}")
         result = render(samples, compare_samples(samples))

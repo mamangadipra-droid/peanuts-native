@@ -103,6 +103,22 @@ class GridtexturesValueCompareTests(unittest.TestCase):
         self.assertEqual(parsed[0]["values"], [1241843510, 1562482091])
         self.assertEqual(parsed[0]["sha256"], "4c3e66d1d5e12f9164d99a3b11b8149a45acfb59fd63369d0531a7f0889f3606")
 
+
+    def test_sample_parser_accepts_the_actual_probe_line(self):
+        import re
+
+        line = (
+            "SAMPLE\tfamily_ordinal=335\tline=6634\toffset=0x1b534ce50"
+            "\ttag=4\tcount=2\ttable_bytes=8\tcandidate_end=0x1b534ce5c"
+            "\tstatus=READ_EXACT"
+        )
+        match = MODULE.SAMPLE_RE.match(line)
+        self.assertIsNotNone(match)
+        self.assertEqual(match.groups(), (
+            "335", "6634", "0x1b534ce50", "4", "2", "8",
+            "0x1b534ce5c", "READ_EXACT",
+        ))
+
     def test_pairwise_intersections_and_presence(self):
         samples = [self.sample(0, [1, 2, 2, 3]), self.sample(1, [2, 3, 4])]
         parsed = self.parse(build_report(samples))

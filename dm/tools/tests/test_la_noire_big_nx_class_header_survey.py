@@ -52,7 +52,7 @@ class ClassHeaderSurveyTests(unittest.TestCase):
         data = b"xxTAG0yyTAG0" + bytes.fromhex("03c551f1")
         found = MODULE.signature_positions(data)
         self.assertEqual(found["TAG0"], [2, 8])
-        self.assertEqual(found["03c551f1"], [10])
+        self.assertEqual(found["03c551f1"], [12])
 
     def test_cli_reads_fixed_windows_only_and_reports_done(self):
         import contextlib

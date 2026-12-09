@@ -2213,3 +2213,34 @@ The user pulled the latest research branch and ran `la_noire_big_nx_member_sampl
 
 ### Next read-only discriminator
 Use Python's standard library (already available in the environment) to print the first 256 bytes of the three existing sample files as offset-labelled hex, avoiding an extra package dependency. Then compare the count-derived table ends and subsequent bytes for the two gridtextures samples. Continue to treat the graphics_pvscell sample separately. Exact member extents and payload semantics remain unproven; do not infer the next sidecar offset as a member end.
+
+## 87. User-run byte-level inspection of gridtextures table tails (2026-12-10)
+
+The user inspected the already-created 4 KiB sample files using Python's standard library after the optional `xxd` display utility was unavailable. This is a user-run Termux observation.
+
+### Gridtextures sample at sidecar line 822
+- Candidate header: tag=4, count=11; count-derived table end = `0x30`.
+- The 11 little-endian u32 values are strictly increasing in the printed order:
+  `0af303dc, 1295351f, 1698ee16, 18003e18, 299b2e22, 4b4e7e25, 52e1625f, 5fb83fef, d2650d89, d9d5180b, f00904d6`.
+- Bytes immediately after the candidate table begin:
+  `00 dc 00 00 0b 00 00 00 0b 00 05 00 00 1e 00 00 00 1e 00 00 00 16 00 00 00 16 00 00 00 0c 00 00 00 0c 00 00 00 0e 00 00 00 0e 00 00 00 14 00 00 00 14 00 00 02 00 ...`.
+
+### Gridtextures sample at sidecar line 846
+- Candidate header: tag=4, count=32; count-derived table end = `0x84`.
+- The 32 little-endian u32 values are strictly increasing in the printed order:
+  `0321df4a, 036ef7a8, 05dccb7d, 0af303dc, 0feadc5e, 13b29b71, 14fb0792, 1698ee16, 24c9a89b, 26f2206c, 299b2e22, 3e41f6fa, 427cb1ad, 4344772e, 553ac940, 5ba217cb, 5d52e3f8, 5fb83fef, 70d956aa, 7cb4e8c2, 7cd025fe, 8a6459e2, 901bda8a, 95c57759, 96a8ff06, a19075b6, c0ee753b, d4e2e26b, d9d5180b, f35f7286, f480bf99, fee9ebcd`.
+- Bytes immediately after the candidate table begin:
+  `00 20 02 00 20 00 00 00 20 00 07 00 00 0c 00 00 00 0c 00 00 00 1e 00 00 00 1e 00 00 00 16 00 00 00 16 00 00 00 10 00 00 00 10 00 00 00 0a 00 00 00 0a 00 00 00 14 00 00 00 14 00 00 00 0e 00 00 00 0e 00 00 1f 00 07 00 ...`.
+
+### Cross-family control
+- The line 850 sample remains a `graphics.pvscell.chunk.nx` control, not a gridtextures sample. It begins with `70 74 4d 23` (`ptM#`) and shows a different-looking header/body pattern. It is excluded from gridtextures table-tail interpretation.
+
+### What this establishes and what it does not
+- The count-derived ends (`0x30` and `0x84`) are consistent with the candidate counted-u32 arrays and the user's byte dump.
+- Both post-table regions contain additional nonzero, patterned data. The two samples also share several u32 values in their sorted arrays (including `0af303dc`, `1698ee16`, `299b2e22`, `5fb83fef`, and `d9d5180b`), which is an observation only; it does not establish whether these are identifiers, hashes, or another value class.
+- Repeated small little-endian values in the post-table region suggest further structured fields or arrays, but no field semantics, array boundaries, total member length, or payload codec can yet be assigned.
+- The control sample is a different family and must not be used to infer gridtextures layout.
+- The displayed output covers only a bounded 4 KiB sample from each indexed start, not a decoded or complete member. No extraction, decompression, or runtime validation occurred.
+
+### Next read-only experiment
+For the two gridtextures samples only, produce a compact offset-indexed u16/u32 view beginning at each count-derived table end, and report adjacent-value runs and frequency counts over a fixed 0x100-byte post-table window. Keep raw bytes alongside interpreted little-endian views; do not name fields or infer extents from these patterns.

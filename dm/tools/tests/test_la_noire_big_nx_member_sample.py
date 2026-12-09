@@ -54,7 +54,7 @@ class MemberSampleTests(unittest.TestCase):
             rows = sidecar.read_text(encoding="utf-8").splitlines()
             # Keep every offset unique and in range while swapping two rows.
             rows[8], rows[9] = rows[9], rows[8]
-            sidecar.write_text("\\n".join(rows) + "\\n", encoding="utf-8")
+            sidecar.write_text("\n".join(rows) + "\n", encoding="utf-8")
             output = root / "must-not-exist.bin"
             result = self.run_sampler(archive, sidecar, output)
             self.assertNotEqual(result.returncode, 0)

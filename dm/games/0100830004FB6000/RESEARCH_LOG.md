@@ -517,3 +517,26 @@ The user's four sample files were all present and 256 bytes:
 The user also reports two untracked files in the repository working tree: `la_noire_member_probe.py` and `probe_write_test`. These must be treated as user data. Do not delete, stage, overwrite, or alter them; future instructions should ask the user to leave them untouched and show `git status --short` if relevant.
 
 No production archive decoder changes are justified yet. Next step is to rerun the focused test suite after pulling `9d0ee2ac`, and capture `git status --short`. CI status for that commit has not yet been confirmed.
+
+## 25. User-side Termux regression verification after fixture correction (2026-12-09)
+
+The user pulled through commit `bb021c01` (which includes the corrected newline fixture commit `9d0ee2ac`) and reran the focused checks.
+
+### Results reported by the user
+
+- `dm.tools.tests.test_la_noire_big_nx_member_sample`: **4 tests passed**.
+- Related BIG.NX test modules:
+  - `test_la_noire_big_nx_byte_context`
+  - `test_la_noire_big_nx_span_audit`
+  - `test_la_noire_physics_header_probe`
+  - `test_la_noire_big_nx_table_validate`
+  - Combined result: **21 tests passed**.
+- `git status --short` reported only two untracked local files:
+  - `la_noire_member_probe.py`
+  - `probe_write_test`
+  These are user-local and must be preserved; they were not staged or changed by this work.
+- `git log -1 --oneline` could not display because Termux could not execute the configured pager (`fatal: unable to execute pager 'pager'`). This is a display-environment issue after the tests, not a test failure. Use `GIT_PAGER=cat git --no-pager log -1 --oneline` next time.
+
+The test results validate the sampler's current sidecar ordering/copy safety behavior and the existing related probe/helper regressions. They do not validate BIG.NX member lengths, chunkpack framing, compression, full archive decoding, shader extraction, runtime GLSLC capture, Prepare, or gameplay.
+
+Next research priority: carefully audit the existing physics-header probe's TAG0/Havok section-boundary evidence and select a bounded, read-only evidence path for the sampled physics member. Do not infer a full member extent from the next sidecar offset, and do not change a production decoder based only on test success.

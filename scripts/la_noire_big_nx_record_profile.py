@@ -129,9 +129,6 @@ def main():
     records = []
     for start in range(args.alignment, len(tail) - args.record_stride + 1, args.record_stride):
         if start + 20 > len(tail):
-            continue    records = []
-    for start in range(args.alignment, len(tail) - args.record_stride + 1, args.record_stride):
-        if start + 20 > len(tail):
             continue
         words = struct.unpack_from("<5I", tail, start)
         value = words[args.field // 4] if args.field % 4 == 0 else None

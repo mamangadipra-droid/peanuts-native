@@ -101,9 +101,12 @@ def main():
     category_offsets = defaultdict(list)
     for off, _container, member, _line_no in rows:
         parts = member.split("/")
-        category = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        # Path layout: intermediate/chunks/<container>/<class>/<member>.chunk.nx
+        # Keep container class and member category separate for honest grouping.
+        container_class = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        member_category = parts[3] if len(parts) > 3 and parts[0] == "intermediate" and parts[1] == "chunks" else "unknown"
         if off > 0:
-            category_offsets[category].append(off)
+            category_offsets[container_class].append(off)
     for category in category_offsets:
         category_offsets[category].sort()
 
@@ -112,8 +115,9 @@ def main():
         pos = bisect.bisect_right(sorted_sidecar_offsets, row[0])
         next_offset = sorted_sidecar_offsets[pos] if pos < len(sorted_sidecar_offsets) else None
         parts = row[2].split("/")
-        category = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
-        same_category_offsets = category_offsets[category]
+        container_class = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        member_category = parts[3] if len(parts) > 3 and parts[0] == "intermediate" and parts[1] == "chunks" else "unknown"
+        same_category_offsets = category_offsets[container_class]
         cat_pos = bisect.bisect_right(same_category_offsets, row[0])
         next_category_offset = same_category_offsets[cat_pos] if cat_pos < len(same_category_offsets) else None
         end = row[0] + candidate_span
@@ -122,7 +126,7 @@ def main():
         exact_next = next_offset is not None and end == next_offset
         before_same_category = next_category_offset is None or end <= next_category_offset
         exact_same_category = next_category_offset is not None and end == next_category_offset
-        span_rows.append((category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
+        span_rows.append((container_class, member_category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
 
     span_categories = defaultdict(list)
     for item in span_rows:
@@ -151,7 +155,7 @@ def main():
     print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{sum(x[4] for x in span_rows)}")
     print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[8] for x in span_rows)}")
     print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[9] for x in span_rows)}")
-    print("WORD4_CATEGORY_SPANS")
+    print("WORD4_CONTAINER_CLASS_SPANS")
     for category, items in sorted(span_categories.items()):
         print(
             f"  {category}: count={len(items)} "
@@ -163,14 +167,14 @@ def main():
         )
     print("WORD4_SPAN_EXAMPLES")
     for item in span_rows[:16]:
-        category, candidate_span, bounded, before_next, exact_next, start, end, next_offset, before_cat, exact_cat, next_cat = item
+        container_class, member_category, candidate_span, bounded, before_next, exact_next, start, end, next_offset, before_cat, exact_cat, next_cat = item
         print(
-            f"  category={category} start=0x{start:x} "
+            f"  container={container_class} member_category={member_category} start=0x{start:x} "
             f"candidate_span=0x{candidate_span:x} end=0x{end:x} "
             f"next_global={None if next_offset is None else hex(next_offset)} "
-            f"next_category={None if next_cat is None else hex(next_cat)} "
+            f"next_container={None if next_cat is None else hex(next_cat)} "
             f"bounded={bounded} before_global={before_next} exact_global={exact_next} "
-            f"before_category={before_cat} exact_category={exact_cat}"
+            f"before_container={before_cat} exact_container={exact_cat}"
         )
 
     for index in range(5):

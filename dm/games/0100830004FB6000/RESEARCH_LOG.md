@@ -1578,3 +1578,49 @@ python scripts/la_noire_big_nx_gridtextures_sequence_census.py "$ARCHIVE" --side
 Interpret the result conservatively: common sequences at common aligned relative positions are candidates for stable shared grammar; frequent sequences at scattered positions may simply be data values. Validate any proposed grammar against a disjoint holdout and another family before writing a parser. No candidate is followed and no member boundary or codec is inferred.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No archive writes, extraction, decompression, production APK/main/P5S changes, or decoder claims.
+
+
+## 70. Gridtextures sequence census result and counted-table hypothesis (2026-12-10)
+
+### User-run census result
+The user ran the all-349 fixed-prefix sequence census on the original 8,472,138,912-byte archive:
+- 7,722 sidecar rows, 349 gridtextures members.
+- 0x100-byte prefix windows; 345 unique prefix hashes.
+- 2,122 literal four-byte sequences met the threshold of appearing in at least 8 different members.
+- Highest reported examples include `36b4df17` in 290 members, `9ba8c924` in 278, `a1a52214` in 250, and `f37fc80d` in 246.
+- The leading sequences are often at varying local positions; the byte stream is scanned with a one-byte sliding window, so overlapping values such as `1477a4de`, `77a4de14`, and `1736b4df` can be adjacent slices of the same underlying four-byte-word stream. These are not independent evidence of separate fields.
+- The census establishes substantial cross-member byte-pattern reuse in the first 0x100 bytes, but does not identify a dictionary or pointer table.
+
+### Stronger candidate framing from manually supplied samples
+- Several samples start with `04 00`, followed by a little-endian u16 count at +0x02.
+- Treating the first four bytes as a candidate header and reading `count` little-endian u32 values beginning at +0x04 predicts the end of the first array at `4 + count*4`.
+- Sample 3 has count 0x1a (26), predicting end +0x6c; observed next structured bytes begin around +0x70.
+- Sample 12 has count 0x0e (14), predicting end +0x3c; next structured bytes begin at +0x3c.
+- Samples 5 and 9 have count 0x35 (53), predicting end +0xd8; observed structured transition is around +0xd8.
+These alignments make a count-prefixed u32-array hypothesis worth testing. They do not prove the first u16 means version/tag, that the second u16 is count, or what the u32 values mean.
+
+### Tooling added
+Added `scripts/la_noire_big_nx_gridtextures_table_hypothesis.py` and `dm/tools/tests/test_la_noire_big_nx_gridtextures_table_hypothesis.py`. The probe reads bounded windows from all 349 indexed gridtextures starts, interprets only the candidate four-byte header and count-sized u32 array for diagnostics, then reports table bounds, ascending/strict ordering, duplicate counts and a fixed post-table window. A safety cap prevents unbounded reads. It never follows values and never infers an outer member extent or codec.
+
+Also restored the missing test artifact for the earlier sequence census: `dm/tools/tests/test_la_noire_big_nx_gridtextures_sequence_census.py`. The earlier PR update created the test-file commit separately, but the user's pull did not contain that file; this is a missing-file error, not a failed algorithm test.
+
+### Next test
+After pulling the latest PR20 branch, run both focused test modules. Then run the count-table hypothesis probe with a 0x1000 read window, enough to cover the observed count 0x180 (384) while remaining bounded:
+
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only https://github.com/mamangadipra-droid/peanuts-native.git research/la-noire-android-hook-validation
+python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_sequence_census dm.tools.tests.test_la_noire_big_nx_gridtextures_table_hypothesis -v
+
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_gridtextures_table_hypothesis.py "$ARCHIVE" --sidecar "$SIDECAR" --read-window 0x1000 --max-count 4096 --show 24
+```
+
+Interpretation guardrails:
+- If most entries fit and u32 arrays are ordered, that supports a gridtextures-internal record grammar only; it does not establish what the values reference.
+- If arrays fail bounds or ordering for many entries, split by first-field tag/count distribution and investigate subfamilies rather than forcing one format.
+- Do not use this table count as the whole member length. Do not follow array values, calculate member extents, decompress, or integrate into the app.
+- A second-family/holdout check is required before generalizing this framing to all BIG.NX member classes.
+
+PR20 remains OPEN / DRAFT / UNMERGED. Original archive/sidecar and checkpoints remain read-only. No codec, outer member boundary, generic BIG.NX decoder, shader extraction, or runtime GLSLC success is claimed.

@@ -2637,3 +2637,43 @@ Root cause: `Word4Span` had already been renamed to the explicit independent fie
 - Kept all span and field meanings explicitly hypothetical; no extraction semantics changed.
 
 The user must re-run compilation, focused unittests, and only then the original archive profile. A successful source test still does not prove candidate word4 is a real member length. PR #20 remains open/draft.
+
+
+## 105. User-run span-summary regression suite passed (2026-12-10)
+
+The user pulled PR head `c96e3ca9` and ran:
+
+```bash
+python -m py_compile scripts/la_noire_big_nx_record_profile.py
+python -m unittest dm.tools.tests.test_la_noire_big_nx_record_profile -v
+```
+
+The shell proceeded from `py_compile` to unittest, so syntax compilation succeeded. All four tests passed:
+- `test_container_and_member_category_are_independent`
+- `test_empty_word4_summary_is_zeroed`
+- `test_nonstandard_path_is_explicitly_unknown_category`
+- `test_word4_summary_reads_all_span_fields`
+
+Result: `Ran 4 tests — OK`.
+
+This is a user-run Termux code and synthetic-fixture pass. It is not GitHub Actions CI and does not validate the archive's candidate member boundaries. The latest reported archive profile had previously failed during summary generation due to stale attribute names; the fixed implementation now passes the focused synthetic summary test.
+
+### Next archive gate
+
+Re-run the read-only record-profile command against the same original archive and sidecar, writing a fresh report:
+
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+OUT="$HOME/la-noire-work"
+
+python scripts/la_noire_big_nx_record_profile.py \
+  "$ARCHIVE" \
+  --sidecar "$SIDECAR" \
+  > "$OUT/big-nx-record-profile-v3.txt" || exit 1
+
+grep -E 'WORD4_ENDS|WORD4_MEMBER_CATEGORY_SPANS|WORD4_CONTAINER_CLASS_SPANS' \
+  "$OUT/big-nx-record-profile-v3.txt"
+```
+
+Review the global, container-class, and member-category comparisons separately. These are candidate-range correlations only. Do not extract by word4 or infer a codec from adjacency statistics. PR #20 remains open/draft; production APK and Persona 5 Strikers remain untouched.

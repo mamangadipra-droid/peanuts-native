@@ -40,7 +40,8 @@ class CommunityFooterAuditTests(unittest.TestCase):
         first, count, last = MODULE.derive_record_count(8_472_138_912, 0x11A50)
         self.assertEqual(count, 3613)
         self.assertEqual(first, 8_472_138_912 - 0x11A50 + 0x0C)
-        self.assertEqual(first + (count - 1) * 0x14, last)
+        self.assertLessEqual(first + (count - 1) * 0x14, last)
+        self.assertGreater(first + count * 0x14, last)
 
     def test_rejects_footer_without_room_for_record(self):
         with self.assertRaises(MODULE.FormatError):

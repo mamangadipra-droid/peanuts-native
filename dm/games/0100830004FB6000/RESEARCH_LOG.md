@@ -1665,3 +1665,24 @@ Do not interpret the u32 values as offsets/pointers/lengths, do not follow them,
 Preserve the full-family table finding as a gridtextures-specific hypothesis. Next inspect the post-table region for this family using bounded, fixed-size observations and synthetic tests; compare a disjoint holdout and at least one other member family before generalizing. Any new probe must continue to avoid following candidate values or deriving member extents from neighboring sidecar offsets. If the bytes after the table appear to contain a secondary counted structure, document it as a separate hypothesis and test bounds independently.
 
 PR20 remains OPEN / DRAFT / UNMERGED. User archive and sidecar remain read-only. No production APK/main/P5S or known-good profile changes.
+
+## 73. Fixed-window post-table survey tooling (2026-12-10)
+
+Added `scripts/la_noire_big_nx_gridtextures_post_table_survey.py` and `dm/tools/tests/test_la_noire_big_nx_gridtextures_post_table_survey.py`.
+
+The new read-only probe validates the known sidecar census, independently selects all 349 gridtextures starts, applies the previously tested candidate table framing, and reads a fixed 0x20..0x200-byte sample immediately after the candidate array within a fixed per-member read window. It reports post-window hashes, nonzero-byte counts, common first-16-byte groups, and representative raw bytes/u16 words. It does not follow values or infer post-field semantics, pointers, member ends, or codecs.
+
+Run after pulling latest PR20:
+
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only https://github.com/mamangadipra-droid/peanuts-native.git research/la-noire-android-hook-validation
+python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_post_table_survey -v
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_gridtextures_post_table_survey.py "$ARCHIVE" --sidecar "$SIDECAR" --read-window 0x1000 --post-window 0x80 --show 16
+```
+
+Interpret output as fixed-window byte-pattern evidence only. Repeated prefixes may identify subfamilies; varying bytes do not by themselves disprove a shared record grammar. Do not follow table values, extrapolate a member extent, or generalize beyond gridtextures.
+
+PR20 remains OPEN / DRAFT / UNMERGED. Original archive and sidecar remain read-only; production APK/main/P5S and known-good profiles unchanged.

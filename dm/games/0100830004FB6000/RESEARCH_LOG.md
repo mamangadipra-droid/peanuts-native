@@ -1475,3 +1475,47 @@ This result rules out the simple strategy of resolving these sampled graphics2 p
 Do not derive a parent offset, length, or extent from a child row or neighboring sidecar offsets. The next investigation should inspect the sidecar producer/manifest provenance and the path-field generation/mapping logic, then compare independently sourced container identity metadata if available. Continue treating the archive and sidecar as read-only.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No parent offsets/extents, container boundaries, codec, decoder, extraction, decompression, runtime GLSLC capture, or gameplay success is established. No production APK, main branch, Persona 5 Strikers assets, or known-good profile was modified.
+
+
+## 67. Decoder investigation pivot: cross-family independent header survey (2026-12-10)
+
+### Repository audit
+Reviewed the current sidecar parser and existing read-only probes:
+- `scripts/la_noire_big_nx_shader_scan.py` accepts two textual row forms: `offset : : member` and `offset : container : member`. It parses the optional container field but does not establish the provenance or semantics of that field.
+- `scripts/la_noire_big_nx_sidecar_relationship_audit.py` and `scripts/la_noire_big_nx_parent_member_probe.py` are metadata/path audits, not archive decoders.
+- `scripts/la_noire_big_nx_class_header_survey.py` can read bounded fixed headers at independently indexed offsets across member suffix classes; it does not infer extents.
+- `scripts/la_noire_big_nx_family_prefix_sample.py` only looks up a parent when its exact path appears as a member; the user’s section 66 results show this simple path equality did not resolve the sampled graphics2 parent labels.
+- `scripts/la_noire_big_nx_span_audit.py` still treats tail word4 only as a candidate span and must not be used to extract or decompress payloads.
+- `scripts/la_noire_big_nx_table_validate.py` uses an assumed trailer/table interpretation from another Switch archive family and rejects the user's populated.bd archive. It is not the decoder foundation for this archive.
+
+### What is and is not established
+The sidecar has 7,722 sorted, unique offsets, but the available repository code does not establish who generated its container/member path columns or how those paths map to the physical archive. The 12-sample graphics2 parent lookup returned no exact parent-as-member paths; gridtextures had no parent-text rows. These are metadata lookup results only.
+
+No validated populated.bd outer index/table, member boundary, nested chunkpack framing, compression method, or general decoder exists yet. The physics TAG0 observations are scoped to sampled physics data and must not be generalized to graphics or gridtextures.
+
+### Next user-side experiment: cross-family fixed-header survey
+After pulling the updated PR20 branch, run the existing class-header survey against the untouched original archive and sidecar. This reads only fixed 0x100-byte windows at sidecar offsets and writes no files:
+
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only https://github.com/mamangadipra-droid/peanuts-native.git research/la-noire-android-hook-validation
+
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+
+python scripts/la_noire_big_nx_class_header_survey.py "$ARCHIVE" --sidecar "$SIDECAR" --header-size 0x100 --samples 6 --category chunkpack --category env --category graphics_pvscell --category gridtextures --category physics --category generic_chunk
+```
+
+Then run the existing gridtextures survey separately to retain more representative samples from its 349 rows:
+
+```bash
+python scripts/la_noire_big_nx_gridtextures_survey.py "$ARCHIVE" --sidecar "$SIDECAR" --samples 12 --window 0x100
+```
+
+### Decision rules
+- Compare first bytes, repeated marker positions, stable header fields, and whether classes share or differ in framing.
+- A known signature at an indexed offset is only a header clue. Do not infer a size from a nearby offset, word4, apparent compression header, or filename.
+- If fixed prefixes show a repeatable header grammar, design a separate parser hypothesis and synthetic fixtures for that exact family. If they do not, pivot to upstream sidecar/manifest provenance or independent original-tool output rather than growing more heuristic scans.
+- Only after an independently validated table/extent and codec can a bounded read-only member decoder be implemented. Add malformed/truncated/overflow/overlap/duplicate tests before integrating it into the app.
+
+PR20 remains OPEN / DRAFT / UNMERGED. User archive and sidecar remain read-only. No decoder success, member extents, codec, extraction, decompression, or shader coverage is claimed. Main branch, main APK, Persona 5 Strikers, and known-good profiles remain untouched.

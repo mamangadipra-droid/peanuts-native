@@ -2407,3 +2407,39 @@ The existing script emits extensive output for all count cohorts. Its `--example
 
 ### Next gate
 Request targeted excerpts from the already-generated report: the complete `PAIR_FREQUENCIES` section, the `COHORT_ALIGNED_WORDS` sections for counts 1, 2, 3, 8, 11, 13, and 32, and the `REPRESENTATIVE_RAW_WINDOWS` section. Use a short `sed`/`grep` extraction rather than sending all 6,286 lines. Then design an independent boundary investigation; the cohort statistics alone cannot yield a complete BIG.NX decoder.
+
+## 96. User-run gridtextures pair-frequency and raw-window excerpts (2026-12-10)
+
+The user supplied the global `PAIR_FREQUENCIES` output, the small-count cohort line numbers, and representative raw windows. The excerpt is sufficient to review the complete global pair table and selected small-count members; no other cohort aligned-word distributions were pasted.
+
+### Global pair results
+The +0x0c/+0x10 LE32 pair equality observed in the preceding 349-member census is confirmed in the global aggregate. Exactly eight distinct pairs are reported, all diagonal pairs `(v,v)`:
+- (5120,5120): 119 members.
+- (2560,2560): 83 members.
+- (3584,3584): 48 members.
+- (7680,7680): 32 members.
+- (13824,13824): 22 members.
+- (3072,3072): 21 members.
+- (5632,5632): 14 members.
+- (4096,4096): 10 members.
+Total: 349 members.
+
+The pair classes overlap many candidate-count classes; they are not a one-to-one encoding of count. For example, pair (5120,5120) spans many count classes near the high end (including 354–387 in the excerpt); pair (2560,2560) includes count=1 and numerous large counts; pair (7680,7680) includes count=11, 32, 51, 75, 127, and others. The pair appears to be a low-cardinality repeated parameter, but its semantics remain unknown.
+
+### Representative raw-window observations
+- count=1 (two records) has the same displayed window: initial words include 0x00000a00, 1, 0x00010001, 0x00000a00, 0x00000a00, followed by a long zero region. This is a distinct sparse cohort.
+- count=2 records illustrate variation inside a single count class. Their +0x0c/+0x10 pairs include (5120,5120), (13824,13824), and (4096,4096), and their later words differ. Two count=2 records at 0x1b534ce50 and 0x1b8865060 show identical 0x60-byte windows in the visible excerpt, while other count=2 records differ.
+- count=3 shows a 0x0c/+0x10 pair of (3072,3072), then repeated 10s and additional small values.
+- count=8 shows (13824,13824), then (8192,8192), (3584,3584), (2560,2560), (5120,5120), (3072,3072), followed by compact small-value sequences including 16-bit-like entries and byte-patterns.
+- count=11 shows pair (7680,7680), then repeated small LE32 pairs 30, 22, 12, 14, and 20. The later raw area includes compact values and byte sequences such as `02 00 09 00 07 00 0a 00` and `00 01 02 03`, followed by repeated `04` bytes.
+- count=13 shows pair (13824,13824), then repeated values 12, 20, and 10 before compact sequences of small values and bytes.
+These are raw byte descriptions only; no texture schema or semantics are inferred.
+
+### Count-cohort locator lines
+The user reported headings at report lines 214 (count=1), 287 (count=2), 360 (count=3), 433 (count=8), 506 (count=11), 652 (count=13), and 1090 (count=32). Only raw windows for counts 1, 2, 3, 8, 11, and 13 were included in the pasted output; no count=32 sample window was included in this message.
+
+### Interpretation limits
+The eight pair values may represent a recurring set of parameters, but their role is not established. The visible raw samples suggest that the bytes after the table contain multiple kinds of compact numeric/byte sequences and vary by count. No format tag, dimensions, pitch, offsets, lengths, index topology, member extent, codec, or decoding procedure is proven. The global frequency table is complete, but not the full aligned-word output for the requested small cohorts.
+
+### Next gate
+Prioritize member-boundary evidence. Run the existing read-only whole-tail record-hypothesis scan and the candidate span audit with complete output redirected to files. Compare candidate `0x14` table record hits across all four indexed families and test candidate span ends against both global next offsets and independently grouped family/container offsets. Treat any exact adjacency or gap distribution only as correlation. For gridtextures, obtain the aligned-word outputs for count=1, 2, 3, 8, 11, 13, and 32 only if they help discriminate a hypothesis; do not keep expanding raw census output without a boundary question. No decoder or extractor should be written until an independently supported packed extent and codec are available.

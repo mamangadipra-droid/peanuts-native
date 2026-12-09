@@ -540,3 +540,26 @@ The user pulled through commit `bb021c01` (which includes the corrected newline 
 The test results validate the sampler's current sidecar ordering/copy safety behavior and the existing related probe/helper regressions. They do not validate BIG.NX member lengths, chunkpack framing, compression, full archive decoding, shader extraction, runtime GLSLC capture, Prepare, or gameplay.
 
 Next research priority: carefully audit the existing physics-header probe's TAG0/Havok section-boundary evidence and select a bounded, read-only evidence path for the sampled physics member. Do not infer a full member extent from the next sidecar offset, and do not change a production decoder based only on test success.
+
+## 26. Physics section-candidate output hardening (2026-12-09)
+
+A focused audit of `scripts/la_noire_physics_header_probe.py` identified an interpretation hazard: a big-endian size candidate computed from bytes preceding a signature was displayed with an absolute end even when that end lay outside the bounded header window. Its delta against the next sidecar offset was also easy to misread as a member-boundary check.
+
+The read-only probe was tightened:
+- Candidate lines now explicitly say either `WINDOW_BOUNDED_CANDIDATE` or `EXCEEDS_READ_WINDOW_UNVALIDATED`.
+- An absolute end is emitted as `SECTION_END_ABS_WINDOW_BOUNDED_*` only when it lies within the sampled header window. Otherwise the output says `UNVALIDATED_OUTSIDE_HEADER_WINDOW`.
+- A delta against the next indexed offset is explicitly labeled `COMPARISON_ONLY_NOT_A_MEMBER_BOUNDARY`.
+- Existing section size values remain candidate interpretations; no field semantics, complete size, codec, or enclosing file format is asserted.
+
+Synthetic regressions added:
+- candidate section end beyond the supplied byte window remains explicitly out-of-window;
+- candidate end within a supplied window is reported as in-window;
+- CLI output labels large candidate ends as unvalidated and next-index deltas as comparison only.
+
+Commits:
+- Probe output hardening: `961d3ac1d1904ecd81f2fc02f7d2537218e373dd`.
+- Section-candidate tests: `d90fa5f785dc221abe025429c48d23608d2f4e6e`.
+- Candidate wording clarification: `24b2184ad6ed75d4db62bb6da74403982a53c039`.
+- CLI output test: `f2b8c00cbc2756d2ea6df6528f131dd9dae8f2a6`.
+
+These changes affect only the research probe and its tests. The production splitter, production PTM inspector, source archive, sidecar, checkpoints, Persona 5 Strikers profile, and main APK are unchanged. User-side verification is still required; until then, do not claim the added tests pass or that a physics/container decoder exists.

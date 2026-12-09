@@ -13,6 +13,7 @@ import importlib.util
 import pathlib
 import struct
 from collections import Counter, defaultdict
+from typing import NamedTuple
 
 PARSER_PATH = pathlib.Path(__file__).resolve().with_name("la_noire_big_nx_shader_scan.py")
 SPEC = importlib.util.spec_from_file_location("scanner", PARSER_PATH)
@@ -20,6 +21,32 @@ if SPEC is None or SPEC.loader is None:
     raise RuntimeError(f"cannot load parser from {PARSER_PATH}")
 SCANNER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SCANNER)
+
+
+class Word4Span(NamedTuple):
+    container_class: str
+    member_category: str
+    candidate_span: int
+    bounded: bool
+    before_global: bool
+    exact_global: bool
+    start: int
+    end: int
+    next_global: int | None
+    before_container: bool
+    exact_container: bool
+    next_container: int | None
+
+
+def summarize_word4_spans(spans: list[Word4Span]) -> dict[str, int]:
+    """Count only boolean checks; never sum candidate lengths or offsets."""
+    return {
+        "archive_bounded": sum(span.bounded for span in spans),
+        "before_global": sum(span.before_global for span in spans),
+        "exact_global": sum(span.exact_global for span in spans),
+        "before_container": sum(span.before_container for span in spans),
+        "exact_container": sum(span.exact_container for span in spans),
+    }
 
 
 def load_sidecar(path: pathlib.Path, archive_size: int):
@@ -126,11 +153,11 @@ def main():
         exact_next = next_offset is not None and end == next_offset
         before_same_category = next_category_offset is None or end <= next_category_offset
         exact_same_category = next_category_offset is not None and end == next_category_offset
-        span_rows.append((container_class, member_category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
+        span_rows.append(Word4Span(container_class, member_category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
 
     span_categories = defaultdict(list)
     for item in span_rows:
-        span_categories[item[0]].append(item)
+        span_categories[item.container_class].append(item)
 
     print(f"ARCHIVE_SIZE\t{size}")
     print(f"TAIL_START\t0x{tail_start:x}")
@@ -148,33 +175,34 @@ def main():
     print(f"ADJACENT_SIDECAR_ROW_TRANSITIONS\t{consecutive_sidecar}")
     print(f"SIDECAR_LINE_DELTA_TOP\t{line_deltas.most_common(12)}")
 
+    word4_counts = summarize_word4_spans(span_rows)
     print(f"SIDECAR_INDEXED_OFFSETS\t{len(sorted_sidecar_offsets)}")
     print(f"WORD4_NONZERO_SPANS\t{len(span_rows)}")
-    print(f"WORD4_ARCHIVE_BOUNDED\t{sum(x[2] for x in span_rows)}")
-    print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{sum(x[3] for x in span_rows)}")
-    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{sum(x[4] for x in span_rows)}")
-    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[8] for x in span_rows)}")
-    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CATEGORY_OFFSET\t{sum(x[9] for x in span_rows)}")
+    print(f"WORD4_ARCHIVE_BOUNDED\t{word4_counts["archive_bounded"]}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{word4_counts["before_global"]}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{word4_counts["exact_global"]}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET\t{word4_counts["before_container"]}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CATEGORY_OFFSET\t{word4_counts["exact_container"]}")
     print("WORD4_CONTAINER_CLASS_SPANS")
     for category, items in sorted(span_categories.items()):
+        category_counts = summarize_word4_spans(items)
         print(
             f"  {category}: count={len(items)} "
-            f"bounded={sum(x[2] for x in items)} "
-            f"before_global_next={sum(x[3] for x in items)} "
-            f"exact_global_next={sum(x[4] for x in items)} "
-            f"before_same_category={sum(x[8] for x in items)} "
-            f"exact_same_category={sum(x[9] for x in items)}"
+            f"bounded={category_counts["archive_bounded"]} "
+            f"before_global_next={category_counts["before_global"]} "
+            f"exact_global_next={category_counts["exact_global"]} "
+            f"before_same_category={category_counts["before_container"]} "
+            f"exact_same_category={category_counts["exact_container"]}"
         )
     print("WORD4_SPAN_EXAMPLES")
     for item in span_rows[:16]:
-        container_class, member_category, candidate_span, bounded, before_next, exact_next, start, end, next_offset, before_cat, exact_cat, next_cat = item
         print(
-            f"  container={container_class} member_category={member_category} start=0x{start:x} "
-            f"candidate_span=0x{candidate_span:x} end=0x{end:x} "
-            f"next_global={None if next_offset is None else hex(next_offset)} "
-            f"next_container={None if next_cat is None else hex(next_cat)} "
-            f"bounded={bounded} before_global={before_next} exact_global={exact_next} "
-            f"before_container={before_cat} exact_container={exact_cat}"
+            f"  container={item.container_class} member_category={item.member_category} start=0x{item.start:x} "
+            f"candidate_span=0x{item.candidate_span:x} end=0x{item.end:x} "
+            f"next_global={None if item.next_global is None else hex(item.next_global)} "
+            f"next_container={None if item.next_container is None else hex(item.next_container)} "
+            f"bounded={item.bounded} before_global={item.before_global} exact_global={item.exact_global} "
+            f"before_container={item.before_container} exact_container={item.exact_container}"
         )
 
     for index in range(5):

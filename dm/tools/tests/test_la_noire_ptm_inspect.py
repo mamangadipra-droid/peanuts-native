@@ -45,26 +45,21 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertIsNone(result["blocks"][1]["type"])
         self.assertEqual(result["data_bytes_after_main_block"], len(b"PAYLOAD"))
 
-    def test_counts_high_bit_u32_encoding(self):
-        # Entry layout: count(u16), flagged u16 prefix (high bit set), the
-        # complete u32 encoded value, then a block-type tag and empty terminal
-        # block. The u32 read starts at the flagged prefix itself.
-        flagged_entry = struct.pack("<I", 0x80000034)
-        table = (
-            struct.pack("<H", 1)
-            + flagged_entry
-            + struct.pack("<I", 1)
-            + struct.pack("<H", 0)
+    def test_decodes_high_bit_u32_entry_at_entry_offset(self):
+        # The high bit belongs to the first u16 at the entry offset. Keep
+        # this encoding test independent from the multi-block framing fixture.
+        encoded = struct.pack("<I", 0x80000034)
+        self.assertEqual(
+            MODULE.decode_pointer_entry(encoded, 0),
+            (0x80000034, 4, "u32_high_bit"),
         )
-        main_block = 12 + len(table)
-        data = b"ptM#" + struct.pack("<II", 7, main_block) + table + b"x"
-        result = MODULE.inspect_ptm(data)
-        self.assertEqual(result["raw_32_entries"], 1)
-        self.assertEqual(result["raw_16_entries"], 0)
-        self.assertEqual(result["blocks"][0]["entries"][0]["encoding"], "u32_high_bit")
-        self.assertEqual(result["blocks"][0]["entries"][0]["raw"], 0x80000034)
-        self.assertEqual(result["blocks"][0]["type"], 1)
-        self.assertIsNone(result["blocks"][1]["type"])
+
+    def test_decodes_plain_u16_entry_at_entry_offset(self):
+        encoded = struct.pack("<H", 0x0034)
+        self.assertEqual(
+            MODULE.decode_pointer_entry(encoded, 0),
+            (0x0034, 2, "u16_delta_candidate"),
+        )
 
     def test_rejects_wrong_magic(self):
         with self.assertRaises(MODULE.FormatError):

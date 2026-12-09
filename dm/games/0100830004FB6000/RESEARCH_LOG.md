@@ -563,3 +563,20 @@ Commits:
 - CLI output test: `f2b8c00cbc2756d2ea6df6528f131dd9dae8f2a6`.
 
 These changes affect only the research probe and its tests. The production splitter, production PTM inspector, source archive, sidecar, checkpoints, Persona 5 Strikers profile, and main APK are unchanged. User-side verification is still required; until then, do not claim the added tests pass or that a physics/container decoder exists.
+
+## 27. User-side verification of physics probe boundary safeguards (2026-12-09)
+
+The user pulled PR20 through commit `aaa82136` and ran the newly updated physics probe and related BIG.NX regressions.
+
+### Results reported by the user
+- `dm.tools.tests.test_la_noire_physics_header_probe`: **12 tests passed**.
+- `test_la_noire_big_nx_member_sample`, `test_la_noire_big_nx_span_audit`, and `test_la_noire_big_nx_table_validate`: **14 tests passed combined**.
+- Local HEAD and origin both reported `aaa82136`.
+- `git status --short` still showed only the two user-local untracked files `la_noire_member_probe.py` and `probe_write_test`; preserve both.
+- Pager workaround succeeded.
+
+This verifies the research-probe bounds labeling, synthetic out-of-window candidate behavior, sampler safeguards, and existing helper regressions. It does not validate an actual physics member's complete extent or any BIG.NX/chunkpack decoder.
+
+The output hardening remains research-only. Continue to preserve archive/sidecar/checkpoints, production splitter, production PTM inspector, main APK, and Persona 5 Strikers profile. Do not infer member size from the next sidecar offset or a header candidate field.
+
+Next candidate decoder work must be driven by actual full-member bytes obtained only after a reliable member boundary is established. Until then, continue structural discovery rather than writing guessed extraction/decompression logic.

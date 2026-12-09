@@ -69,7 +69,6 @@ class RecordProfileTests(unittest.TestCase):
                 "\n".join(f"{i * 16} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
                 encoding="utf-8",
             )
-            )
             rows = PROFILE_MODULE.load_sidecar(sidecar, 7722 * 16 + 1)
             self.assertEqual(len(rows), 7722)
             self.assertEqual(rows[0][0], 0)

@@ -129,8 +129,8 @@ class PtmHeaderInspectionTests(unittest.TestCase):
 
 
     def test_accepts_four_byte_block_footer_with_short_terminal_gap(self):
-        # Block 0 has one u16 entry, two alignment bytes, a four-byte type,
-        # then block 1's count word. The terminal block starts at its entries.
+        # First block: count=1, one u16 entry, alignment, u32 type footer.
+        # The terminal block's count immediately follows the footer.
         table = (
             struct.pack("<H", 1)
             + struct.pack("<H", 0x0012)
@@ -138,8 +138,6 @@ class PtmHeaderInspectionTests(unittest.TestCase):
             + struct.pack("<I", 0x12345678)
             + struct.pack("<H", 0)
         )
-        # This current PTM model allows the terminal block count to be zero;
-        # main_block is exactly after that count.
         main_block = 12 + len(table)
         data = b"ptM#" + struct.pack("<II", 7, main_block) + table
         result = MODULE.inspect_ptm(data)
@@ -149,7 +147,7 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertIsNone(result["blocks"][1]["type"])
 
     def test_rejects_missing_next_block_count_after_footer(self):
-        # Footer is present, but only one byte remains in the declared table.
+        # The footer is present but only one byte remains for its next count.
         table = (
             struct.pack("<H", 1)
             + struct.pack("<H", 0x0012)

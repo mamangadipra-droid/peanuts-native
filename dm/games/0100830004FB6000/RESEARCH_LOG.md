@@ -3139,3 +3139,25 @@ Five quantile samples were read from each family:
 - No archive writes, decompression, extraction, codec identification, member-boundary proof, decoder, shader extraction, runtime GLSLC, or gameplay success occurred.
 - The user's untracked local `la_noire_member_probe.py` and zero-byte `probe_write_test` remain separate and must not be staged or executed.
 - PR20 remains open/draft/unmerged. Main APK, Persona 5 Strikers, release titles, and known-good profiles remain untouched.
+
+
+## 121. Added strictly capped counted-array byte probe after holdout (2026-12-10)
+
+Added:
+- `scripts/la_noire_big_nx_gridtextures_table_probe.py`
+- `dm/tools/tests/test_la_noire_big_nx_gridtextures_table_probe.py`
+
+Rationale: the previous holdout used only a fixed 0x100-byte window. Its 5/70 result meant only 5 candidate arrays fit inside that 256-byte window, not that the other 65 were invalid. This follow-up reads a 4-byte candidate header for each of the 70 deterministic holdout rows, then selects at most 12 candidate tables spread deterministically across the candidate table sizes. It reads exactly `count * 4` bytes for each selected table only when within the configurable cap (default 0x400, hard max 0x1000) and archive bounds.
+
+The implementation:
+- imports canonical `parse_index_line()`;
+- validates all 7,722 unique, sorted, in-bounds sidecar rows and 349 gridtextures rows;
+- preserves the same holdout partition (70 rows, family ordinal mod 5 == 1);
+- reports u16 candidate tag/count, table byte size, candidate end coordinate, and deterministic sample identity;
+- hashes exact sampled table bytes and prints values as literal u32 integers only;
+- never follows any candidate integer as a pointer or offset;
+- performs no decompression, extraction, or source writes.
+
+Six fixture tests cover deterministic holdout selection, candidate header parsing, exact literal table reads, rejection above the read cap, archive-bound rejection, and hard-cap constants. These new tests have not yet been run in Termux or CI.
+
+This probe is intentionally a bounded evidence-gathering tool, not an array decoder or member reader. Candidate table end is not a physical member end. The user must run py_compile, the focused unittest, and then the read-only archive command; outputs must retain any cap rejections as failures/unknowns rather than interpreting them as invalid members. PR20 remains open/draft/unmerged; original archive/sidecar and user-local probe files remain untouched.

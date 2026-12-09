@@ -3798,3 +3798,25 @@ It inspects only existing `member-*.sample.bin` files in the user's sample direc
 The tool is intended to answer the narrow question: do the first four props samples actually start with SGES or contain an SGES marker? Their previously supplied prefixes did not show an SGES magic at offset zero. No decompressor is called. Preserve `$HOME/la-noire-payload-samples-01` and all report/sample files.
 
 This is additive-only and preserves the already validated metadata reader and payload sampler. The SGES reference is documented in §150 and BIG_NX_FORMAT_MATRIX.md. No codec is claimed validated yet.
+
+
+## 152. User-run SGES marker inspection — first props sample cohort (2026-12-10)
+
+The user pulled the SGES sample inspector, successfully ran `py_compile`, and reported all four synthetic tests passing. The inspector then analyzed the existing `$HOME/la-noire-payload-samples-01` directory without opening the source archive or modifying the sample files.
+
+Result for all four 256-byte samples:
+- `sges_magic_at_offset_0=false`
+- `sges_marker_offsets=[]`
+- Each sample SHA-256 matched the hash previously recorded in §149.
+- Mode: `READ_ONLY_EXISTING_SAMPLES_MARKER_SCAN_NO_DECOMPRESSION`.
+- Command completed with `DONE_SAMPLE_MARKER_INSPECTION`.
+
+### Interpretation
+
+The first four props records are not SGES containers by their sampled prefixes and contain no literal `sges` marker in the sampled 256 bytes. Therefore the SGES raw-DEFLATE path from LANExtractor must not be applied to these four members. This does not rule out SGES elsewhere in props or in other archives; the result is limited to four samples and their first 256 bytes.
+
+### Faster next step
+
+Do not sample more arbitrary records. Use the trusted archive member names in the already validated sidecar/manifest to select a single record family likely to contain model/texture data, then scan a strictly bounded set of member starts for known container markers (`sges`, `trM#`, `ptM#`, `ATB`, `SGES` casing as appropriate) and report only index, path, offset, marker, and bytes inspected. Prefer selecting entries by names/type mapped in LANExtractor's documented file taxonomy. Keep scans read-only, cap total bytes, and preserve all existing sample files. No decompression until a matching SGES header and chunk table are validated.
+
+This result was reported by the user in Termux and should be recorded separately from CI; it is not a decoder/decompression success. Preservation guardrails in §147 remain mandatory.

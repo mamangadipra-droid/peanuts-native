@@ -11,11 +11,13 @@ SPEC.loader.exec_module(MODULE)
 
 class GridtexturesPostTableSurveyTests(unittest.TestCase):
     def test_post_window_is_exactly_after_candidate_table(self):
-        data = struct.pack("<HH2I", 4, 2, 10, 20) + bytes(range(32))
+        header_and_table = struct.pack("<HH2I", 4, 2, 10, 20)
+        post_bytes = bytes(range(32))
+        data = header_and_table + post_bytes
         candidate = MODULE.TABLE.inspect_candidate(data)
-        self.assertEqual(candidate["table_end"], 12)
+        self.assertEqual(candidate["table_end"], len(header_and_table))
         item = MODULE.summarize_post(data, candidate["table_end"], 16)
-        self.assertEqual(item["post"], bytes(range(12, 28)))
+        self.assertEqual(item["post"], post_bytes[:16])
         self.assertEqual(item["nonzero"], 16)
 
     def test_incomplete_post_window_rejected(self):

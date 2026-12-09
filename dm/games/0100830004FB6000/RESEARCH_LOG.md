@@ -707,3 +707,26 @@ The workflow includes this helper's synthetic regression test. Run locally with 
 ## 34. Candidate-neighborhood probe syntax correction (2026-12-09)
 
 The user's Termux run found a Python syntax error in the new research helper at the conditional delete statement (`del neighborhood if ...`). This prevented importing the helper, so the new neighborhood tests and actual neighborhood survey did not run. The prior section-window helper's four tests still passed. Corrected the probe to initialize the optional neighborhood buffer to `None`, search only when a bounded read succeeded, and avoid conditional deletion. Added a synthetic regression that verifies an unavailable optional window yields no hits and does not crash. No source archive, sidecar, checkpoint, APK, or profile was changed. This is a code-only corrective commit; rerun the new and previous tests before using the probe output. PR20 remains open/draft/unmerged.
+
+## 35. Candidate-neighborhood survey results (2026-12-09)
+
+The user reran the corrected candidate-neighborhood helper on the original 8,472,138,912-byte archive with the 7,722-row sidecar. The five candidate-neighborhood tests passed, and all four earlier section-window survey tests passed. The helper completed with `DONE_READ_ONLY`; the working tree still showed only the two previously known untracked user-local files, `la_noire_member_probe.py` and `probe_write_test`.
+
+### Observed output
+
+All four selected members retained the same `PHYSICS_HEADER_LE04_EQ_TAG0_True_SDKV_SDKV_VERSION_20150100_DATA_DATA` family. Within each 80-byte neighborhood (radius 0x20 plus the 16-byte tail), the observations were:
+- line 2, member `0x237c80`: candidate point `0x25fe08`; next sidecar offset `0x260000`, 504 bytes later; no `03 c5 51 f1` magic inside the neighborhood. The tail contained structured-looking 32-bit values followed by repeated `0x58` bytes.
+- line 2498, member `0xacbe9f40`: candidate point `0xacc2fa40`; next sidecar offset `0xacc30000`, 1,472 bytes later; no physics magic inside the neighborhood. The tail contained structured-looking 32-bit values followed by repeated `0x58` bytes.
+- line 5344, member `0x15ffa8000`: candidate point `0x1600076e8`; next sidecar offset `0x1600076f0`, exactly 8 bytes later; the neighborhood contained eight `0x58` bytes, then `03 c5 51 f1` at `0x1600076f0`. A 64-byte read at that magic was classified as another physics header with `LE04_EQ_TAG0_True`, `SDKV20150100`, and a DATA word candidate `0x28ec8`. The following header SHA-256 was `cd3e9934a28cd0aa7149d2218004b07af49713cdf35c798e0b3a7a7af065a806`.
+- line 7720, member `0x1f8f48000`: candidate point `0x1f8f74d30`; next sidecar offset `0x1f8f78000`, 13,008 bytes later; no physics magic inside the neighborhood. The tail showed repeated `0x58` bytes.
+
+### Interpretation and limits
+
+This confirms one local, repeatable-looking transition at sample 3: eight bytes of `0x58` immediately precede a second header that matches the known physics header family, and that second header begins exactly at the next indexed sidecar offset. The other three samples do not show that transition within the same bounded neighborhood. This is evidence of a possible adjacent physics record at that particular index location, not proof that the TAG0 candidate value represents a physical member boundary or that the sidecar is a complete top-level member table. The structured words preceding the padding may belong to the payload; no semantics have been assigned.
+
+### Next safe discriminator
+
+Use the newly discovered following-header offset `0x1600076f0` as a second explicit physics start in a read-only header-only pass, and compare its fields with the original line-5344 header. Then select a few neighboring sidecar physics rows around line 5344 (not a broad scan) and compare each row's start header and predecessor's candidate-end neighborhood. Report exact line numbers, absolute positions, fixed-size windows, and hashes. Do not infer member lengths from `next_offset - current_offset`; do not extract/decompress; do not modify the archive, sidecar, checkpoints, user-local untracked files, main APK, or Persona 5 Strikers profile.
+
+PR20 remains open, draft, and unmerged. The user's eight local unit tests passed, but GitHub Actions has not reported workflow runs or commit statuses for the current PR head at the time of this note.
+

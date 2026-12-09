@@ -3689,3 +3689,30 @@ The prior parser naming adjustment remains in Git history; no further deletion i
 - PR20 remains open, draft, and unmerged.
 
 Acknowledge the user's concern respectfully. Do not dismiss or minimize the impact. Any future proposed destructive action requires explicit consent; the default is preservation.
+
+
+## 148. Additive payload sampler — safety-gated implementation (2026-12-10)
+
+A new independent utility was added; the already validated metadata reader was not modified or removed:
+
+- `scripts/la_noire_big_nx_payload_sample.py`
+- `dm/tools/tests/test_la_noire_big_nx_payload_sample.py`
+
+### Safety properties
+- Opens the source archive read-only and checks the candidate 0x14 metadata table/sidecar mapping before sampling.
+- Reads only explicitly selected sidecar record indexes.
+- Default per-member byte cap: 256 bytes; default total read cap: 4,096 bytes; default selected-member cap: 8.
+- Records each sample's exact archive offset, packed_size, raw_size, bytes read, SHA-256, hex prefix, and ASCII preview.
+- Writes sampled bytes and `sample-report.json` only beneath a caller-selected new output directory.
+- Refuses to use an output directory that already exists; it does not overwrite prior evidence.
+- Performs no decompression, extraction, or source mutation.
+- If an error occurs after output creation, any partial evidence is retained for inspection; the utility never auto-deletes it.
+
+### Tests
+Five synthetic unit tests were added for bounded sampling/source immutability, refusal of an existing output directory, total byte cap, invalid index, and duplicate indexes. These tests require the user to run them locally; no pass is claimed yet.
+
+### Destructive-operation safeguard
+This additive implementation follows the preservation-first rule in §147. No validated file was deleted, renamed, overwritten, or force-updated. The existing metadata reader remains at its established path.
+
+### Next user-side validation
+Run py_compile and the five focused tests. Then choose only up to four `props.big.nx` indexes from already parsed manifest rows with nonzero raw_size (for example the first few records, which the user's metadata report displayed). Use a fresh non-existing output directory. Sampling remains raw and bounded; do not attempt codec/decompression based on an unknown prefix.

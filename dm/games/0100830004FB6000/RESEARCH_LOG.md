@@ -2388,3 +2388,22 @@ Added `scripts/la_noire_big_nx_gridtextures_parameter_cohorts.py`.
 
 ### Next gate
 Review user-run cohort output for stable relationships across count classes. In parallel, establish archive member extents from independent structural evidence (container framing, known reader implementations, or validated boundary records). Do not implement a decoder based only on relative-window correlations.
+
+## 95. User-run parameter cohort report: visible excerpt only (2026-12-10)
+
+The user ran `scripts/la_noire_big_nx_gridtextures_parameter_cohorts.py` against the archive. The command completed successfully and wrote a 6,286-line report; the user pasted only the first 100 lines (`head -n 100`), so all observations below are limited to that visible excerpt.
+
+### Verified from the visible excerpt
+- Archive size shown: 8,472,138,912 bytes; scanned population: 349 members.
+- The per-count report confirms the repeated LE32 pair at post-table offsets +0x0c/+0x10 for each displayed record. Examples: count=1 has pair (2560,2560) in 2/2 members; count=2 has three observed pairs (5120,5120), (13824,13824), and (4096,4096), each in 2 members; count=13 has (13824,13824) in both members.
+- The pair is not a function of count alone: displayed count classes can have different pairs (e.g. count=32 has (3072,3072) and (7680,7680); count=53 has (7680,7680) and (13824,13824)).
+- Multiple count classes share the same pairs (e.g. (2560,2560), (4096,4096), (7680,7680), and (13824,13824) occur across different counts in the displayed segment).
+- The pasted excerpt ends partway through the count=258 row. It does not show the global `PAIR_FREQUENCIES` section, the `COHORT_ALIGNED_WORDS` section, or the representative raw-window section. Those results must not be inferred from this excerpt.
+
+### Interpretation limits and report hygiene
+The evidence confirms the pair equality for the visible rows, but does not establish why these values recur or what they represent. No texture dimension, format, pitch, byte length, pointer, member boundary, or codec is assigned. The full 6,286-line report was generated on the user's device but was not attached here; only its first 100 lines were available for review.
+
+The existing script emits extensive output for all count cohorts. Its `--examples` option caps representative raw-window records, not total report length. For the supplied invocation `--examples 3`, its code emits at most 12 representative windows. The script's current CI state was checked for head `85c876386aa46b8127e00179c874612e74ae2109`: the pull_request workflow lookup returned no runs and the combined status contained no status entries. This is not a CI pass.
+
+### Next gate
+Request targeted excerpts from the already-generated report: the complete `PAIR_FREQUENCIES` section, the `COHORT_ALIGNED_WORDS` sections for counts 1, 2, 3, 8, 11, 13, and 32, and the `REPRESENTATIVE_RAW_WINDOWS` section. Use a short `sed`/`grep` extraction rather than sending all 6,286 lines. Then design an independent boundary investigation; the cohort statistics alone cannot yield a complete BIG.NX decoder.

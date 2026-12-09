@@ -3275,3 +3275,31 @@ Synchronize the branch, compile the comparator and new tests, run the six new te
 The GitHub connector returned no push workflow runs or commit status entries for commit `a2db525...`; CI is **not verified**. Do not describe it as passed.
 
 No decoded gridtextures format, member boundary, shader extraction, runtime GLSLC capture, or gameplay success is established.
+## 125. Added disjoint gridtextures validation cohort probe (2026-12-10)
+
+Based on the user's successful 12-table literal-value comparison, added a separate validation experiment that avoids reusing the previous holdout rows:
+- `scripts/la_noire_big_nx_gridtextures_validation_probe.py`
+- `dm/tools/tests/test_la_noire_big_nx_gridtextures_validation_probe.py`
+
+The new probe uses family ordinal modulo 5 equal to 0 as a deterministic validation cohort (70 rows from the 349-row gridtextures family). It explicitly checks disjointness from the previous ordinal-mod-5-equals-1 holdout (also 70 rows). It sorts eligible tag-4 candidate headers by count and sidecar line, then chooses up to 12 stratified samples deterministically.
+
+Read constraints:
+- full sidecar is validated with the canonical parser: exactly 7,722 sorted, unique, in-bounds rows;
+- exactly 349 gridtextures members are required;
+- candidate reads are only header + exactly `count * 4` bytes;
+- hard per-table cap is 0x1000 bytes;
+- archive EOF bounds and short reads are checked;
+- table bytes receive SHA-256; u32 values remain literal-only;
+- no source archive/sidecar writes, pointer chasing, codec operations, decompression or extraction.
+
+Five fixture tests cover disjoint partitioning, deterministic count-stratified selection, candidate-header/exact table reads, hard-cap/EOF rejection, and wrong family census rejection.
+
+Branch commit: `e7b9d0fbc4ffd4d7037060da2a3d31e3c19a7802` (parent `e57120cfa407c92d1a450cff84b87a5f92dc203e`).
+
+### User-side verification
+After pulling, run py_compile and the five focused tests. Then run the validation probe against the original archive and sidecar, save the output, and compare the result with the baseline 12 samples using the existing literal value comparator. The value comparator's default expected sample count is 12, matching the proposed validation sample count.
+
+### Interpretation limits
+This is an independent sample cohort, not independent evidence of member boundaries. `READ_EXACT` only establishes bounded readability of candidate count-derived bytes. Sortedness and overlaps between values still do not prove whether values are resource keys, IDs, hashes, descriptors, offsets, or pointers. Do not follow values, infer physical member ends, or begin extraction on this evidence.
+
+PR20 remains open/draft/unmerged. No decoder, shader extraction, GLSLC runtime capture, or gameplay success is claimed. Keep the archive/sidecar read-only and do not modify main APK, Persona 5 Strikers, production parser, or known-good profiles.

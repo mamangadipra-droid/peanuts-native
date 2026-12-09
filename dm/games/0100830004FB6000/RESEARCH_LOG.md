@@ -2522,3 +2522,33 @@ Do not extract by candidate word4 yet. Do not infer compressed length, uncompres
 ### Next engineering gate
 
 Investigate the other two sidecar families independently. Identify whether their candidate offsets appear in another tail/table region or are referenced through another structure. For physics/scenecell, compare candidate word4 ends with the next offset within the same family, with neighboring records in tail order, and with the observed payload signatures; explicitly test whether gaps correspond to aligned padding or separate subobjects. Use bounded read-only samples and synthetic fixtures before any extractor changes. PR #20 remains open/draft; no decoder, extraction, gameplay, or GLSLC runtime success is claimed.
+
+
+## 100. Corrected independent grouping axes for candidate BIG.NX spans (2026-12-10)
+
+Code inspection found that `scripts/la_noire_big_nx_record_profile.py` derived both `container_class` and `member_category` from the member path, but its candidate-next-offset analysis only indexed and compared offsets by `container_class`. Its output field named `next_container` therefore did not independently test the member-category boundary question identified in Section 99.
+
+### Change committed to PR #20
+
+The script now:
+- derives `(container_class, member_category)` through a small `member_groups()` helper;
+- builds separate sorted offset indexes for container class and member category;
+- reports before/exact candidate-span comparisons independently for global next offset, same container class, and same member category;
+- retains the candidate-only semantics of word4 and makes no extraction or decoder changes.
+
+Added `dm/tools/tests/test_la_noire_big_nx_record_profile.py` with fixture tests for:
+- independent path grouping (`populated` vs `graphics2` / `physics`);
+- explicit unknown category behavior for nonstandard paths.
+
+The edits are on the PR branch. The updated script and test file were fetched back from GitHub and their blob SHAs verified. The latest head at verification was `4694011816d2f7d667740f81ce01bd12368c1f4e`.
+
+### Verification status
+
+GitHub Actions workflow lookup for this head with event `pull_request` returned no runs; the combined commit status returned no status entries. The new unit tests have **not** been executed in Termux yet. Do not call this a passing test or CI result.
+
+### Next step
+
+Run:
+`python -m unittest dm.tools.tests.test_la_noire_big_nx_record_profile -v`
+
+Then rerun `scripts/la_noire_big_nx_record_profile.py` against the user's original archive and sidecar, redirecting the report to a new output file. Compare `WORD4_ENDS_EXACTLY_AT_NEXT_SAME_MEMBER_CATEGORY_OFFSET` and the `WORD4_MEMBER_CATEGORY_SPANS` section for physics, scenecell, graphics2, and gridtextures. Treat even improved adjacency as correlation only; do not use word4 as an extraction length until payload framing is independently established. PR #20 stays open/draft, and the production APK and Persona 5 Strikers profile remain untouched.

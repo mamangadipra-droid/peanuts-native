@@ -2677,3 +2677,36 @@ grep -E 'WORD4_ENDS|WORD4_MEMBER_CATEGORY_SPANS|WORD4_CONTAINER_CLASS_SPANS' \
 ```
 
 Review the global, container-class, and member-category comparisons separately. These are candidate-range correlations only. Do not extract by word4 or infer a codec from adjacency statistics. PR #20 remains open/draft; production APK and Persona 5 Strikers remain untouched.
+
+
+## 106. User-run independent span-boundary summary (2026-12-10)
+
+The user ran the corrected `scripts/la_noire_big_nx_record_profile.py` against the original archive and sidecar and supplied these report lines:
+
+- `WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET 3613`
+- `WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET 255`
+- `WORD4_ENDS_BEFORE_NEXT_SAME_CONTAINER_CLASS_OFFSET 3613`
+- `WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CONTAINER_CLASS_OFFSET 244`
+- `WORD4_ENDS_BEFORE_NEXT_SAME_MEMBER_CATEGORY_OFFSET 3613`
+- `WORD4_ENDS_EXACTLY_AT_NEXT_SAME_MEMBER_CATEGORY_OFFSET 78`
+
+For the 3,613 matched candidate records, the candidate end is at or before the next indexed offset globally, within the same path-derived container class, and within the same path-derived member category. Exact adjacency is respectively 255/3,613 (7.1%), 244/3,613 (6.8%), and 78/3,613 (2.2%). The stricter category grouping reduces exact-next matches, so the evidence does not support treating word4 as the complete length of each member. The before-next results are expected to be related because the comparison groups are subsets of globally ordered offsets; they are not independent confirmations.
+
+### Important category naming limitation
+
+The script's `member_groups()` currently derives `container_class` from path component 3 and `member_category` from path component 4 for paths such as `intermediate/chunks/populated/physics/...`. Thus the two reported grouping axes are `populated` and the path folder `physics`, `scenecell`, `graphics2`, or `gridtextures`. They are path-derived groups, not a fully proven semantic/container relationship. In particular, do not label `graphics2` as exactly equal to the sidecar's `graphics_pvscell` family without explicitly reconciling the path and sidecar classifications.
+
+The user pasted only summary lines and section headings, not the contents under `WORD4_CONTAINER_CLASS_SPANS` or `WORD4_MEMBER_CATEGORY_SPANS`. The per-group category counts and the full word4 results are therefore not yet available for review.
+
+### Interpretation
+
+This report confirms that the record-profile script completes and returns consistent-looking summary totals for 3,613 candidate matches. It does not establish member extents, actual payload boundaries, or codecs. Candidate word4 remains an unproven span; positive gaps may represent padding, nested records, subobjects, or an unrelated field. No extraction should be performed using this value.
+
+### Next investigation
+
+1. Inspect complete group output (a few lines beneath each section heading) so category populations and exact/before counts are reviewed, not only aggregate totals.
+2. Independently inspect sidecar path parsing and derive both the four logical families and the nested directory grouping without conflating them.
+3. For physics/scenecell, compare candidate span ends with next offsets in the same family and inspect a small, deterministic sample of gap bytes (not just member starts/ends) to test padding vs. nested structure.
+4. For graphics_pvscell/gridtextures, continue searching for the table/record region that references their sidecar offsets; current strongest tail correlation still covers none of those rows.
+
+PR #20 remains open/draft; no BIG.NX decoder/extractor, runtime GLSLC, gameplay, or production APK success is claimed.

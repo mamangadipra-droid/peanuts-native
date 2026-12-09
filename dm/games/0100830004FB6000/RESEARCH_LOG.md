@@ -189,3 +189,42 @@ Historical PR comments document dedicated hook-workflow passes on earlier commit
 ## 12. Correction policy
 
 When new raw output contradicts an earlier note, append a dated correction with exact bytes/offsets and explicitly supersede the earlier inference. Do not silently erase historical observations. Keep user-run tests, GitHub Actions results, source inspection and interpretation clearly distinguished.
+
+
+## 13. Termux follow-up — exact terminal windows and available local samples (2026-12-09)
+
+User supplied fresh read-only output from `~/la-noire-member-samples`:
+
+### 13.1 Terminal windows
+
+- `ptm-line-29-64k.bin` is **missing**. This does not invalidate the earlier accepted line29 result: the earlier local file used in that run was `scenecell-line-29-64k.bin`, not `ptm-line-29-64k.bin`.
+- Line30: file size 65,536; PTM v7; main offset `0x690`. Window:
+  - `0x680: 04 00 2c 00 04 00 00 00`
+  - `0x688: 00 00 00 00 00 00 00 00`
+  - `0x690: 01 05 00 00 00 00 00 00`
+  - More header-like bytes at `0x698: 50 00 00 00 00 00 00 00`, `0x6a0: d0 0c 00 00 00 00 00 00`, `0x6a8: 00 00 00 00 dd cc bb aa`.
+- Line32: file size 65,536; PTM v7; main offset `0x300`. Window:
+  - `0x2e8: 04 00 2c 00 04 00 68 00`
+  - `0x2f0: 14 00 04 00 2c 00 04 00`
+  - `0x2f8: 00 00 00 00 00 00 00 00`
+  - `0x300: 01 04 00 00 00 00 00 00`
+  - Further bytes: `0x308: 50 00 00 00 00 00 00 00`, `0x310: 12 08 00 00 00 00 00 00`, `0x318: 00 00 00 00 dd cc bb aa`.
+- Line33: file size 65,536; PTM v7; main offset `0x360`. Window:
+  - `0x358: 04 00 68 00 14 00 04 00`
+  - `0x360: 01 04 00 00 00 00 00 00`
+  - Further bytes: `0x368: 50 00 00 00 00 00 00 00`, `0x370: cc 08 00 00 00 00 00 00`, `0x378: 00 00 00 00 dd cc bb aa`.
+- These observations strengthen the contrast between the zero-entry terminal forms (lines30/32) and line33's non-empty final block, but do **not** prove what the eight zero bytes mean. The bytes after main show a similar-looking header pattern but differing values; no field semantics are assigned.
+
+### 13.2 Available sample inventory
+
+The directory `~/la-noire-member-samples` contains:
+- `ptm-line-30-64k.bin` through `ptm-line-34-64k.bin` (five files, 64 KiB each);
+- `scenecell-line-26-64k.bin` through `scenecell-line-29-64k.bin`, plus line26 4 KiB and 256-byte variants;
+- `ptm-pointer-report.txt`, `ptm-statistics.txt`, `ptm-statistics-v2.txt`;
+- `physics-line-2.bin` (256 bytes).
+
+The expected directory `~/la-noire-survey-input` does not exist in this Termux session. This is a path/layout issue, not evidence that the survey input or original archive was deleted. Do not request another upload of the large archive at this stage.
+
+### 13.3 Next safe discriminator
+
+Use the already available `scenecell-line-29-64k.bin` as the PTM accepted two-block control and compare it directly with lines30/32/33. Then inspect the two existing report files (`ptm-pointer-report.txt`, `ptm-statistics-v2.txt`) for independent accepted-terminal samples. Keep the parser unchanged; do not equate post-main header-like fields with decoded metadata until separately validated.

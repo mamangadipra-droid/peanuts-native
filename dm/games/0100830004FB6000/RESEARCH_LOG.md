@@ -1409,3 +1409,26 @@ python scripts/la_noire_big_nx_candidate_context_audit.py "$ARCHIVE" --sidecar "
 Interpret only as byte-context comparisons. Similarity can indicate repeated slot framing worth investigating, but does not establish an index schema or member boundary. Do not follow target addresses or decode from these outputs.
 
 PR20 remains OPEN / DRAFT / UNMERGED; no archive, sidecar, APK, main branch, Persona 5 Strikers, or known-good profile modified.
+## 64. User-run hit/non-hit context audit results (2026-12-10)
+
+### Validation
+The user pulled commit `13eae1ce` and ran `dm.tools.tests.test_la_noire_big_nx_candidate_context_audit`; all 3 tests passed in Termux. This is a local test result, not GitHub Actions CI.
+
+### Graphics2 formula: stride 0x14 / alignment 0x6 / field +0 / absolute
+- Slot grid: 3,613 slots; 27 formula matches and 3,586 nonmatches.
+- Eight deterministic hit records and eight same-grid misses were sampled with 0x20 radius (84-byte context maximum).
+- Hit records consistently show sparse fields and many zero bytes; sample records have 9–10 zero bytes, 11–12 unique byte values, and 5 unique aligned u32 values.
+- Miss records look broadly similar: 8–10 zero bytes, 9–13 unique byte values, and five unique aligned u32 values. No visible marker or obvious framing discriminator emerges from the summarized statistics.
+- The candidate values are non-monotonic against sidecar offsets (as established in section 62); context hashes are all distinct in the displayed samples.
+- Interpretation: these byte statistics do not distinguish hit slots from misses. Candidate coincidences remain unvalidated.
+
+### Gridtextures formula: stride 0x2c / alignment 0x6 / field +0 / absolute
+- Slot grid: 1,642 slots; 3 formula matches and 1,639 nonmatches.
+- All three hit samples occur in the second half of the tail (section 62). The sampled hit records have 21–22 zero bytes, 19–21 unique byte values, and 9–10 unique aligned u32 values.
+- Miss controls have a similar broad profile: 18–22 zero bytes, 20–22 unique byte values, and 10–11 unique aligned u32 values. The summaries do not show a distinguishing framing signature.
+- Interpretation: three matches are too sparse, are spatially concentrated, and have no independent record-boundary confirmation. Do not treat this as an index.
+
+### Next decision
+The candidate-context audit does not provide a structural discriminator for either formula. Do not invest in these formulas further or write parsers around them. The next defensible direction is to investigate the actual physical organization suggested by the sidecar paths and prefix samples: graphics PVScell members reference named `.env.chunkpack.nx` / `.nopvs.env.chunkpack.nx` parents, while gridtextures has no parent text. Treat those paths only as hypotheses. Select multiple exact parent/member path pairs and inspect fixed, separately bounded raw windows at their independently indexed offsets where such rows exist; first establish whether parent paths are themselves indexed members. If parent path is not an indexed member, report that and do not calculate a parent byte extent.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No target pointers were followed, no physical boundaries/codecs were validated, and no extraction/decompression or production APK/main/P5S changes occurred.

@@ -74,7 +74,6 @@ def inspect_ptm(data: bytes) -> dict:
     pointer_count = raw_16_count = raw_32_count = 0
     blocks = []
     visited_cursors = set()
-    pending_count = None
 
     while True:
         if cursor in visited_cursors:
@@ -82,8 +81,7 @@ def inspect_ptm(data: bytes) -> dict:
         visited_cursors.add(cursor)
         if cursor + 2 > main_block:
             raise FormatError(f"pointer block count outside table at 0x{cursor:x}")
-        count = pending_count if pending_count is not None else read_u16(data, cursor)
-        pending_count = None
+        count = read_u16(data, cursor)
         if count > MAX_POINTERS or pointer_count + count > MAX_POINTERS:
             raise FormatError(f"pointer count exceeds safety limit: {count}")
 
@@ -118,23 +116,12 @@ def inspect_ptm(data: bytes) -> dict:
             pointer_count += count
             break
 
-        # The only footer bytes required by this cursor model are the four
-        # bytes of the block type. The old +6 guard rejected valid four-byte
-        # footers when the next count word begins close to main_block.
-        if block_end + 4 > main_block:
-            raise FormatError(f"partial block type footer before main data: 0x{block_end:x}")
+        # Keep the conservative footer rule until the block-chain grammar
+        # is validated against independent format evidence.
+        if block_end + 6 > main_block:
+            raise FormatError(f"partial block footer before main data: 0x{block_end:x}")
         block_type = read_u32(data, block_end)
         next_cursor = block_end + 4
-        if next_cursor + 2 > main_block:
-            raise FormatError(
-                f"partial next block count before main data: 0x{next_cursor:x}"
-            )
-        # Validate the next count now; the next loop will consume this
-        # count field as its own block header.
-        next_count = read_u16(data, next_cursor)
-        if next_count > MAX_POINTERS or pointer_count + next_count > MAX_POINTERS:
-            raise FormatError(f"pointer count exceeds safety limit: {next_count}")
-        pending_count = next_count
         blocks.append({
             "offset": cursor, "count": count,
             "entries_start": entries_start, "end": block_end,

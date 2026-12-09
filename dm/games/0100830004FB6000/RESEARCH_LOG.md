@@ -3351,3 +3351,11 @@ A strict fixture is added using an abbreviated report copied in the validation p
 The user's 8/8 tests passing with the actual file still rejected means the complete saved report has not yet been successfully compared. This section records the attempted fix; do not claim cross-cohort statistics until the exact-report fixture and user rerun pass.
 
 Archive and sidecar remain read-only. No member boundary, table grammar, codec, decompression, extraction, shader capture, runtime GLSLC capture, or gameplay success is established. PR20 remains open/draft/unmerged; CI remains unverified.
+
+## 129. Accept the probe's single-space MEMBER indentation (2026-12-10)
+
+The exact-format fixture added in section 128 exposed the remaining incompatibility. The comparator explicitly recognized only two leading spaces for the `MEMBER` line (`line.startswith("  MEMBER\\t")`), but the validation probe emits exactly one leading space (`" MEMBER\\t"`). This caused the parser to miss the member path and reject the report as incomplete.
+
+Correction: MEMBER recognition now accepts either one or two leading spaces while retaining the tab separator and existing metadata checks. The regression fixture was simplified to use the exact output shape and checks parsed identity, member path, and literal values.
+
+The user's saved full report still needs a successful rerun with this correction; no cross-cohort comparison result is claimed yet. No archive or sidecar reads/writes are performed by the comparator.

@@ -55,7 +55,7 @@ def parse_report(path: pathlib.Path) -> list[dict]:
                 continue
             if current is None:
                 continue
-            if line.startswith("  MEMBER\t"):
+            if line.startswith((" MEMBER\t", "  MEMBER\t")):
                 current["member"] = line.split("\t", 1)[1]
                 continue
             hash_match = HASH_RE.match(line)

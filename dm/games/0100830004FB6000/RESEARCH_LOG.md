@@ -3665,3 +3665,27 @@ It does not identify codecs, prove decompressed output, settle raw_size semantic
 Prioritize a small read-only payload sample from `props.big.nx` with nonzero raw_size. Record exact archive offset, packed_size, raw_size, bounded raw bytes, and payload SHA-256; seek independent framing/codec evidence before implementing decompression. Keep `cases.big.nx` as the zero-raw_size comparison cohort. Do not bulk-extract. Do not feed PTM v7 `populated.bd.big.nx` into this candidate 0x14 reader. Preserve all original archives and sidecars read-only.
 
 The user-run evidence was also recorded in PR20 comment #7569190526. PR20 remains draft/open/unmerged; main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched.
+
+
+## 147. Repository safety guardrails — no repeat of destructive file operations (2026-12-10)
+
+The user explicitly stated that accidental deletion caused significant distress and instructed that the same mistake must not happen twice. This is a binding workflow constraint for all PR20 work.
+
+### Mandatory file-safety rules
+1. **No deletion by default.** Do not call GitHub delete-file, shell `rm`, `git rm`, or equivalent destructive file operations as part of routine refactoring, renaming, cleanup, or testing.
+2. **No implicit rename.** A rename implemented as add-new + delete-old is prohibited unless the user explicitly approves the deletion after seeing the exact old and new paths and a verified backup.
+3. **No overwrite without version safety.** Before changing an existing tracked file, fetch its current contents and blob SHA from the target branch. Prefer additive new files or a new versioned filename for significant changes. When an update is essential, retain the previous exact blob in an immutable backup location or a separate backup branch/tag first, verify its hash, then update with the fetched current SHA. Never blindly overwrite.
+4. **No history rewriting.** Do not force-push, force-update refs, reset shared branch history, or amend/rebase published commits. Use forward-only commits on the existing PR20 branch.
+5. **Pre-commit review.** Before every repository write, inspect the current PR head, target branch, exact path(s), and current blob SHA. Do not run simultaneous writes to the same path. After writing, verify the resulting head, changed-file list, and file contents.
+6. **Preserve known-good files.** Never alter the main APK, Persona 5 Strikers assets/profile, release-title list, known-good profiles, original ROMFS archives, sidecars, dump packages, or checkpoint/resume data during this research.
+7. **Recovery first.** If a file appears missing or a write fails unexpectedly, stop and inspect Git history/branches/backup manifests. Do not recreate, delete, or overwrite based on assumptions.
+
+The prior parser naming adjustment remains in Git history; no further deletion is required. Future changes should use a separate new module path and keep existing validated code available. These rules apply to future contributors and handoffs.
+
+### Current verified baseline
+- The user confirmed the parser compiles and all 9 synthetic tests pass at branch head `6ed444860324d751e2eadf1b3d3327fdad744bf2`.
+- The user ran real-archive metadata-only validation on `cases.big.nx` (73/73 records) and `props.big.nx` (5,606/5,606 records). Both reports are written under a new isolated output folder and source archives/sidecars were not modified.
+- Current PR20 branch head before this safety update was `14555387103c81223fdde7cb708455734c1fc181`.
+- PR20 remains open, draft, and unmerged.
+
+Acknowledge the user's concern respectfully. Do not dismiss or minimize the impact. Any future proposed destructive action requires explicit consent; the default is preservation.

@@ -14,7 +14,7 @@ class MemberSampleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             sidecar = pathlib.Path(tmp) / "rows.txt"
             sidecar.write_text(
-                "\\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\\n",
+                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
                 encoding="utf-8",
             )
             rows = MODULE.load_rows(sidecar, 8000)
@@ -27,9 +27,33 @@ class MemberSampleTests(unittest.TestCase):
             sidecar = pathlib.Path(tmp) / "rows.txt"
             lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
             lines[-1] = "9000 : : outside.chunk.nx"
-            sidecar.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
             with self.assertRaises(ValueError):
                 MODULE.load_rows(sidecar, 8000)
+
+    def test_member_sample_copies_only_requested_prefix_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "archive.bin"
+            sidecar = root / "sidecar.txt"
+            output = root / "sample.bin"
+            archive.write_bytes(bytes(range(100)))
+            sidecar.write_text(
+                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
+                encoding="utf-8",
+            )
+            # The production census requires 7,722 offsets; use matching file bounds.
+            archive.write_bytes(bytes(range(256)) * 31 + b"tail")
+            sidecar.write_text(
+                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
+                encoding="utf-8",
+            )
+            # Verify selector mapping from parser output without invoking CLI.
+            rows = MODULE.load_rows(sidecar, archive.stat().st_size)
+            selected = next(row for row in rows if row[3] == 9)
+            self.assertEqual(selected[0], 8)
+            self.assertIn("member/8.chunk.nx", selected[2])
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

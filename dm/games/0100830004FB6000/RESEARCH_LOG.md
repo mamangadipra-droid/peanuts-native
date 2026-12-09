@@ -2443,3 +2443,18 @@ The eight pair values may represent a recurring set of parameters, but their rol
 
 ### Next gate
 Prioritize member-boundary evidence. Run the existing read-only whole-tail record-hypothesis scan and the candidate span audit with complete output redirected to files. Compare candidate `0x14` table record hits across all four indexed families and test candidate span ends against both global next offsets and independently grouped family/container offsets. Treat any exact adjacency or gap distribution only as correlation. For gridtextures, obtain the aligned-word outputs for count=1, 2, 3, 8, 11, 13, and 32 only if they help discriminate a hypothesis; do not keep expanding raw census output without a boundary question. No decoder or extractor should be written until an independently supported packed extent and codec are available.
+
+## 97. Added fixture-level tests for gridtextures census tools (2026-12-10)
+
+Added two focused unittest modules:
+- `dm/tools/tests/test_la_noire_big_nx_gridtextures_parameter_cohorts.py`
+- `dm/tools/tests/test_la_noire_big_nx_gridtextures_post_table_census.py`
+
+They exercise the candidate tag/count header arithmetic, LE32 count repetition/low16 correlation, diagonal parameter-pair decoding, and the census zero-prefix measurement using small synthetic fixtures. These tests do not require access to the user's full archive. The tests have been committed but not executed in this environment; no CI run/status is currently available for the latest head.
+
+### Next verification command
+Run both targeted tests on the PR branch before running the expensive archive surveys again:
+
+`python -m unittest dm.tools.tests.test_la_noire_big_nx_gridtextures_parameter_cohorts dm.tools.tests.test_la_noire_big_nx_gridtextures_post_table_census -v`
+
+After confirming the tests, continue with the existing tail-record hypothesis and span audits. These remain read-only numeric correlation studies, not a decoder. The actual packed-member range and codec still require independent confirmation.

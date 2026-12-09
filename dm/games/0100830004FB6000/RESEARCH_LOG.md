@@ -3588,3 +3588,40 @@ F. Only then add bounded payload decode and isolated extraction.
 
 Original ROMFS files and sidecars remain read-only. Never execute the original community unpacker/packer against the source. Keep PR20 draft/open/unmerged; do not change `main`, the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. A parser passing synthetic tests is not evidence of real-archive decode. No shader extraction, runtime GLSLC capture, gameplay, or general BIG.NX compatibility is claimed until demonstrated on real files.
 
+## 144. Reproduced community preflight on both trM# v1 control archives (2026-12-10)
+
+The user pulled PR20 head `e22256cd` and reported successful Python compilation plus all 9 focused `test_la_noire_community_bignx_preflight` tests passing.
+
+The user then ran the read-only preflight with `--require-all-matches` on the matching original ROMFS archive/sidecar pairs for both `cases.big.nx` and `props.big.nx`.
+
+### cases.big.nx
+- Archive size: 33,092,598 bytes; archive SHA-256: `e8117b08a230ad1fcbe02b3c51e6305654786f3cabd32b62eace0b5e217a64a6`.
+- Sidecar rows: 73; sidecar SHA-256: `da2e0466f4a2e5169f9384c4256b820747965f45b33a1f12294055cabe605fba`.
+- Candidate record size: 0x14; trailer u32 LE: 1,472; candidate first record: 33,091,138; table end exclusive: 33,092,590; trailer start: 33,092,594.
+- Offset matches: 73/73; mismatches: 0; invalid payload ranges: 0; overlap pairs: 0; candidate table intersections: 0; packed-size-zero records: 0; raw-size-nonzero records: 0.
+- JSON report SHA-256: `1d05fc8c7ea6fc83175c4a8225fcf253716805c301b244a27cf0fe74a8c72771`.
+
+### props.big.nx
+- Archive size: 490,363,732 bytes; archive SHA-256: `b595141ac41dc33d99979803f09fb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`.
+- Sidecar rows: 5,606; sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+- Candidate record size: 0x14; trailer u32 LE: 112,132; candidate first record: 490,251,612; table end exclusive: 490,363,724; trailer start: 490,363,728.
+- Offset matches: 5,606/5,606; mismatches: 0; invalid payload ranges: 0; overlap pairs: 0; candidate table intersections: 0; packed-size-zero records: 0; raw-size-nonzero records: 5,606.
+- JSON report SHA-256: `6eed698962c623b1026a1e84e6ea72af767f14825949ab5d52285bf237a3822a`.
+
+Both reports explicitly state `READ_ONLY_PREFLIGHT_NO_EXTRACTION_NO_DECOMPRESSION`. The JSON previews show only the first 12 rows, but the aggregate checks covered all 73 and 5,606 records respectively.
+
+### Decoder significance and limits
+
+This reproduces the candidate LANoireNX-style outer table convention on two local control pairs in the user's ROMFS: `cases.big.nx` and `props.big.nx`. The `props` cohort is particularly useful for the next metadata/parser milestone because every record has nonzero `raw_size`, while `cases` has raw_size zero throughout. The differing field populations are evidence that the decoder must preserve raw_size per record and must not assume all archives are uncompressed or treat raw_size as an adjacent byte extent.
+
+This validates outer table/offset/bounds consistency only. It does NOT identify the codec, prove raw_size semantics beyond the table field, verify decompressed bytes, parse nested chunkpacks, or extract any member. It does not generalize to `ptM#` v7 / `populated.bd.big.nx`.
+
+### Next implementation milestone
+1. Implement a new metadata-only `TrmV1Reader` module separate from the legacy scripts. It should parse the trailer/table and matching sidecar into an immutable manifest (index, name/path, offset, packed size, raw size), enforce row count/bounds/overflow/overlap rules, and expose no write/extract behavior in this phase.
+2. Add tests using synthetic archive fixtures plus a CLI `--inspect` mode. No decompressor is called.
+3. Compare all rows across `cases` and `props`, retaining each archive's own identity hashes and testing offset/size consistency. Do not infer codec from raw_size.
+4. Use bounded read-only samples from `props` payloads to identify codec via actual framing/signatures and reference format evidence. Unknown or ambiguous codecs remain unsupported.
+5. Keep PTM v7 as a separate reader project until the unmatched 4,109 sidecar entries are reconciled.
+
+Original archives and sidecars remain read-only. PR20 stays draft/open/unmerged. Main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched. No decoder, decompression, extraction, shader discovery, GLSLC capture, or gameplay success is claimed.
+

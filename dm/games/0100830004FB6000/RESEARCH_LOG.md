@@ -1256,3 +1256,36 @@ python scripts/la_noire_big_nx_family_record_audit.py "$ARCHIVE" --sidecar "$SID
 Historical hypothesis is that the candidate table maps physics/scenecell rows but not graphics PVScell/gridtextures. The new run must verify this on the current archive; do not hardcode those counts. The output will decide whether to search for a second independently structured family index or investigate whether existing tail records use a different field/transform for the remaining families. This does not yet decode the archive.
 
 PR20 remains OPEN / DRAFT / UNMERGED. GitHub Actions lookups for the previously checked head returned no workflows or statuses; no CI result is asserted. All protected production and P5S invariants remain in force.
+## 58. Reusable multi-game archive decoder architecture (December 10, 2026)
+
+### Goal
+Treat the L.A. Noire BIG.NX investigation as the first evidence-driven implementation target for a reusable archive-decoding framework, not as proof that every Nintendo Switch game shares one archive format.
+
+### Proposed layered design
+1. **Format-neutral core:** bounded binary readers, checked arithmetic, validation/error reporting, resource limits, and deterministic test fixtures. These utilities may be reused across formats.
+2. **Archive-format adapters:** independently identified container/table/member parsers. A BIG.NX adapter is only reusable for games whose archive structure is demonstrated to match it.
+3. **Codec registry:** explicit codec implementations selected only from verified metadata or validated signatures; never guess a codec from an unverified field.
+4. **Resource decoders:** optional handlers for shader, texture, model, audio, physics, and other payload formats. Container decoding and resource decoding remain separate concerns.
+5. **Game profiles:** declarative format/version/capability selection and provenance. Profiles must not silently override parser validation.
+6. **Validation corpus:** small legally supplied test samples with hashes, expected metadata, malformed-input cases, and cross-game regression tests.
+
+### Compatibility policy
+- Universal means a shared framework and reusable modules, not one parser that assumes all titles have identical layouts.
+- Report compatibility per archive format, version, codec, and resource family.
+- Add a game to a supported matrix only after independently validating archive boundaries, decoding output, and relevant resource interpretation on representative samples.
+- Unknown or unsupported data must fail closed with a clear diagnostic; do not silently emit guessed extraction output.
+
+### Current status and limits
+- The BIG.NX table/member framing and codec for the L.A. Noire populated.bd.big.nx archive remain unresolved.
+- Existing tail/sidecar correlations and family-prefix audits are hypotheses and diagnostics, not a complete decoder specification.
+- No cross-game compatibility has been established by this work.
+- The immediate implementation priority remains completing and validating the L.A. Noire archive format adapter using the user-provided local archive. The shared core must be introduced only where it does not contaminate known-good game profiles or the main APK.
+- PR20 remains the isolated, unmerged research workstream. Do not merge it or integrate experimental L.A. Noire changes into the main APK without explicit user authorization and successful validation.
+
+### Acceptance gates for future multi-game support
+1. Demonstrate a reproducible parser for the target archive format with validated member boundaries.
+2. Decode representative members with verified codec identification and byte-level or format-level validation.
+3. Exercise malformed, truncated, overlapping, and out-of-range inputs without unsafe reads/writes.
+4. Add regression fixtures for each supported format/version/codec combination.
+5. Validate resource handlers independently from container parsing.
+6. Test a second game only after its archive format is independently classified; record exact supported and unsupported capabilities rather than making a blanket compatibility claim.

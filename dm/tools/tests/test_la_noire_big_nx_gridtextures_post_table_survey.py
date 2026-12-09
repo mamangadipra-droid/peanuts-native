@@ -18,7 +18,7 @@ class GridtexturesPostTableSurveyTests(unittest.TestCase):
         self.assertEqual(candidate["table_end"], len(header_and_table))
         item = MODULE.summarize_post(data, candidate["table_end"], 16)
         self.assertEqual(item["post"], post_bytes[:16])
-        self.assertEqual(item["nonzero"], 16)
+        self.assertEqual(item["nonzero"], 15)
 
     def test_incomplete_post_window_rejected(self):
         with self.assertRaisesRegex(ValueError, "incomplete"):

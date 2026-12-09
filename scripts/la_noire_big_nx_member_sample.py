@@ -37,6 +37,13 @@ def load_rows(sidecar: pathlib.Path, archive_size: int):
             f"sidecar census mismatch rows={len(rows)} unique={len(set(offsets))} "
             f"zero={offsets.count(0)}"
         )
+    for index, (left, right) in enumerate(zip(offsets, offsets[1:]), 1):
+        if right <= left:
+            raise ValueError(
+                "sidecar offsets must be strictly increasing: "
+                f"line {rows[index - 1][3]} offset=0x{left:x}, "
+                f"line {rows[index][3]} offset=0x{right:x}"
+            )
     return rows
 
 

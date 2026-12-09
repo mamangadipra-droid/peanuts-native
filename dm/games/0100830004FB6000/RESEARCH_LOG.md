@@ -256,3 +256,26 @@ User supplied the contents of `ptm-pointer-report.txt` and `ptm-statistics-v2.tx
 2. Inspect the tail around line26 main offset `0x660` and compare its final entries with lines29/30/32/33; record exact block 1 last 16 u16 words.
 3. Determine from the existing sampler/index whether there are further accepted PTM v7 samples beyond lines26,29,30,32,33. Preserve line27/28 and lines31/34 as distinct/rejected classes.
 4. Keep parser unchanged until an independently validated grammar and synthetic tests cover both accepted terminal forms and the alternate/rejected layouts.
+
+
+## 15. PTM final-word comparison — user output (2026-12-09)
+
+User printed raw little-endian u16 words in the final 0x20 bytes before each declared main offset:
+
+- Line26 (`scenecell-line-26-64k.bin`, main `0x660`): repeated `0x0004, 0x002c` motif through `0x65c`; final u16 at `0x65e` is `0x0000`.
+- Line29 (`scenecell-line-29-64k.bin`, main `0x120`): repeated `0x002c, 0x0004`; final sequence `0x0118=0x0068, 0x011a=0x0014, 0x011c=0x0004, 0x011e=0x0000`.
+- Line30 (main `0x690`): repeated `0x0004, 0x002c`; `0x0686=0x0000`, followed by zeros at `0x0688, 0x068a, 0x068c, 0x068e`.
+- Line32 (main `0x300`): final nonzero motif includes `0x02ee=0x0068, 0x02f0=0x0014, 0x02f2=0x0004, 0x02f4=0x002c, 0x02f6=0x0004`; then zeros at `0x02f8, 0x02fa, 0x02fc, 0x02fe`.
+- Line33 (main `0x360`): final values `0x0358=0x0004, 0x035a=0x0068, 0x035c=0x0014, 0x035e=0x0004`; this is consistent with inspector's 169-entry final block ending at `0x360`.
+
+### Important alignment caveat
+
+The word-dump script simply iterated 16-bit values from `main-0x20` up to `main`; it did not know the parser's exact last-entry cursor or distinguish entry values from padding. In particular, the final `0x0000` at `0x65e` (line26) or `0x11e` (line29) must not be assumed to be a table entry just because it lies before the main offset. Likewise, the four zero u16 words before main in lines30/32 include both the zero-count terminal header/entry cursor/padding and perhaps terminal spacing; classify only with exact block cursors from inspector.
+
+### Current cautious conclusion
+
+The repeated `0x0004/0x002c` motif and trailer-like `0x0068,0x0014,0x0004` sequence recur across accepted samples. These are raw patterns only. The current evidence is sufficient to motivate exact cursor accounting, but not semantic interpretation or a parser change.
+
+### Next precise check
+
+Use the inspector's block boundaries to report the last 12 u16 words of each *non-empty final block* (line26 block1, line29 block1, line33 block1) and the exact cursor/padding for lines30/32's zero-count terminal block. For each sample, show offsets and raw words without extending the range past the last declared entry. Keep the parser unchanged.

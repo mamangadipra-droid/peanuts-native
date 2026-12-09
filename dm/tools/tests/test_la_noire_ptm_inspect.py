@@ -31,8 +31,8 @@ class PtmHeaderInspectionTests(unittest.TestCase):
     def test_summarizes_raw_values_without_semantic_interpretation(self):
         stats = MODULE.summarize_pointer_values([2, 2, 4, 126, 2, 2])
         self.assertEqual(stats["count"], 6)
-        self.assertEqual(stats["unique"], 4)
-        self.assertEqual(stats["duplicates"], 2)
+        self.assertEqual(stats["unique"], 3)
+        self.assertEqual(stats["duplicates"], 3)
         self.assertEqual(stats["top_values"][0], (2, 4))
         self.assertEqual(stats["adjacent_equal"], 2)
         self.assertEqual(stats["modulo_16"][2], 4)

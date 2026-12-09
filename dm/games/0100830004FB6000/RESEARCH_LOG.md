@@ -1212,3 +1212,14 @@ After section 53, code review found the parser's transition read of the next blo
 The two footer fixtures are pared back to one transition: the positive fixture contains one valid footer followed by one terminal count; the negative fixture contains the footer followed by only one byte of the next count and must be rejected by the explicit boundary guard. These tests exercise only the current experimental cursor model and do not establish that the archive's PTM tables follow it.
 
 The user-visible shell message \`bash: .../peanuts-native: Is a directory\` is a post-command/session-exit message after the failing unittest run, not evidence that the repository directory is damaged. Pressing Enter only closes the completed Termux session; it does not fix the test failure. Do not rerun the archive probes until the focused tests pass.
+
+
+## 55. Suspend speculative PTM footer fixture work (2026-12-10)
+
+The user-reported Termux run on branch head `8f0e85c7b96ee882702a724ce9590c433dc4fe4d` still showed the two footer fixtures failing: the positive fixture reached an out-of-bounds pointer-entry read at 0x18; the negative fixture raised a low-level u16 out-of-bounds error instead of the intended explicit partial-count message. Earlier attempts to repair these fixtures (sections 52–54) did not produce a passing test run.
+
+To stop repeated speculative grammar patches, the two footer-chain fixtures and the experimental pending-count transition are removed. The original conservative footer guard (`block_end + 6 <= main_block`) is restored. This means the parser will continue to reject the two real PTM archive samples at relative 0x61c and 0x110c with the `--window 0x2000` experiment; these are explicitly logged as unresolved/incomplete structural evidence, not corrupt inputs.
+
+The remaining tests cover the bounded fixed-window read and header/pointer parsing cases that were already passing. Passing those tests does NOT validate full PTM block-chain grammar, parent chunkpack framing, payload codecs, or any BIG.NX decoder. Do not expand the footer grammar without independent sample bytes or a trusted format reference. Real archive probes must remain paused until this conservative test suite passes.
+
+No archive, sidecar, extracted data, APK, main branch, Persona 5 Strikers, or known-good profile is modified. PR20 remains OPEN / DRAFT / UNMERGED.

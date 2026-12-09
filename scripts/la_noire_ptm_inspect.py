@@ -116,16 +116,24 @@ def inspect_ptm(data: bytes) -> dict:
             pointer_count += count
             break
 
-        if block_end + 6 > main_block:
-            raise FormatError(f"partial block footer before main data: 0x{block_end:x}")
+        # The only footer bytes required by this cursor model are the four
+        # bytes of the block type. The old +6 guard rejected valid four-byte
+        # footers when the next count word begins close to main_block.
+        if block_end + 4 > main_block:
+            raise FormatError(f"partial block type footer before main data: 0x{block_end:x}")
         block_type = read_u32(data, block_end)
+        next_cursor = block_end + 4
+        if next_cursor + 2 > main_block:
+            raise FormatError(
+                f"partial next block count before main data: 0x{next_cursor:x}"
+            )
         blocks.append({
             "offset": cursor, "count": count,
             "entries_start": entries_start, "end": block_end,
             "padding": padding, "entries": entries, "type": block_type,
         })
         pointer_count += count
-        cursor = block_end + 4
+        cursor = next_cursor
         if len(blocks) >= MAX_BLOCKS:
             raise FormatError(f"pointer block count exceeds safety limit: {MAX_BLOCKS}")
 

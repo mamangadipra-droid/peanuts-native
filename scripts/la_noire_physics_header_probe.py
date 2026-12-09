@@ -24,7 +24,7 @@ ROW = re.compile(
     r"(?P<container>[^:]*?)\s*:\s*(?P<member>.+?)\s*$"
 )
 MAGIC = bytes.fromhex("03 c5 51 f1")
-KNOWN_TAGS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
+KNOWN_MARKERS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
 
 
 class ProbeError(ValueError):
@@ -72,6 +72,26 @@ def find_all(data: bytes, needle: bytes):
             return out
         out.append(at)
         at += 1
+
+
+def select_physics_offsets(rows: dict[int, tuple[str, int]], count: int) -> list[int]:
+    """Select a deterministic, evenly spaced sample of physics members."""
+    if count <= 0:
+        raise ProbeError("physics sample count must be positive")
+    offsets = [
+        off for off, (member, _line_no) in sorted(rows.items())
+        if member.lower().endswith(".physics.chunk.nx")
+    ]
+    if not offsets:
+        raise ProbeError("sidecar contains no .physics.chunk.nx members")
+    if count >= len(offsets):
+        return offsets
+    if count == 1:
+        return [offsets[len(offsets) // 2]]
+    last = len(offsets) - 1
+    denominator = count - 1
+    indexes = [(i * last + denominator // 2) // denominator for i in range(count)]
+    return [offsets[index] for index in indexes]
 
 
 def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], header_size: int):
@@ -128,9 +148,9 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                     elif value == candidate:
                         labels.append("FIELD_EQUALS_PLUS_0x04")
                 print(f"U32_REL_0x{rel:02x}\t0x{value:08x}\t{','.join(labels) or '-'}")
-            for tag in KNOWN_TAGS:
-                positions = find_all(data, tag)
-                print(f"TAG_{tag.decode('ascii')}\t{[hex(x) for x in positions]}")
+            for marker in KNOWN_MARKERS:
+                positions = find_all(data, marker)
+                print(f"ASCII_SUBSTRING_{marker.decode('ascii')}\t{[hex(x) for x in positions]}")
             print("HEADER_HEX")
             for pos in range(0, min(0x80, len(data)), 16):
                 chunk = data[pos:pos + 16]
@@ -145,13 +165,27 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("archive", type=pathlib.Path)
     ap.add_argument("--sidecar", required=True, type=pathlib.Path)
-    ap.add_argument("--offset", action="append", type=lambda x: int(x, 0), required=True)
+    ap.add_argument("--offset", action="append", type=lambda x: int(x, 0), default=[],
+                    help="explicit archive offset (repeatable)")
+    ap.add_argument("--sample-physics", type=int, default=0,
+                    help="also inspect an evenly spaced sample of N physics members")
     ap.add_argument("--header-size", type=lambda x: int(x, 0), default=0x200)
     args = ap.parse_args(argv)
     if args.header_size < 0x80 or args.header_size > 0x10000:
         ap.error("--header-size must be between 0x80 and 0x10000")
+    if args.sample_physics < 0:
+        ap.error("--sample-physics cannot be negative")
+    if not args.offset and args.sample_physics == 0:
+        ap.error("provide --offset at least once or use --sample-physics N")
     try:
-        inspect(args.archive.expanduser(), args.sidecar.expanduser(), args.offset, args.header_size)
+        archive = args.archive.expanduser()
+        sidecar = args.sidecar.expanduser()
+        offsets = list(args.offset)
+        if args.sample_physics:
+            rows = parse_index(sidecar, archive.stat().st_size)
+            offsets.extend(select_physics_offsets(rows, args.sample_physics))
+        offsets = list(dict.fromkeys(offsets))
+        inspect(archive, sidecar, offsets, args.header_size)
     except (OSError, ProbeError) as exc:
         print(f"PROBE_ERROR\t{exc}", file=sys.stderr)
         return 2

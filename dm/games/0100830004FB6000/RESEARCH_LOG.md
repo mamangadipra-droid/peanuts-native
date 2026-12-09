@@ -3407,3 +3407,35 @@ The user's latest run after section 133 fails only in the new escaped-tab fixtur
 Correction: rebuild the fixture using an explicit `escaped_tab = "\\\\" + "t"` value and use that exact same value in the report fields and assertions. Persist the report to a temporary UTF-8 file, verify the escaped separator is present in the persisted text, then pass it to `parse_report` and assert identity, values, and SHA-256. This avoids ambiguous raw-string escaping and hard-coded slash counts in the assertion.
 
 No full validation-report comparison result is claimed. PR20 remains draft/open/unmerged; original archive and sidecar remain read-only.
+
+## 135. Successful disjoint gridtextures literal-value comparison (2026-12-10)
+
+The user reports a successful rerun in Termux after synchronizing commit `264abf87fedc073e762cfcbe4ff03433ee3bea05`.
+
+### Validation performed
+- `py_compile` succeeded for the comparator and its test module.
+- All 11 tests in `dm.tools.tests.test_la_noire_big_nx_gridtextures_value_compare` passed.
+- The comparator successfully read and validated all 12 samples from `$HOME/la-noire-work/gridtextures-disjoint-validation.txt`.
+- The output ended with `DONE_READ_ONLY`; it rendered the comparison report to `$HOME/la-noire-work/gridtextures-validation-comparison.txt` and the console capture was saved as `$HOME/la-noire-work/gridtextures-validation-console.txt`.
+
+### Cross-sample results
+- Samples: 12.
+- Distinct literal u32 values: 1,299.
+- Value-presence distribution: `{1: 635, 2: 234, 3: 144, 4: 99, 5: 52, 6: 36, 7: 35, 8: 30, 9: 22, 10: 8, 11: 4}`.
+- No literal value appears in all 12 samples.
+- Four values appear in 11 of 12 samples: `3354062368`, `400536630`, `4027122902`, and `3984626289`.
+- All 12 samples are strictly increasing and duplicate-free (`unique == count`).
+- Highest pairwise Jaccard similarity: ordinals 215 and 70, shared 173 values out of a 422-value union, Jaccard `0.409953`.
+- Other notable pairwise similarities: ordinals 240 and 235, shared 219 / union 555, Jaccard `0.394595`; ordinals 70 and 185, shared 192 / union 526, Jaccard `0.365019`; ordinals 115 and 240, shared 199 / union 557, Jaccard `0.357271`; ordinals 300 and 40, shared 123 / union 366, Jaccard `0.336066`.
+
+### Interpretation
+These 12 candidate arrays in the disjoint validation cohort are all sorted strictly increasing sets of unique 32-bit literal values, and they share a partially overlapping value universe. The result is consistent with recurring identifiers/keys or another common value domain, but the evidence does not distinguish hashes, IDs, packed descriptors, resource keys, offsets, or pointers. Do not assign semantics or follow any value.
+
+The validation cohort was selected disjointly from the earlier holdout by family ordinal partition (`% 5 == 0` versus `% 5 == 1`), but both probes use the same candidate tag/count hypothesis and the same sidecar/archive context. This is cross-cohort reproducibility of observed byte/value patterns, not independent proof of the underlying table grammar or physical member boundaries.
+
+### Evidence limits and next step
+The result does not establish a physical member boundary, table grammar, pointer relationships, codec, decompression, extraction, shader extraction, runtime GLSLC capture, or gameplay success. The gridtextures family remains unmatched to the candidate outer footer table. A useful next research step is to seek independently sourced framing/member-boundary evidence, while keeping all reads bounded and read-only; do not chase candidate values.
+
+No report SHA-256 was included in the user's pasted output; do not invent or backfill one. Original archive and sidecar remain read-only. Keep L.A. Noire changes in PR20. Do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles.
+
+PR20 remains open/draft/unmerged. GitHub Actions workflow-run and commit-status queries for the current PR head returned no entries; CI is not verified.

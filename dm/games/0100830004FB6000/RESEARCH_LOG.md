@@ -2244,3 +2244,32 @@ The user inspected the already-created 4 KiB sample files using Python's standar
 
 ### Next read-only experiment
 For the two gridtextures samples only, produce a compact offset-indexed u16/u32 view beginning at each count-derived table end, and report adjacent-value runs and frequency counts over a fixed 0x100-byte post-table window. Keep raw bytes alongside interpreted little-endian views; do not name fields or infer extents from these patterns.
+
+## 88. User-run post-table u16/u32 views for two gridtextures samples (2026-12-10)
+
+The user ran the bounded 0x100-byte post-table inspection on the two 4 KiB gridtextures samples. This is user-run Termux output, not CI.
+
+### COUNT_11 sample (sidecar line 822)
+- Candidate table ends at `0x30`; 256 post-table bytes were inspected.
+- The little-endian u16 display begins with values `0xdc00, 0, 11, 0, 11, 5, 0x1e00, 0, 0x1e00, 0, 0x1600, 0, ...`.
+- At offsets `0x64–0x78`, the u16 values form a compact sequence `2, 9, 7, 10, 4, 5, 6, 8, 0, 1, 3`.
+- At `0x7a–0x84`, values include `0x0100, 0x0302, 0x0400, 0x0404, 0x0404, 2`.
+- A zero run begins at `0x86` and spans 21 u16 values before nonzero data resumes at `0xb0`.
+- From `0xb0` onward, repeated 16-byte-looking groups are visible in the raw-aligned u32 view, including recurring `0x0000f3f2` and multiple nonzero 16-bit pairs. No record schema is assigned.
+
+### COUNT_32 sample (sidecar line 846)
+- Candidate table ends at `0x84`; 256 post-table bytes were inspected.
+- The little-endian u16 display begins `0x2000, 2, 32, 0, 32, 7`, followed by repeated pairs such as `0x0c00,0`, `0x1e00,0`, `0x1600,0`, `0x1000,0`, `0x0a00,0`, `0x1400,0`, and `0x0e00,0`.
+- At `0xc8–0x106`, the u16 values form a permutation-like sequence containing values from 0 through 31, with no claim yet about its role.
+- At `0x108–0x124`, nonzero packed-looking values appear; a zero run begins at `0x128` and continues through the end of the inspected 0x100-byte window.
+- The u32 view is simply the same bytes grouped in four-byte little-endian words; it is not independent evidence of 32-bit field boundaries.
+
+### Comparative interpretation and limits
+- Both samples contain multiple apparent subregions after the counted-u32 array: repeated scalar-like pairs, compact small-integer sequences, and later data/zero runs. Their offsets and lengths differ with the sample's count.
+- The u16 values such as `0xdc00`, `0x1e00`, and `0x0c00` are byte-order-sensitive observations. The raw bytes should be retained and both endian interpretations checked before proposing field meaning; no dimensions, byte order, or semantic labels are established.
+- The COUNT_11 sequence `2,9,7,10,4,5,6,8,0,1,3` and COUNT_32 values 0–31 look permutation-like, but this alone does not prove an index remap or any particular topology.
+- The 16-byte-looking repeated groups in COUNT_11 and zero run in COUNT_32 are bounded-window observations only. They do not establish member boundaries, total data size, payload codec, or whether the regions are equivalent across files.
+- The cross-family pvscell control remains excluded from gridtextures interpretation. No decode, extraction, or runtime validation occurred.
+
+### Next read-only experiment
+Generate side-by-side raw byte, little-endian u16, and big-endian u16 views for the first 0x60 bytes after each table end. Also print the candidate small-integer sequence and its sorted values separately. Keep the analysis bounded to these two samples and avoid assigning field semantics until the same offsets/patterns are confirmed across a broader set of gridtextures members.

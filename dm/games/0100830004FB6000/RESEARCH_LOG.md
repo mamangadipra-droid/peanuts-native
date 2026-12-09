@@ -1432,3 +1432,22 @@ The user pulled commit `13eae1ce` and ran `dm.tools.tests.test_la_noire_big_nx_c
 The candidate-context audit does not provide a structural discriminator for either formula. Do not invest in these formulas further or write parsers around them. The next defensible direction is to investigate the actual physical organization suggested by the sidecar paths and prefix samples: graphics PVScell members reference named `.env.chunkpack.nx` / `.nopvs.env.chunkpack.nx` parents, while gridtextures has no parent text. Treat those paths only as hypotheses. Select multiple exact parent/member path pairs and inspect fixed, separately bounded raw windows at their independently indexed offsets where such rows exist; first establish whether parent paths are themselves indexed members. If parent path is not an indexed member, report that and do not calculate a parent byte extent.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No target pointers were followed, no physical boundaries/codecs were validated, and no extraction/decompression or production APK/main/P5S changes occurred.
+## 65. Exact sidecar parent/member lookup probe (2026-12-10)
+
+Added `scripts/la_noire_big_nx_parent_member_probe.py` and `dm/tools/tests/test_la_noire_big_nx_parent_member_probe.py`.
+
+The tool samples rows from one selected child family (graphics2/PVScell or gridtextures), then checks whether each child's exact parent-path string exists as a member path in the same sidecar. Only when an exact member-path match exists does it read a fixed-size prefix at that independently indexed parent offset. It never derives the parent offset from the child or assumes physical containment.
+
+Run after pulling latest PR20 head:
+
+```bash
+python -m unittest dm.tools.tests.test_la_noire_big_nx_parent_member_probe -v
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_parent_member_probe.py "$ARCHIVE" --sidecar "$SIDECAR" --family graphics2 --window 0x100 --samples 12
+python scripts/la_noire_big_nx_parent_member_probe.py "$ARCHIVE" --sidecar "$SIDECAR" --family gridtextures --window 0x100 --samples 12
+```
+
+Interpretation: exact path matches show only that the sidecar also indexes a row with that path. They do not prove physical parent/child nesting. If no exact rows are found, parent path strings remain metadata labels, and the next step should be to identify how the sidecar producer encodes container identity.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No data extraction/decompression and no production APK/main/P5S changes.

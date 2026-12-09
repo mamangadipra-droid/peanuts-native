@@ -63,13 +63,12 @@ def main(argv=None):
                     help="fixed bytes to sample immediately after the 0x30-byte observed header (1..0x100)")
     ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
                     help="bytes per sampled point (1..0x100)")
+    args = ap.parse_args(argv)
     if not 1 <= args.payload_window <= MAX_WINDOW:
         ap.error("--payload-window must be between 1 and 0x100")
     if not 1 <= args.window <= MAX_WINDOW:
-
-    if not 1 <= args.payload_window <= MAX_WINDOW:\n        ap.error("--payload-window must be between 1 and 0x100")\n    if not 1 <= args.window <= MAX_WINDOW:
         ap.error("--window must be between 1 and 0x100")
-    if args.sample_physics < 0 or args.sample_physics > MAX_SAMPLES:
+        if args.sample_physics < 0 or args.sample_physics > MAX_SAMPLES:
         ap.error(f"--sample-physics must be 0..{MAX_SAMPLES}")
     if not args.offset and not args.sample_physics:
         ap.error("provide --offset or --sample-physics")

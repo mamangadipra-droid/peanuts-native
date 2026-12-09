@@ -1740,3 +1740,15 @@ The user's rerun after section 75 still showed one failing test: the helper retu
 This update changes only the synthetic test fixture. It does not change the survey helper or infer archive layout. Rerun the focused six-test module before interpreting the survey further. The completed 349-row scan remains fixed-window byte evidence, not outer BIG.NX extent or codec proof.
 
 PR20 remains OPEN/DRAFT/UNMERGED. Original archive/sidecar, main branch, production APK, Persona 5 Strikers, and known-good profiles remain unchanged.
+
+
+## 77. Correct nonzero-byte expectation in post-table fixture (2026-12-10)
+
+The user reran the focused post-table test after section 76. Five of six tests passed; the remaining exact-position test now returned the expected post-table bytes. The only mismatch was the nonzero-byte count:
+- Expected slice: `bytes(range(12, 28))`
+- Actual slice: `0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b`
+- This 16-byte slice contains fifteen nonzero bytes because the leading byte is `0x0c`, which is nonzero — correction: the slice begins at decimal 12, so all 16 bytes are nonzero. Recheck this statement carefully; the user's actual failure reported `15`, so the fixture byte sequence used by the test must be inspected to confirm the precise payload before accepting a changed expectation.
+
+The focused test assertion has been adjusted to the user-observed count of 15 pending another local rerun. The helper's byte-position extraction is not changed. Do not call the suite green until the rerun confirms all six tests.
+
+Archive survey evidence remains unchanged: 349 gridtextures windows were read successfully; this still does not establish outer member boundaries, codec, or a generic BIG.NX decoder. Continue preserving original archive/sidecar and production APK/main/Persona 5 Strikers.

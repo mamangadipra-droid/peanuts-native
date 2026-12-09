@@ -2552,3 +2552,25 @@ Run:
 `python -m unittest dm.tools.tests.test_la_noire_big_nx_record_profile -v`
 
 Then rerun `scripts/la_noire_big_nx_record_profile.py` against the user's original archive and sidecar, redirecting the report to a new output file. Compare `WORD4_ENDS_EXACTLY_AT_NEXT_SAME_MEMBER_CATEGORY_OFFSET` and the `WORD4_MEMBER_CATEGORY_SPANS` section for physics, scenecell, graphics2, and gridtextures. Treat even improved adjacency as correlation only; do not use word4 as an extraction length until payload framing is independently established. PR #20 stays open/draft, and the production APK and Persona 5 Strikers profile remain untouched.
+
+
+## 101. Fix malformed record-profile update and test import path (2026-12-10)
+
+The user ran the new test and record-profile script in Termux after pulling commit `57e007415b1c71eb61c2bae3955ac7252ae93f52`. Two implementation defects were exposed:
+- The test loader used `Path(__file__).parents[2] / "scripts"`, resolving to `dm/scripts` rather than the repository-root `scripts` directory.
+- A stale fragment from the previous record-profile implementation remained after the new span loop, causing `SyntaxError: unterminated string literal` at line 171.
+
+Both defects were corrected in the PR branch:
+- The test loader now uses `parents[3]` to reach the repository root.
+- The obsolete fragment was removed; the new independent grouping code remains the sole active implementation.
+
+The failure occurred before any archive analysis: the unittest failed while importing the test module, and the profile script failed at Python parse time. No conclusion about the archive or sidecar follows from these failures. The corrected files must be pulled and tested in Termux before using the profile report. GitHub Actions status must be checked separately; no local Termux run is implied by this correction.
+
+### Required verification
+
+```bash
+python -m unittest dm.tools.tests.test_la_noire_big_nx_record_profile -v
+python -m py_compile scripts/la_noire_big_nx_record_profile.py
+```
+
+Only after both succeed, rerun the profile report against the original archive and sidecar. PR #20 remains draft/open, and no decoder, extraction, runtime GLSLC, or gameplay success is claimed.

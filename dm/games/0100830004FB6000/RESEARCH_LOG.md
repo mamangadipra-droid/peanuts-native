@@ -2927,3 +2927,62 @@ Decision:
 5. Do not alter the main APK, release title list, Persona 5 Strikers, or compatibility claims. PR20 remains the L.A. Noire experimental workstream.
 
 Answer to user: the current decoder effort is specific to L.A. Noire's `populated.bd.big.nx` and related observed formats. It cannot be assumed to support all games. A future reusable framework is possible, but each game's archive format and compression must be identified and implemented/tested separately. This record describes an architecture decision, not an implemented decoder.
+
+
+## 115. Next user-run Termux investigation: stratified graphics/gridtextures prefixes (2026-12-10)
+
+The user asked to continue and provide the next commands. The next bounded investigation is deliberately limited to existing read-only scripts and does not claim decoder progress.
+
+Verified current CLI contracts from the branch:
+- `scripts/la_noire_big_nx_family_prefix_sample.py ARCHIVE --sidecar SIDECAR [--window 0x40..0x100] [--family graphics_pvscell|physics|generic_chunk|gridtextures]`. It chooses one deterministic sample per requested family, reports header bytes/signatures/hash and parent-path diagnostics, and performs no extraction/decompression/writes.
+- `scripts/la_noire_big_nx_gridtextures_pattern_compare.py ARCHIVE --sidecar SIDECAR [--samples 1..16] [--window 0x40..0x100]`. It reads evenly spaced gridtextures rows and reports descriptive fixed-window byte statistics only.
+- `scripts/la_noire_big_nx_gridtextures_sequence_census.py ARCHIVE --sidecar SIDECAR [--window 0x40..0x100] [--min-members 2..349] [--top 1..200] [--show-examples 0..32]`. It reports repeated literal prefixes; values are not decoded fields.
+- The existing `scripts/la_noire_big_nx_span_audit.py` performs candidate-span/gap analysis only. It explicitly does not extract data.
+
+Recommended next Termux run: pull the exact PR20 head; compile the three survey scripts; run their existing fixture tests if present; then run family prefix sampling and a 16-member gridtextures pattern comparison plus sequence census, writing reports outside the repository. Keep archive/sidecar read-only.
+
+Suggested commands (paths from the user's established setup):
+```bash
+cd "$HOME/peanuts-native" || exit 1
+git pull --ff-only origin research/la-noire-android-hook-validation || exit 1
+
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+OUT="$HOME/la-noire-work"
+mkdir -p "$OUT"
+
+python -m py_compile \
+  scripts/la_noire_big_nx_family_prefix_sample.py \
+  scripts/la_noire_big_nx_gridtextures_pattern_compare.py \
+  scripts/la_noire_big_nx_gridtextures_sequence_census.py || exit 1
+
+python scripts/la_noire_big_nx_family_prefix_sample.py \
+  "$ARCHIVE" --sidecar "$SIDECAR" --window 0x100 \
+  > "$OUT/big-nx-family-prefix-v1.txt" || exit 1
+
+python scripts/la_noire_big_nx_gridtextures_pattern_compare.py \
+  "$ARCHIVE" --sidecar "$SIDECAR" --samples 16 --window 0x100 \
+  > "$OUT/big-nx-gridtextures-pattern-16.txt" || exit 1
+
+python scripts/la_noire_big_nx_gridtextures_sequence_census.py \
+  "$ARCHIVE" --sidecar "$SIDECAR" --window 0x100 \
+  --min-members 8 --top 40 --show-examples 12 \
+  > "$OUT/big-nx-gridtextures-sequence-v1.txt" || exit 1
+
+grep -E '^(LA_NOIRE_|ARCHIVE_BYTES|SIDECAR_ROWS|GRIDTEXTURES_ROWS|SAMPLES_SELECTED|WINDOW_BYTES|UNIQUE_PREFIX_SHA256|SEQUENCES_MEETING_MIN_MEMBERS|SEQ|RARE|FAMILY|SIDECAR_LINE|OFFSET|MEMBER|FIRST32|SIGNATURES|LIMITATION|DONE_READ_ONLY)' \
+  "$OUT/big-nx-family-prefix-v1.txt" \
+  "$OUT/big-nx-gridtextures-pattern-16.txt" \
+  "$OUT/big-nx-gridtextures-sequence-v1.txt"
+```
+
+No corresponding standalone test modules for the family-prefix, pattern-compare, or sequence-census scripts were present in the PR changed-file inventory at this point; syntax compilation is the immediate check. Do not invent unittest module names. If the user wants test discovery, use `find dm/tools/tests -maxdepth 1 -type f -iname '*gridtextures*' -o -iname '*family_prefix*'` and review the actual matches before selecting modules.
+
+Expected report completion markers: all three outputs should contain `DONE_READ_ONLY`. Preserve complete reports, especially any `SAMPLE_REJECTED`, `COMPARE_REJECTED`, or `CENSUS_REJECTED` failure; do not summarize a failure as success.
+
+Interpretation guardrails:
+- The family-prefix survey is only one selected sample per family; it cannot establish the whole family schema.
+- The 16 gridtextures windows are deterministic evenly spaced samples; treat as a comparison/holdout-style survey, not proof of the 349-member schema.
+- Repeated sequences are literal bytes only, not pointers, lengths, offsets, or codecs.
+- No candidate values are followed; no payload is extracted/decompressed; no source data is written.
+- This is the next evidence-gathering step, not a decoder implementation. Outer framing, member extents, and codec identification remain required gates.
+- PR20 remains open/draft/unmerged; keep main APK and Persona 5 Strikers unchanged.

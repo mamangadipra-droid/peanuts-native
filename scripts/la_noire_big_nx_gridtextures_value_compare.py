@@ -15,12 +15,13 @@ import re
 import sys
 
 SAMPLE_RE = re.compile(
-    r"^SAMPLE[\t ]+(?:ordinal|family_ordinal)=(\d+)\s+line=(\d+)\s+offset=(0x[0-9a-fA-F]+)"
-    r"\s+tag=(\d+)\s+count=(\d+)\s+table_bytes=(\d+)"
-    r"\s+candidate_end=(0x[0-9a-fA-F]+)\s+status=(\S+)$"
+    r"^SAMPLE[\t ]+(?:ordinal|family_ordinal)=(\d+)[\t ]+line=(\d+)[\t ]+offset=(0x[0-9a-fA-F]+)"
+    r"[\t ]+tag=(\d+)[\t ]+count=(\d+)[\t ]+table_bytes=(\d+)"
+    r"[\t ]+candidate_end=(0x[0-9a-fA-F]+)[\t ]+status=(\S+)$"
 )
 VALUES_RE = re.compile(r"^[\t ]+VALUES_U32_LE_LITERAL_ONLY[\t ]+\[(.*)\][\t ]*$")
 HASH_RE = re.compile(r"^[\t ]+TABLE_SHA256[\t ]+([0-9a-f]{64})[\t ]*$")
+MEMBER_RE = re.compile(r"^[\t ]+MEMBER[\t ]+(.+?)\s*$")
 
 
 class ReportError(ValueError):
@@ -55,8 +56,9 @@ def parse_report(path: pathlib.Path) -> list[dict]:
                 continue
             if current is None:
                 continue
-            if line.startswith((" MEMBER\t", "  MEMBER\t")):
-                current["member"] = line.split("\t", 1)[1]
+            member_match = MEMBER_RE.match(line)
+            if member_match:
+                current["member"] = member_match.group(1)
                 continue
             hash_match = HASH_RE.match(line)
             if hash_match:

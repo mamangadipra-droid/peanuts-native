@@ -3359,3 +3359,13 @@ The exact-format fixture added in section 128 exposed the remaining incompatibil
 Correction: MEMBER recognition now accepts either one or two leading spaces while retaining the tab separator and existing metadata checks. The regression fixture was simplified to use the exact output shape and checks parsed identity, member path, and literal values.
 
 The user's saved full report still needs a successful rerun with this correction; no cross-cohort comparison result is claimed yet. No archive or sidecar reads/writes are performed by the comparator.
+
+## 130. Harden the comparison parser against the validation probe's emitted format (2026-12-10)
+
+After three user-side attempts, all comparator unit tests passed but the full validation report continued to return `no SAMPLE records found`. Review is now based directly on the committed emitter in `scripts/la_noire_big_nx_gridtextures_validation_probe.py` and the parser in `scripts/la_noire_big_nx_gridtextures_value_compare.py`.
+
+The parser has been refactored to use explicit tab/space separators for each metadata field and a dedicated MEMBER regex. It continues to validate sample identity, READ_EXACT status, count, byte length, candidate-end arithmetic, and SHA-256. It does not derive semantics from any table values.
+
+The earlier exact-record fixture has been replaced with a full validation-probe-shaped block including the report header, census metadata, READ_STATUS summary, tab-separated SAMPLE line, two-space-indented MEMBER/hash/value rows, limitation lines, and DONE_READ_ONLY. It checks identity, member path, literal values, and hash.
+
+This is a parser compatibility correction only. The full saved report still requires a user-side rerun; no cross-cohort comparison statistics are yet accepted as evidence. Original archive and sidecar remain read-only. No member boundary, grammar, codec, decompression, extraction, shader capture, GLSLC runtime capture, or gameplay success is proven. PR20 remains open/draft/unmerged; CI status is not verified.

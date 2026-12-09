@@ -1,0 +1,1 @@
+Temporary fixture arithmetic marker. This file will be removed immediately after validation.

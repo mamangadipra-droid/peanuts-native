@@ -119,6 +119,27 @@ class GridtexturesValueCompareTests(unittest.TestCase):
             "0x1b534ce5c", "READ_EXACT",
         ))
 
+    def test_parses_literal_backslash_tab_report_from_termux(self):
+        sample_values = [1241843510, 1562482091]
+        packed = b"".join(value.to_bytes(4, "little") for value in sample_values)
+        digest = hashlib.sha256(packed).hexdigest()
+        report = "\n".join([
+            "LA_NOIRE_GRIDTEXTURES_DISJOINT_VALIDATION_READ_ONLY",
+            r"ARCHIVE_BYTES\\\t8472138912",
+            r"SAMPLE\\\tfamily_ordinal=335\\\tline=6634\\\toffset=0x1b534ce50\\\ttag=4\\\tcount=2\\\ttable_bytes=8\\\tcandidate_end=0x1b534ce5c\\\tstatus=READ_EXACT",
+            r"  MEMBER\\\tintermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
+            r"  TABLE_SHA256\\\t${digest}",
+            r"  VALUES_U32_LE_LITERAL_ONLY\\\t[1241843510, 1562482091]",
+            "LIMITATION\\tNo decoding or extraction.",
+            "DONE_READ_ONLY",
+            "",
+        ])
+        parsed = self.parse(report)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["ordinal"], 335)
+        self.assertEqual(parsed[0]["values"], sample_values)
+        self.assertEqual(parsed[0]["sha256"], digest)
+
     def test_pairwise_intersections_and_presence(self):
         samples = [self.sample(0, [1, 2, 2, 3]), self.sample(1, [2, 3, 4])]
         parsed = self.parse(build_report(samples))

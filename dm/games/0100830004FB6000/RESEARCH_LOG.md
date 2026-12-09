@@ -3380,3 +3380,12 @@ Also add a direct unit test against `MODULE.SAMPLE_RE` with the exact probe samp
 
 Next user run should inspect diagnostics. If path/size/header/sample-line excerpts show the wrong file or zero sample lines, regenerate the validation report with the validation probe before re-running the comparator. No comparison results are claimed at this stage.
 
+## 132. Normalize literal escaped tabs observed in Termux report (2026-12-10)
+
+The user's diagnostic run identifies the root cause of the repeated `no SAMPLE records found`: the saved 42,378-byte report contains escaped tab text, not tab characters. For example, the preview renders header rows as `ARCHIVE_BYTES\\\\\\t8472138912`, and the sample excerpt likewise contains `SAMPLE\\\\\\tfamily_ordinal=...`. Thus the existing strict parser regex could not match the sample record even though the text `SAMPLE` was present.
+
+Correction: the comparator now normalizes the exact observed escaped-tab variants into real tab separators before parsing. The normalization is narrow (backslash-t sequences only); it does not alter numeric fields or literal u32 values. A regression test constructs a Termux-style report with literal escaped separators and verifies identity, value list, and SHA-256. Input diagnostics remain in place so path, size, preview, and sample excerpts are visible on future runs.
+
+Important: this is a verified explanation from the user-provided INPUT_PREVIEW / INPUT_SAMPLE_LINES, not a guess about the regex. A successful full 12-sample comparison remains pending the user rerun. Do not claim table semantics, member boundaries, codec/decompression, extraction, shader capture, GLSLC runtime capture, or gameplay success.
+
+Source archive and sidecar remain read-only. All L.A. Noire research remains in PR20. Main APK, Persona 5 Strikers, release-title lists, and known-good profiles remain unchanged.

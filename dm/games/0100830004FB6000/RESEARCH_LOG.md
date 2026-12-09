@@ -1167,3 +1167,21 @@ python scripts/la_noire_ptm_inspect.py --archive "$ARCHIVE" --offset 0x1143da9f0
 If either run succeeds, compare table counts/widths/block structure and raw-entry statistics only. Raw values remain opaque until an independent format reference or multiple controlled samples establishes semantics. If rejected, record the exact boundary and plan a separately capped window only after checking it is within the 0x10000 limit.
 
 The user-reported 15/15 local unit-test pass is not GitHub Actions CI. Do not claim CI success without an observed workflow run/status. PR20 remains OPEN / DRAFT / UNMERGED. No archive, sidecar, main APK, main branch, Persona 5 Strikers, or known-good profile was modified.
+
+
+## 51. PTM block-footer guard correction after bounded archive test (2026-12-10)
+
+The user reran both PTM archive inspections using fixed 0x2000-byte windows. Both failed at the same parser guard, but at different relative table coordinates:
+
+- Graphics PVScell at archive offset \`0x10162f510\`: \`partial block footer before main data: 0x61c\`.
+- Scenecell child at archive offset \`0x1143da9f0\`: \`partial block footer before main data: 0x110c\`.
+
+Code review found the current PTM cursor model reads a four-byte block-type footer at \`block_end\` and then expects a subsequent two-byte count word at \`block_end + 4\`. Its previous guard \`block_end + 6 > main_block\` incorrectly required both fields to fit *before* the main block. That rejects layouts where the four-byte footer and next two-byte count word are exactly adjacent to the main block boundary, even though the next block count is part of the pointer table and must be included.
+
+The guard is corrected to validate the two required pieces separately:
+1. \`block_end + 4 <= main_block\` before reading the four-byte block type;
+2. \`next_cursor + 2 <= main_block\` before reading the next block's u16 count on the next loop iteration.
+
+This is a bounds correction to the existing model, not evidence that the model matches all PTM files. Added synthetic tests cover a four-byte footer followed by a terminal count with a short remaining gap, and rejection when the next count is missing. No pointer targets are followed and no real archive data is extracted.
+
+After pull, rerun the PTM test suite and the same two fixed-window inspections with \`--window 0x2000 --stats\`. A subsequent failure will show the next precise structural assumption to inspect; do not relax additional checks without fixture evidence. PR20 remains OPEN / DRAFT / UNMERGED. No archive, sidecar, APK, main branch, Persona 5 Strikers, or known-good profile was modified.

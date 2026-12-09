@@ -3552,3 +3552,39 @@ It does **not** independently validate the convention for `props.big.nx`, `popul
 
 No archive was extracted, decoded, decompressed, copied, or modified. Original archive and sidecar remain read-only. PR #20 remains open/draft/unmerged; main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched.
 
+## 143. Decoder implementation phase opened — evidence-first BIG.NX parser (2026-12-10)
+
+The user's stated project objective is now explicit: build a BIG.NX decoder, not continue producing surveys without an implementation path. PR #20 remains the single workstream.
+
+### Current engineering baseline
+
+- The LANoireNX community scripts are a reference for a candidate `0x14` record/footer convention; the upstream unpacker/packer are legacy eager-writing tools and must not be run directly on source archives.
+- The new read-only community preflight is tested with 9 synthetic unit tests and has one user-run successful `cases.big.nx` result: 73/73 offset matches; no invalid payload ranges, overlaps, or candidate-table intersections.
+- Historical user-run `props.big.nx` evidence reports 5,606/5,606 offset matches for the community-style table. Reproduce this with the new preflight on the exact matching archive/sidecar before treating it as current compatibility evidence.
+- `populated.bd.big.nx` is `ptM#` v7 (8,472,138,912 bytes, 7,722 sidecar rows). The community footer audit yields a 3,613-record candidate population matching physics (2,141) + scenecell (1,472), with 4,109 sidecar rows unmatched (graphics_pvscell 3,760 + gridtextures 349). This is partial structural correlation, not a complete map.
+- The simple community preflight's one-table/one-sidecar-row walk is rejected on `populated.bd.big.nx`. Do not force this table convention across PTM v7.
+
+### Decoder architecture decision
+
+Build separate, version/family-specific readers behind a shared safe container interface:
+
+1. `BigNxReader` common I/O layer: read-only file handle, archive identity/hash, strict seek/read helpers, integer-overflow and EOF checks, explicit limits, sidecar parser, deterministic diagnostics.
+2. `TrmV1Reader`: isolated candidate implementation for `trM#` v1 archives. Use `cases` as the newly demonstrated preflight control only for the matching layout; verify `props` separately.
+3. `PtmV7Reader`: separate investigation for `ptM#` v7. Treat physics/scenecell footer candidates as a partial index only; keep graphics_pvscell and gridtextures unmatched until independent framing is discovered.
+4. `PayloadCodec`: pluggable codec registry with explicit signature/algorithm identification. Never infer codec from entropy alone; unknown codecs return an explicit unsupported result rather than guessed decompression.
+5. `ExtractionPlan`: produce a validated manifest first; perform extraction only to a new isolated output directory after format, extent, naming, and decompression gates pass. Never write into source ROMFS or overwrite an existing output.
+6. Validation: synthetic fixtures for truncated headers/tables, huge counts, integer overflow, out-of-EOF payloads, overlapping ranges, malformed sidecars, compressed/uncompressed size mismatches, decompressor bombs, unknown codecs, and path traversal. Add byte-for-byte source immutability checks.
+
+### Immediate implementation order
+
+A. Add a format matrix/spec note mapping known bytes, candidate fields, evidence, counter-evidence, and unresolved fields for `trM#` v1 vs `ptM#` v7.
+B. Refactor repeated safe reads and sidecar handling into a common bounded reader without changing existing research helper behavior.
+C. Implement a metadata-only `trM#` v1 candidate parser from validated `cases`/`props` fixtures. No decompression or extraction in this phase.
+D. Implement the PTM v7 partial physics/scenecell index reader only after candidate record semantics are reconciled to the exact sidecar entries; explicitly list the unmatched 4,109 rows.
+E. Gather one known non-physics `ptM#` member from each unresolved family and establish independent member boundaries / codec evidence before adding support.
+F. Only then add bounded payload decode and isolated extraction.
+
+### Safety / release rules
+
+Original ROMFS files and sidecars remain read-only. Never execute the original community unpacker/packer against the source. Keep PR20 draft/open/unmerged; do not change `main`, the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. A parser passing synthetic tests is not evidence of real-archive decode. No shader extraction, runtime GLSLC capture, gameplay, or general BIG.NX compatibility is claimed until demonstrated on real files.
+

@@ -2986,3 +2986,54 @@ Interpretation guardrails:
 - No candidate values are followed; no payload is extracted/decompressed; no source data is written.
 - This is the next evidence-gathering step, not a decoder implementation. Outer framing, member extents, and codec identification remain required gates.
 - PR20 remains open/draft/unmerged; keep main APK and Persona 5 Strikers unchanged.
+
+
+## 116. User-run family-prefix and gridtextures cohort surveys (2026-12-10)
+
+The user pulled PR20 through commit `12d6ede0dbcdbeef6d72b1beaf2dc35e41cc923e` and completed three read-only Termux surveys. The shell reached `AUDIT_FINISHED`, so all commands returned success.
+
+### Commands and outputs
+1. `python -m py_compile` succeeded for:
+   - `scripts/la_noire_big_nx_family_prefix_sample.py`
+   - `scripts/la_noire_big_nx_gridtextures_pattern_compare.py`
+   - `scripts/la_noire_big_nx_gridtextures_sequence_census.py`
+
+2. Family prefix survey:
+   `python scripts/la_noire_big_nx_family_prefix_sample.py "$ARCHIVE" --sidecar "$SIDECAR" --window 0x100`
+   Output: `$HOME/la-noire-work/big-nx-family-prefix-v1.txt`.
+   Observed:
+   - archive 8,472,138,912 bytes; 7,722 sidecar rows; fixed sample window 256 bytes.
+   - physics (sidecar line 3940, offset `0xffe80000`) begins `03 c5 51 f1`, with `TAG0` at +0x14, `SDKV` at +0x1c, and `DATA` at +0x2c.
+   - graphics_pvscell (sidecar line 3969, offset `0x10162f510`, path contains `graphics2`) begins `70 74 4d 23` (`ptM#`).
+   - gridtextures (sidecar line 2284, offset `0x9d0a8000`) begins `04 00 6b 01`, followed by values that earlier research tentatively characterized as a counted u32 array; semantics remain unknown.
+   - scenecell (sidecar line 4246, offset `0x1143da9f0`) begins `70 74 4d 23` (`ptM#`).
+   - generic_chunk was printed as a family but its row-specific detail is absent from the pasted grep output; do not infer its signature.
+   All are one deterministic chosen sample per family; fixed prefix only. No length, extent, codec, schema, or physical parent-child nesting inferred.
+
+3. Gridtextures pattern compare:
+   `python scripts/la_noire_big_nx_gridtextures_pattern_compare.py "$ARCHIVE" --sidecar "$SIDECAR" --samples 16 --window 0x100`
+   Output: `$HOME/la-noire-work/big-nx-gridtextures-pattern-16.txt`.
+   Observed 349 gridtextures rows, 16 evenly spaced selected samples, 256-byte windows. The report reached `DONE_READ_ONLY`; no candidate values were followed and no payload was extracted/decompressed.
+   The pasted output includes only the 16 member paths and limitation lines, not the detailed per-sample monotonic/pattern bodies or their hashes. Avoid claims about what those bodies show.
+
+4. Gridtextures sequence census:
+   `python scripts/la_noire_big_nx_gridtextures_sequence_census.py "$ARCHIVE" --sidecar "$SIDECAR" --window 0x100 --min-members 8 --top 40 --show-examples 12`
+   Output: `$HOME/la-noire-work/big-nx-gridtextures-sequence-v1.txt`.
+   Observed:
+   - 7,722 sidecar rows; 349 gridtextures members; 256-byte windows.
+   - 345 unique SHA-256 hashes for the first 256 bytes.
+   - 2,122 four-byte sequences met the threshold of at least eight distinct gridtextures members.
+   - Examples of frequent literal sequences include `36b4df17` in 290 members, `9ba8c924` in 278, `a1a52214` in 250, `f37fc80d` in 246, `1477a4de` in 241, and `4adf2103` in 225.
+   - Sequence `b71e9800` occurs in 170 members, most commonly at byte offset 4 (122 of its occurrences).
+   - Multiple related sequence windows/overlapping sequences appear; these are literal byte statistics, not decoded fields or proven pointers/offsets/sizes/codec identifiers.
+   The report reached `DONE_READ_ONLY`.
+
+### Evidence interpretation
+- The two sampled PTM-family members (graphics_pvscell and scenecell) share the visible `ptM#` prefix, while the sampled physics member has a distinct `03 c5 51 f1` / TAG0 / SDKV pattern. This is only a per-family sample, not proof of complete family formats.
+- Gridtextures clearly has a different visible prefix pattern and substantial repeated four-byte sequences across the 349-member population. Repeated values alone do not reveal their semantics.
+- These surveys improve family differentiation but do not establish the physical outer index, packed/unpacked member sizes, nested container framing, or codec. No decoder or extraction is implemented.
+- Preserve the original archive and sidecar as read-only. Reports live under `$HOME/la-noire-work`.
+- PR20 remains L.A. Noire-only, open/draft/unmerged; no production APK, Persona 5 Strikers, or release-title changes.
+
+### Next discriminating task
+Do not keep generating broad descriptive censuses. Focus next on the gridtextures counted-array hypothesis using a disjoint holdout set: test whether the same candidate layout/relations predict untouched members, compare candidate element values and count against independently identified byte extents (not next sidecar offsets), and preserve raw bounded windows with exact line/offset/hash. In parallel, extend PTM fixed-prefix samples using stratified distinct members and determine whether any independently verifiable container framing can be found. Do not follow candidate integers as offsets or extract until target bounds and field semantics are independently proven.

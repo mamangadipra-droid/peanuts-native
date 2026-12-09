@@ -3084,3 +3084,22 @@ The user reran Git status after pulling commit `305c57ebbf59acec11dcbc2330ab6d9b
 Conclusion: local branch is synchronized with origin and there are no tracked modifications/staged changes in the supplied status output. The two untracked files remain local and were not added to PR20.
 
 PR20 remains the only L.A. Noire workstream and remains open/draft/unmerged. Keep both untracked files untouched until their purpose/provenance is resolved; never run the zero-byte `probe_write_test`. Do not use `git add .` or `git clean -fd`. The user previously reported `python -m py_compile la_noire_member_probe.py` passed; this is syntax-only and does not validate its hardcoded candidate spans as member lengths. No decoder, member extraction, codec, runtime GLSLC, or gameplay success is established.
+
+
+## 119. Added deterministic gridtextures holdout and stratified PTM prefix probe (2026-12-10)
+
+Added:
+- `scripts/la_noire_big_nx_holdout_probe.py`
+- `dm/tools/tests/test_la_noire_big_nx_holdout_probe.py`
+
+The probe imports the repository's canonical `parse_index_line()` from `la_noire_big_nx_shader_scan.py`, validates every non-empty sidecar line, rejects duplicate/out-of-bounds offsets, and enforces the known 7,722-row sorted census. Every binary read is a fixed 0x40..0x100 byte window with strict EOF and short-read checks.
+
+Modes:
+1. `gridtextures-holdout`: deterministic disjoint fifth holdout (sidecar-family ordinal mod 5 == 1; 70 of the 349 gridtextures members). It reports u16 tag/count candidates, whether the candidate array fits entirely inside the fixed 0x100-byte sample window, candidate table end relative to the window, literal u32 array values and per-prefix SHA-256. It never follows those values as addresses.
+2. `ptm-prefix`: samples five deterministic quantiles from graphics_pvscell and scenecell independently, reporting offsets, first four bytes and fixed-window hashes.
+
+All output labels preserve candidate status. The code does not claim these are proven format fields, member extents, pointers, nested container boundaries, or codecs. It performs no extraction/decompression/writes. This is a discriminating structural survey, not a decoder.
+
+Added fixture tests for deterministic holdout/disjointness, invalid partition rejection, complete/incomplete candidate table windows, EOF crossing, and separate PTM family predicates. These new tests have not yet been run in Termux or CI.
+
+Next: user pulls PR20; runs py_compile and the focused tests; then runs the two bounded modes against the original archive and sidecar, saving outputs under `$HOME/la-noire-work`. Preserve the untracked local `la_noire_member_probe.py` and zero-byte `probe_write_test`; neither is staged or overwritten. PR20 remains open/draft/unmerged. No decoder, extraction, or gameplay/GLSLC success is claimed.

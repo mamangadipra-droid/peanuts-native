@@ -162,6 +162,46 @@ def inspect_ptm(data: bytes) -> dict:
     }
 
 
+
+def summarize_pointer_values(values: list[int]) -> dict:
+    """Describe raw values without assigning address/offset semantics."""
+    from collections import Counter
+
+    if not values:
+        return {
+            "count": 0, "unique": 0, "min": None, "max": None,
+            "duplicates": 0, "top_values": [], "modulo_16": {},
+            "modulo_256": {}, "adjacent_equal": 0, "runs": [],
+            "adjacent_deltas": [],
+        }
+
+    counts = Counter(values)
+    runs = []
+    run_value = values[0]
+    run_length = 1
+    for value in values[1:]:
+        if value == run_value:
+            run_length += 1
+        else:
+            runs.append((run_value, run_length))
+            run_value, run_length = value, 1
+    runs.append((run_value, run_length))
+    deltas = [values[i + 1] - values[i] for i in range(len(values) - 1)]
+    return {
+        "count": len(values),
+        "unique": len(counts),
+        "min": min(values),
+        "max": max(values),
+        "duplicates": len(values) - len(counts),
+        "top_values": counts.most_common(20),
+        "modulo_16": dict(sorted(Counter(v % 16 for v in values).items())),
+        "modulo_256": dict(sorted(Counter(v % 256 for v in values).items())),
+        "adjacent_equal": sum(a == b for a, b in zip(values, values[1:])),
+        "runs": runs,
+        "adjacent_deltas": deltas,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("member", type=pathlib.Path, help="extracted PTM sample file")
@@ -170,6 +210,11 @@ def main() -> int:
         type=int,
         default=0,
         help="print up to N raw pointer encodings per block (0 disables)",
+    )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="print descriptive statistics for raw entries (no semantic inference)",
     )
     args = parser.parse_args()
     if not 0 <= args.show_entries <= 4096:
@@ -209,6 +254,33 @@ def main() -> int:
                 f"\twidth={entry['width']}\tencoding={entry['encoding']}"
                 f"\traw=0x{entry['raw']:0{entry['width'] * 2}x}"
             )
+    if args.stats:
+        print("RAW_ENTRY_STATISTICS")
+        all_values = []
+        for i, block in enumerate(result["blocks"]):
+            values = [entry["raw"] for entry in block["entries"]]
+            all_values.extend(values)
+            summary = summarize_pointer_values(values)
+            print(
+                f"STATS_BLOCK\\t{i}\\tcount={summary['count']}"
+                f"\\tunique={summary['unique']}\\tduplicates={summary['duplicates']}"
+                f"\\tmin={summary['min']}\\tmax={summary['max']}"
+                f"\\tadjacent_equal={summary['adjacent_equal']}"
+            )
+            print(f"  TOP_VALUES={summary['top_values']}")
+            print(f"  MOD16={summary['modulo_16']}")
+            print(f"  MOD256={summary['modulo_256']}")
+            print(f"  RUNS={summary['runs']}")
+            print(f"  ADJACENT_DELTAS={summary['adjacent_deltas']}")
+        summary = summarize_pointer_values(all_values)
+        print(
+            f"STATS_ALL\\tcount={summary['count']}\\tunique={summary['unique']}"
+            f"\\tduplicates={summary['duplicates']}\\tmin={summary['min']}"
+            f"\\tmax={summary['max']}\\tadjacent_equal={summary['adjacent_equal']}"
+        )
+        print(f"  TOP_VALUES={summary['top_values']}")
+        print(f"  MOD16={summary['modulo_16']}")
+        print(f"  MOD256={summary['modulo_256']}")
     print("LIMITATION\tRaw encodings only; pointer targets are not interpreted or followed.")
     print("LIMITATION\tSample boundaries are not proven resource boundaries; no payload is decoded.")
     return 0

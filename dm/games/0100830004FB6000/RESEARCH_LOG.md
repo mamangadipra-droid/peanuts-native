@@ -1388,3 +1388,24 @@ Do not change the candidate formula yet. First inspect bounded raw context for b
 After structural context, a better null should preserve observed sidecar offset distribution and family clustering, for example by circularly shifting or permuting the sidecar's family labels across the actual sorted offset set while keeping the tail candidate stream fixed, with correction for all tested formulas. Avoid treating the current Bernoulli diagnostic as proof. Any follow-up implementation must include deterministic synthetic tests and be described as exploratory.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No candidate targets were followed; no member length/boundary, parent container, codec, extraction, decompression, or shader payload was identified. No archive/sidecar or production APK/main/P5S assets were changed.
+## 63. Bounded hit/non-hit byte-context comparison tool (2026-12-10)
+
+Added `scripts/la_noire_big_nx_candidate_context_audit.py` and three focused tests. The tool reads only the fixed tail window and compares exact fixed-size slots selected by an explicit candidate formula against non-hit slots on the same grid. It reports bounded record bytes, simple byte/u32 statistics, and hashes for hit and miss contexts. It never follows candidate targets or infers member extents.
+
+Initial formulas selected from the user's archive audit:
+- graphics2: stride 0x14, alignment 0x6, field 0, absolute transform (27 sparse, non-monotonic hits).
+- gridtextures: stride 0x2c, alignment 0x6, field 0, absolute transform (3 hits, all in second half).
+
+Run focused tests after pulling latest PR20 head, then run the two commands separately:
+
+```bash
+python -m unittest dm.tools.tests.test_la_noire_big_nx_candidate_context_audit -v
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_candidate_context_audit.py "$ARCHIVE" --sidecar "$SIDECAR" --category graphics2 --stride 0x14 --alignment 0x6 --field 0x0 --transform absolute --radius 0x20 --samples 8
+python scripts/la_noire_big_nx_candidate_context_audit.py "$ARCHIVE" --sidecar "$SIDECAR" --category gridtextures --stride 0x2c --alignment 0x6 --field 0x0 --transform absolute --radius 0x20 --samples 8
+```
+
+Interpret only as byte-context comparisons. Similarity can indicate repeated slot framing worth investigating, but does not establish an index schema or member boundary. Do not follow target addresses or decode from these outputs.
+
+PR20 remains OPEN / DRAFT / UNMERGED; no archive, sidecar, APK, main branch, Persona 5 Strikers, or known-good profile modified.

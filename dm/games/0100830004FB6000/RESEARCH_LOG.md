@@ -489,3 +489,17 @@ The user ran `scripts/la_noire_big_nx_member_sample.py` on four sidecar rows fro
 The evidence strengthens a narrow working hypothesis: at least these three sidecar-indexed child offsets land at the start of PTM v7 payloads, while the sampled physics family has a different leading signature. It is not yet a validated general BIG.NX/chunkpack decoder. Keep `shader_split.py`, the production PTM inspector, and all archive/sidecar/checkpoint inputs unchanged. Do not infer lengths from adjacent offsets or revive the rejected trailer-table formula.
 
 Next engineering step is a read-only, bounded byte-context comparison around these corroborated offsets and any independently verified container boundaries. Extend the parser only after a framing rule is supported by multiple samples and synthetic boundary tests.
+
+## 23. Strengthen bounded member sampler sidecar-order validation (2026-12-09)
+
+A code audit of `scripts/la_noire_big_nx_member_sample.py` found that it checked the expected 7,722-row census, unique offsets, a single zero offset, per-offset archive bounds, and sample EOF bounds, but did not itself enforce the strictly increasing offset order already observed in the user's sidecar census.
+
+The sampler now rejects any adjacent parsed sidecar offsets where the next offset is less than or equal to the previous offset. The error identifies both source line numbers and offsets. This prevents a reordered or locally corrupted sidecar from silently being used for a bounded sample while preserving the original sidecar untouched.
+
+A synthetic regression test was added to `dm/tools/tests/test_la_noire_big_nx_member_sample.py`: it swaps two otherwise unique, in-range sidecar rows, invokes the CLI, and asserts a nonzero exit, the ordering diagnostic, and no output file. Existing source-overwrite, existing-output, successful-prefix-copy, and archive-EOF tests remain in place.
+
+Commits:
+- Sampler guard: `336f98c530ab31edf33de23bccfea558c5af672a`.
+- Regression test: `c226247b0b09cddc00efee5189e3448dc5715394`.
+
+This is a defensive sidecar-input validation improvement only. It does not decode BIG.NX, identify member lengths, validate container framing, or alter shader/production parsing behavior. The sampler still requires the known 7,722-row census for this specific evidence set.

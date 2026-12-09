@@ -27,8 +27,8 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "small.offsets.txt"
             path.write_text(
-                "0 : : root.physics.chunk.nx\\n"
-                "32 : pack.chunkpack.nx : nested/member.physics.chunk.nx\\n",
+                "0 : : root.physics.chunk.nx\n"
+                "32 : pack.chunkpack.nx : nested/member.physics.chunk.nx\n",
                 encoding="utf-8",
             )
             rows = MODULE.parse_index(path, 64)
@@ -38,7 +38,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
     def test_parse_index_rejects_empty_sidecar(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = pathlib.Path(tmp) / "empty.offsets.txt"
-            path.write_text("\\n", encoding="utf-8")
+            path.write_text("\n", encoding="utf-8")
             with self.assertRaisesRegex(MODULE.ProbeError, "no valid rows"):
                 MODULE.parse_index(path, 64)
 

@@ -1,0 +1,52 @@
+# LANoireNX community BIG.NX preflight
+
+This is a read-only compatibility audit for the table convention documented by
+[masagrator/LANoireNX](https://github.com/masagrator/LANoireNX). It is not an
+extractor, decoder, decompressor, or packer.
+
+The inspected upstream `bignx.unpack.py` reads the final little-endian u32,
+walks 0x14-byte records according to sidecar row count, interprets the first
+u32 as a 0x10-byte page offset, then writes member files. Its README describes
+Python 2-era / NumPy tooling and lists `props.big.nx` among tested archives,
+but not `populated.bd.big.nx`.
+
+## Safe trial
+
+Run the preflight first against `props.big.nx` and its matching original
+sidecar. Do not execute upstream `bignx.unpack.py` or `bignx.pack.py`.
+Then use the same preflight against `populated.bd.big.nx` for comparison.
+
+The script checks all non-empty sidecar rows, unique sorted offsets, trailer
+bounds, candidate table bounds, every packed payload extent, sidecar offset
+agreement, payload overlaps, and intersections with the candidate table.
+It writes no member data and never mutates archive or sidecar inputs. An
+optional JSON report is the only output file it may create.
+
+## Termux
+
+```sh
+cd "$HOME/peanuts-native" || exit 1
+python -m py_compile scripts/la_noire_community_bignx_preflight.py
+python -m unittest -v dm.tools.tests.test_la_noire_community_bignx_preflight
+
+python scripts/la_noire_community_bignx_preflight.py \
+  "$HOME/la-noire-work/props.big.nx" \
+  --sidecar "$HOME/la-noire-work/props.big.nx.offsets.txt" \
+  --show 12 --require-all-matches \
+  --json "$HOME/la-noire-work/props-community-preflight.json"
+
+python scripts/la_noire_community_bignx_preflight.py \
+  "$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx" \
+  --sidecar "$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt" \
+  --show 12 \
+  --json "$HOME/la-noire-work/populated-bd-community-preflight.json"
+```
+
+The positive control should show complete sidecar offset agreement and zero
+overlap/table-intersection findings. If the target fails or mismatches, retain
+that as evidence of a distinct index layout. Do not force extraction or infer
+that the archive is corrupt.
+
+All L.A. Noire work remains in PR #20. The original archives, sidecars, main
+APK, Persona 5 Strikers profile/assets, release-title list, and known-good
+profiles remain unchanged.

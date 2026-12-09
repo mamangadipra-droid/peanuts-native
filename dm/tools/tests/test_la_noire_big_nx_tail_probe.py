@@ -82,6 +82,26 @@ class TailProbeHelpersTests(unittest.TestCase):
         groups = MODULE.collapse_equivalent(candidates)
         self.assertTrue(any(c.monotonic and c.unique_targets == 3 for c, _ in groups))
 
+    def test_record_context_is_bounded_at_archive_edges(self):
+        with tempfile.TemporaryFile() as stream:
+            stream.write(bytes(range(64)))
+            stream.flush()
+            start, data = MODULE.inspect_record_context(stream, 64, 4, 16, 8)
+            self.assertEqual(start, 0)
+            self.assertEqual(data, bytes(range(24)))
+            start, data = MODULE.inspect_record_context(stream, 64, 60, 16, 8)
+            self.assertEqual(start, 52)
+            self.assertEqual(data, bytes(range(52, 64)))
+
+    def test_record_context_rejects_invalid_arguments(self):
+        with tempfile.TemporaryFile() as stream:
+            stream.write(b"0123456789")
+            stream.flush()
+            with self.assertRaises(ValueError):
+                MODULE.inspect_record_context(stream, 10, 4, 0, 2)
+            with self.assertRaises(ValueError):
+                MODULE.inspect_record_context(stream, 10, 4, 4, -1)
+
 
 if __name__ == "__main__":
     unittest.main()

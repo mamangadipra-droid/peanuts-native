@@ -1,58 +1,83 @@
 import importlib.util
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts/la_noire_big_nx_member_sample.py"
-SPEC = importlib.util.spec_from_file_location("la_noire_big_nx_member_sample", SCRIPT)
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
 
 
 class MemberSampleTests(unittest.TestCase):
-    def test_load_rows_enforces_census_and_bounds(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            sidecar = pathlib.Path(tmp) / "rows.txt"
-            sidecar.write_text(
-                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
-                encoding="utf-8",
-            )
-            rows = MODULE.load_rows(sidecar, 8000)
-            self.assertEqual(len(rows), 7722)
-            self.assertEqual(rows[0][0], 0)
-            self.assertEqual(rows[-1][3], 7722)
+    def make_inputs(self, root: pathlib.Path):
+        archive = root / "archive.bin"
+        sidecar = root / "sidecar.txt"
+        # Enough bytes for 7,722 valid unique offsets and small test samples.
+        archive_data = bytes((i % 251 for i in range(8000)))
+        archive.write_bytes(archive_data)
+        sidecar.write_text(
+            "\n".join(f"{i} : container : member/{i}.chunk.nx" for i in range(7722)) + "\n",
+            encoding="utf-8",
+        )
+        return archive, sidecar, archive_data
 
-    def test_load_rows_rejects_out_of_range_offset(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            sidecar = pathlib.Path(tmp) / "rows.txt"
-            lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
-            lines[-1] = "9000 : : outside.chunk.nx"
-            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                MODULE.load_rows(sidecar, 8000)
+    def run_sampler(self, archive, sidecar, output, *extra):
+        return subprocess.run(
+            [
+                sys.executable, str(SCRIPT), str(archive),
+                "--sidecar", str(sidecar),
+                "--line", "9",
+                "--bytes", "0x20",
+                "--output", str(output),
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
-    def test_member_sample_copies_only_requested_prefix_and_never_overwrites(self):
+    def test_cli_copies_requested_prefix_to_new_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            archive = root / "archive.bin"
-            sidecar = root / "sidecar.txt"
+            archive, sidecar, archive_data = self.make_inputs(root)
             output = root / "sample.bin"
-            archive.write_bytes(bytes(range(100)))
-            sidecar.write_text(
-                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
-                encoding="utf-8",
+            result = self.run_sampler(archive, sidecar, output)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(output.read_bytes(), archive_data[8:8 + 0x20])
+            self.assertIn("SIDE_LINE\t9", result.stdout)
+            self.assertIn("OFFSET\t0x8", result.stdout)
+
+    def test_cli_refuses_existing_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive, sidecar, _ = self.make_inputs(root)
+            output = root / "sample.bin"
+            output.write_bytes(b"keep")
+            result = self.run_sampler(archive, sidecar, output)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(output.read_bytes(), b"keep")
+
+    def test_cli_refuses_source_overwrite_and_eof_crossing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive, sidecar, original = self.make_inputs(root)
+            result = self.run_sampler(archive, sidecar, archive)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(archive.read_bytes(), original)
+            output = root / "crossing.bin"
+            result = subprocess.run(
+                [
+                    sys.executable, str(SCRIPT), str(archive),
+                    "--sidecar", str(sidecar),
+                    "--line", "7722",
+                    "--bytes", "0x100",
+                    "--output", str(output),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
             )
-            # The production census requires 7,722 offsets; use matching file bounds.
-            archive.write_bytes(bytes(range(256)) * 31 + b"tail")
-            sidecar.write_text(
-                "\n".join(f"{i} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
-                encoding="utf-8",
-            )
-            # Verify selector mapping from parser output without invoking CLI.
-            rows = MODULE.load_rows(sidecar, archive.stat().st_size)
-            selected = next(row for row in rows if row[3] == 9)
-            self.assertEqual(selected[0], 8)
-            self.assertIn("member/8.chunk.nx", selected[2])
+            self.assertNotEqual(result.returncode, 0)
             self.assertFalse(output.exists())
 
 

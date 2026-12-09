@@ -58,6 +58,28 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
         self.assertEqual(by_signature[b"DATA"].size, 0x25748)
         self.assertEqual(data[by_signature[b"SDKV"].start + 8:][:8], b"20150100")
 
+    def test_section_candidate_marks_size_beyond_window_as_unvalidated(self):
+        data = bytearray(0x80)
+        struct.pack_into(">I", data, 0x10, 0x40028188)
+        data[0x14:0x18] = b"TAG0"
+        candidate = next(
+            item for item in MODULE.find_section_candidates(bytes(data))
+            if item.signature == b"TAG0"
+        )
+        self.assertEqual(candidate.start, 0x10)
+        self.assertEqual(candidate.size, 0x28188)
+        self.assertGreater(candidate.end, len(data))
+
+    def test_section_candidate_can_be_bounded_by_supplied_window(self):
+        data = bytearray(0x80)
+        struct.pack_into(">I", data, 0x10, 0x00000030)
+        data[0x14:0x18] = b"TAG0"
+        candidate = next(
+            item for item in MODULE.find_section_candidates(bytes(data))
+            if item.signature == b"TAG0"
+        )
+        self.assertEqual(candidate.end, 0x40)
+        self.assertLessEqual(candidate.end, len(data))
     def test_physics_sample_selector_is_evenly_spaced_and_suffix_filtered(self):
         rows = {
             0: ("a/one.physics.chunk.nx", 1),

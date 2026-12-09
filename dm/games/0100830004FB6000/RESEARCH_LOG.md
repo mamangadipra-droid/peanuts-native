@@ -852,3 +852,23 @@ Do not promote the TAG0 candidate to a member-length field. A worthwhile next st
 
 No archive, sidecar, checkpoint, production splitter, APK, main branch, or Persona 5 Strikers profile was modified. PR20 remains open, draft, and unmerged.
 
+## 41. Expanded predecessor transition comparison (2026-12-09)
+
+The user ran the bounded predecessor-transition helper with 0x80-byte follow-up headers and a 0x40-byte neighborhood radius for physics sidecar lines 5336, 5341, and 5345. The read-only helper completed with `DONE_READ_ONLY`; source archive and sidecar were not modified. The two known untracked user files remain outside repository changes.
+
+### Observed results
+
+- **Line 5336**, offset `0x15fde8000`, path `physics/fff7/0019.physics.chunk.nx`: TAG0 candidate `0x7b9cc`; sample point `0x15fe639dc`; next physics row begins at `0x15fe639e0`, only 4 bytes later. The 144-byte neighborhood contained four `0x58` bytes followed immediately by `03 c5 51 f1` at the next indexed row. The following row resolves to sidecar line 5337, path `physics/ffe6/001d.physics.chunk.nx`, SHA-256 `bb0e3af524344406bef9a28c9d86ad9343f393f5c6423adf548c468ff0380e5b` for its 128-byte read. That following header has `TAG0`, `SDKV20150100`, and an `HDAT` marker at the DATA-position field, confirming the secondary marker variation previously seen.
+- **Line 5341**, offset `0x15ff51c80`, path `physics/ffe7/001d.physics.chunk.nx`: TAG0 candidate `0x2de64`; sample point `0x15ff7faf4`; next physics row at `0x15ffa8000`, 165,132 bytes later. The 144-byte neighborhood contained repeated `0x58` padding and no physics magic.
+- **Line 5345**, offset `0x1600076f0`, path `physics/ffe8/001d.physics.chunk.nx`: TAG0 candidate `0x306e4`; sample point `0x160037de4`; next physics row at `0x16088f8a0`, 8,747,708 bytes later. The 144-byte neighborhood contained repeated `0x58` padding and no physics magic.
+
+### Interpretation
+
+A second close transition is now observed: line 5336's candidate point is 4 bytes before the indexed start of line 5337, with four `0x58` bytes in between. Together with the earlier line 5344-to-5345 observation (8 bytes of `0x58`), there are two local examples where a candidate-derived sample point lies just before an indexed physics row start. However, line 5337 (prior run) and line 5341 are counterexamples with much larger gaps and no nearby physics header. The pattern is therefore not universal and still does not establish that the candidate field is a complete physical member length. The index may contain non-contiguous or nested members, and the field may describe a logical section/payload.
+
+### Next safe discriminator
+
+Do not promote the TAG0 candidate to a member-length field. A worthwhile next step is an explicit small comparison of the close examples (lines 5336 and 5344) and their following rows (5337 and 5345), plus one non-close counterexample (line 5341), using identical bounded windows and recording candidate words, secondary tags, padding lengths, and header hashes. Keep the sample count capped; no decompression or extraction. Only consider a decoder after independent format evidence explains both close cases and the non-close counterexamples.
+
+No archive, sidecar, checkpoint, production splitter, APK, main branch, or Persona 5 Strikers profile was modified. PR20 remains open, draft, and unmerged.
+

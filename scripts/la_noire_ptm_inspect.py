@@ -34,6 +34,14 @@ def read_u32(data: bytes, offset: int) -> int:
     return struct.unpack_from("<I", data, offset)[0]
 
 
+def decode_pointer_entry(data: bytes, offset: int) -> tuple[int, int, str]:
+    """Read one encoded pointer candidate without interpreting its target."""
+    prefix = read_u16(data, offset)
+    if prefix & 0x8000:
+        return read_u32(data, offset), 4, "u32_high_bit"
+    return prefix, 2, "u16_delta_candidate"
+
+
 def inspect_ptm(data: bytes) -> dict:
     if len(data) < HEADER_SIZE:
         raise FormatError(f"truncated header: {len(data)} bytes")
@@ -85,28 +93,19 @@ def inspect_ptm(data: bytes) -> dict:
         block_end = entries_start
         entries = []
         for entry_index in range(count):
-            value = read_u16(data, block_end)
-            if value & 0x8000:
-                encoded = read_u32(data, block_end)
-                entries.append({
-                    "index": entry_index,
-                    "offset": block_end,
-                    "width": 4,
-                    "encoding": "u32_high_bit",
-                    "raw": encoded,
-                })
+            raw_value, width, encoding = decode_pointer_entry(data, block_end)
+            entries.append({
+                "index": entry_index,
+                "offset": block_end,
+                "width": width,
+                "encoding": encoding,
+                "raw": raw_value,
+            })
+            if width == 4:
                 raw_32_count += 1
-                block_end += 4
             else:
-                entries.append({
-                    "index": entry_index,
-                    "offset": block_end,
-                    "width": 2,
-                    "encoding": "u16_delta_candidate",
-                    "raw": value,
-                })
                 raw_16_count += 1
-                block_end += 2
+            block_end += width
             if block_end > main_block:
                 raise FormatError("pointer table crosses main data block")
 

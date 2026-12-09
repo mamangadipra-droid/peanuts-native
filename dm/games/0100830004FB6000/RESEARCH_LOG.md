@@ -1185,3 +1185,14 @@ The guard is corrected to validate the two required pieces separately:
 This is a bounds correction to the existing model, not evidence that the model matches all PTM files. Added synthetic tests cover a four-byte footer followed by a terminal count with a short remaining gap, and rejection when the next count is missing. No pointer targets are followed and no real archive data is extracted.
 
 After pull, rerun the PTM test suite and the same two fixed-window inspections with \`--window 0x2000 --stats\`. A subsequent failure will show the next precise structural assumption to inspect; do not relax additional checks without fixture evidence. PR20 remains OPEN / DRAFT / UNMERGED. No archive, sidecar, APK, main branch, Persona 5 Strikers, or known-good profile was modified.
+
+
+## 52. PTM footer regression fixture correction (2026-12-10)
+
+The user's 17-test Termux run against commit \`315ea062e46ecd61ba38d766e17ed3f8d7cb3c6f\` found two failures in the newly added synthetic fixtures, while the other 15 tests passed. The two real-archive probes advanced to the next guard:
+- graphics PVScell: next count boundary at relative \`0x620\`;
+- scenecell child: next count boundary at relative \`0x1110\`.
+
+The parser's next-count check was not relaxed. Review showed the positive fixture had only one u16 count after the footer, but the current cursor model treats that count as the first count in a further block and needs a subsequent terminal block count as well. The negative fixture ended exactly at the next cursor, so the failure occurred on a low-level u16 read rather than the intended explicit "partial next block count" guard.
+
+The fixtures are corrected to model the parser's complete two-step cursor progression: the positive case includes a terminal block after the intermediate count; the negative case leaves only one byte inside the declared table after the footer so the explicit next-count guard is exercised. This fixes fixture construction, not the PTM grammar. The archive rejections at 0x620 and 0x1110 remain unresolved and require independent structural evidence. Re-run the focused test module first; do not rerun larger archive windows until the test result is fully green. No production parser checks were loosened in this fixture correction.

@@ -3481,3 +3481,15 @@ Thus the known-good `props.big.nx` control pair is not currently discoverable un
 Next step: use the previously inventoried L.A. Noire ROMFS root and inspect its bounded top-level contents / manifest and the existing archive offset sidecar names. Determine whether the ROMFS copy includes `props.big.nx` or a differently named archive. Do not assume the archived file is present merely because an archive family appears in a previous scan log. If no local control pair exists, defer the positive control instead of substituting an unverified archive.
 
 The existing 9/9 preflight unit pass and the target `populated.bd.big.nx` candidate-record-walk rejection remain recorded. No archive was extracted, copied, or modified. PR #20 remains open/draft/unmerged; unrelated game profiles and main APK remain untouched.
+
+## 140. User screenshot confirms the ROMFS archive directory (2026-12-10)
+
+The user's Android file-manager screenshots show the extracted L.A. Noire tree under `/storage/emulated/0/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx/` (the shell-visible Termux path is expected under `$HOME/storage/shared/Download/...` or `$HOME/storage/downloads/...`, depending on the Termux storage link configuration; verify with `readlink -f` before use).
+
+The visible top portion of `nx/` includes several `.big.nx` archives with matching `.offsets.txt` sidecars, including `cases.big.nx` + `cases.big.nx.offsets.txt`, `audio.big.nx` + sidecar, and `characters.big.nx` + sidecar. `props.big.nx` is not visible in the screenshot portion; its absence is not established because the listing is incomplete.
+
+The previously attempted `$HOME/la-noire-work/props.big.nx` path was not grounded and must not be reused. Next safe action is to verify the shared-storage path and enumerate only the `nx/` directory for exact archive/sidecar pairs. Do not unpack or edit any archive.
+
+The community README lists `cases.big.nx` among tested inputs, so if `props.big.nx` is not present, `cases.big.nx` is a reasonable alternative positive control, provided its matching sidecar is present. This is still a user-local control trial; successful format validation must be demonstrated by the read-only preflight output, not inferred from the screenshot.
+
+Original archives and sidecars remain read-only. The community eager-writing unpacker remains prohibited for this trial. PR #20 remains open/draft/unmerged and unrelated game profiles/APKs remain untouched.

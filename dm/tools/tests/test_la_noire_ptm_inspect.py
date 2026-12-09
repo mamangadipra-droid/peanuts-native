@@ -46,12 +46,13 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         self.assertEqual(result["data_bytes_after_main_block"], len(b"PAYLOAD"))
 
     def test_decodes_high_bit_u32_entry_at_entry_offset(self):
-        # The high bit belongs to the first u16 at the entry offset. Keep
-        # this encoding test independent from the multi-block framing fixture.
-        encoded = struct.pack("<I", 0x80000034)
+        # The parser checks bit 15 of the first little-endian u16 at entry
+        # offset. 0x8034 therefore encodes bytes 34 80; the following two
+        # bytes complete the u32 value 0x12348034.
+        encoded = struct.pack("<HH", 0x8034, 0x1234)
         self.assertEqual(
             MODULE.decode_pointer_entry(encoded, 0),
-            (0x80000034, 4, "u32_high_bit"),
+            (0x12348034, 4, "u32_high_bit"),
         )
 
     def test_decodes_plain_u16_entry_at_entry_offset(self):

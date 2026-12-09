@@ -98,16 +98,31 @@ def main():
     span_rows = []
     sorted_sidecar_offsets = sorted(r[0] for r in rows if r[0] > 0)
     import bisect
+    category_offsets = defaultdict(list)
+    for off, _container, member, _line_no in rows:
+        parts = member.split("/")
+        category = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        if off > 0:
+            category_offsets[category].append(off)
+    for category in category_offsets:
+        category_offsets[category].sort()
+
     for _start, words, target, row in matched:
         candidate_span = words[4]
         pos = bisect.bisect_right(sorted_sidecar_offsets, row[0])
         next_offset = sorted_sidecar_offsets[pos] if pos < len(sorted_sidecar_offsets) else None
+        parts = row[2].split("/")
+        category = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        same_category_offsets = category_offsets[category]
+        cat_pos = bisect.bisect_right(same_category_offsets, row[0])
+        next_category_offset = same_category_offsets[cat_pos] if cat_pos < len(same_category_offsets) else None
         end = row[0] + candidate_span
-        category = row[2].split("/", 1)[0] if "/" in row[2] else row[2].split(".", 1)[0]
         bounded = candidate_span > 0 and end <= size
         before_next = next_offset is None or end <= next_offset
         exact_next = next_offset is not None and end == next_offset
-        span_rows.append((category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset))
+        before_same_category = next_category_offset is None or end <= next_category_offset
+        exact_same_category = next_category_offset is not None and end == next_category_offset
+        span_rows.append((category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
 
     span_categories = defaultdict(list)
     for item in span_rows:

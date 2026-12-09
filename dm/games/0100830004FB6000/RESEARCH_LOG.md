@@ -2710,3 +2710,38 @@ This report confirms that the record-profile script completes and returns consis
 4. For graphics_pvscell/gridtextures, continue searching for the table/record region that references their sidecar offsets; current strongest tail correlation still covers none of those rows.
 
 PR #20 remains open/draft; no BIG.NX decoder/extractor, runtime GLSLC, gameplay, or production APK success is claimed.
+
+
+## 107. User-supplied complete path-group span summaries (2026-12-10)
+
+The user supplied the previously omitted group summaries and nine candidate span examples from `big-nx-record-profile-v3.txt`.
+
+### Path-derived container-class grouping
+
+- `populated`: 3,475 matches; all 3,475 candidate spans archive-bounded and before the next global/container-class offset; 249 end exactly at the next global offset; 243 end exactly at the next offset within this path-derived container class.
+- `populated.disc.v2`: 138 matches; all 138 bounded and before the next global/container-class offset; 6 exact at the next global offset; 1 exact at the next offset within this path-derived container class.
+
+The matched population is 3,475 + 138 = 3,613.
+
+### Path-derived member-category grouping
+
+- `physics`: 2,141 matches; all 2,141 are bounded and before the next global/member-category offset; 255 exact at the next global offset; 78 exact at the next physics-category offset.
+- `scenecell`: 1,472 matches; all 1,472 bounded and before the next global/member-category offset; 0 exact at either global or next scenecell-category offset.
+
+The member-category population is 2,141 + 1,472 = 3,613. These category totals describe the matched records only, not all sidecar rows.
+
+### Interpretation of examples
+
+The examples include physics candidate spans ending exactly at a global/container-class offset in one case (`0x16c7ab0 + 0x58550 = 0x1720000)), and several other physics/scenecell candidates leaving gaps (for example, 28, 8, 8 bytes, and larger scenecell gaps). The sample set remains illustrative, not a random or exhaustive edge audit. It does not establish whether gaps are padding, nested payloads, or other records.
+
+### Clarification and limitations
+
+The `container_class` values are path component 3: `populated` and `populated.disc.v2`. The `member_category` values are path component 4: `physics` and `scenecell` among the 3,613 matched records. They are path-derived groups, not necessarily the same as the four logical sidecar family labels from the earlier family census. The script currently emits only matched candidate records in these summaries, so no graphics2/gridtextures member-category population is represented by the strongest tail offset correlation. Do not infer that graphics2 equals `graphics_pvscell`.
+
+The reported values confirm that every candidate span is archive-bounded and ends no later than the next offset in each compared grouping. Exact adjacency is 255 global, 244 within container class (243 populated + 1 populated.disc.v2), and 78 within member category (all physics; none scenecell). This remains insufficient to establish word4 as member length because exact adjacency is sparse and the scenecell candidate spans all leave gaps.
+
+### Next discriminating test
+
+Prioritize inspecting bytes specifically inside the candidate-to-next-offset gaps for a deterministic, small set of physics and scenecell rows. Choose cases with small gaps (4, 8, 12, 28 bytes) and at least one large gap; record the exact sidecar line, candidate start/span/end, next relevant offset, and hex bytes across the gap. Avoid writing or extracting presumed payloads. In parallel, inspect the sidecar parser's original path/family derivation so folder groups are not conflated with sidecar family classes. The 3,760 graphics_pvscell and 349 gridtextures rows remain outside the strongest tail table correlation.
+
+PR #20 remains open/draft, no decoder/extractor or codec claim is made, and production APK/Persona 5 Strikers are untouched.

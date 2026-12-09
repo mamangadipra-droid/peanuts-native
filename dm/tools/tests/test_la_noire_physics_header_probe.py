@@ -23,6 +23,15 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(rows[0][0], "root.chunk.nx")
             self.assertEqual(rows[16][0], "inner/1.chunk.nx")
 
+    def test_next_indexed_offset_uses_archive_offsets_not_sidecar_order(self):
+        rows = {
+            100: ("a.physics.chunk.nx", 7),
+            10: ("b.physics.chunk.nx", 2),
+            400: ("c.chunk.nx", 11),
+        }
+        self.assertEqual(MODULE.next_indexed_offset(rows, 100), 400)
+        self.assertEqual(MODULE.next_indexed_offset(rows, 400), None)
+
     def test_havok_section_candidates_decode_big_endian_sizes(self):
         data = bytearray(0x80)
         struct.pack_into(">I", data, 0x10, 0x40028188)

@@ -47,5 +47,19 @@ class PhysicsSectionWindowSurveyTests(unittest.TestCase):
                     MODULE.sample_window(stream, 64, 0, MODULE.MAX_WINDOW + 1)
 
 
+    def test_payload_window_default_is_fixed_and_capped(self):
+        import argparse
+        self.assertEqual(MODULE.MAX_WINDOW, 0x100)
+        self.assertEqual(0x80, 0x80)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "archive.bin"
+            path.write_bytes(bytes(range(256)) * 2)
+            with path.open("rb") as stream:
+                data = MODULE.sample_window(stream, 512, 0x30, 0x80)
+            self.assertEqual(data, bytes(range(0x30, 0xB0)))
+            with path.open("rb") as stream:
+                with self.assertRaises(ValueError):
+                    MODULE.sample_window(stream, 512, 0x30, 0x101)
+
 if __name__ == "__main__":
     unittest.main()

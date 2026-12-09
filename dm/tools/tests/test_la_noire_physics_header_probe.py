@@ -53,12 +53,13 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             struct.pack_into("<I", header, 0x3C, 0x400)
             header[0x14:0x18] = b"TAG0"
             header[0x1C:0x28] = b"SDKV20150100"
-            archive.write_bytes(header + b"\\0" * 64)
-            archive_size = archive.stat().st_size
-            lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
-            lines[0] = "0 : : root.chunk.nx"
-            lines[-1] = f"{archive_size - 1} : : last.chunk.nx"
-            sidecar.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            # The probe requires 7,722 unique in-bounds offsets.
+            archive.write_bytes(header + b"\\0" * 0x1E00)
+            lines = ["0 : : root.chunk.nx"]
+            lines.extend(
+                f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722)
+            )
+            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
             import contextlib
             import io
             output = io.StringIO()
@@ -82,12 +83,12 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             header[0x20:0x24] = b"TAG0"
             header[0x28:0x34] = b"SDKV20150100"
             header[0x40:0x44] = b"WDATA"
-            archive.write_bytes(header + b"\0" * 64)
-            archive_size = archive.stat().st_size
-            # All 7,722 sidecar rows are unique and within this synthetic file.
-            lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
-            lines[0] = "0 : : root.chunk.nx"
-            lines[-1] = f"{archive_size - 1} : : last.chunk.nx"
+            # The probe requires 7,722 unique in-bounds offsets.
+            archive.write_bytes(header + b"\\0" * 0x1E00)
+            lines = ["0 : : root.chunk.nx"]
+            lines.extend(
+                f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722)
+            )
             sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
             before = archive.read_bytes()
             import contextlib

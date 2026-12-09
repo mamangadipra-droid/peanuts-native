@@ -3785,3 +3785,16 @@ The previous raw samples from props contained structured payload prefixes, but d
 6. Validate decompressed size/content against any independently known expected SGES subfile structure before adding support. No bulk extraction.
 
 This is a research lead and does not yet change the overall decoder completion estimate. No codec is considered validated until one known SGES member is parsed and its bounded decompressed result is structurally validated. Preserve the original sample report and all existing source files; additive-only rule (§147) remains mandatory.
+
+
+## 151. Additive SGES marker inspection for the existing sample batch (2026-12-10)
+
+After discovering the game-specific SGES reference implementation, an additional inspection-only script was added:
+- `scripts/la_noire_big_nx_sges_sample_inspect.py`
+- `dm/tools/tests/test_la_noire_big_nx_sges_sample_inspect.py`
+
+It inspects only existing `member-*.sample.bin` files in the user's sample directory. It does not open the original archive, read new archive bytes, decompress payloads, or write into the sample directory. It reports SGES marker offsets and, only when the sample begins with `sges`, parses a bounded candidate header and a descriptor table only if it fits wholly inside the sample. It caps sample files at 16 and each file at 4,096 bytes. Four synthetic tests cover SGES v7 header/descriptor recognition, embedded marker detection, size cap, and missing files. User-run test results are not yet available.
+
+The tool is intended to answer the narrow question: do the first four props samples actually start with SGES or contain an SGES marker? Their previously supplied prefixes did not show an SGES magic at offset zero. No decompressor is called. Preserve `$HOME/la-noire-payload-samples-01` and all report/sample files.
+
+This is additive-only and preserves the already validated metadata reader and payload sampler. The SGES reference is documented in §150 and BIG_NX_FORMAT_MATRIX.md. No codec is claimed validated yet.

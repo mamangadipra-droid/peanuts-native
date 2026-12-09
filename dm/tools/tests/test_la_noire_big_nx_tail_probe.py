@@ -77,7 +77,7 @@ class RecordProfileTests(unittest.TestCase):
     def test_profile_script_contains_all_five_word_summaries(self):
         source = PROFILE_SCRIPT.read_text(encoding="utf-8")
         for i in range(5):
-            self.assertIn(f"WORD{i}_SUMMARY", source)
+            self.assertIn(f'f"WORD{i}_SUMMARY\\\\t', source)
         self.assertIn("MATCH_TARGETS_STRICTLY_INCREASING", source)
         self.assertIn("DUPLICATE_MATCHES", source)
 

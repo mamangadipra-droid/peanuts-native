@@ -1319,3 +1319,31 @@ python scripts/la_noire_big_nx_tail_probe.py "$ARCHIVE" --sidecar "$SIDECAR" --c
 - The user's 8.47 GB archive remains local to Termux; GitHub cannot run these archive-dependent probes itself.
 
 PR20 remains OPEN / DRAFT / UNMERGED. No main branch, main APK, Persona 5 Strikers profile/assets, known-good game profiles, user archive, sidecar, or local survey files are modified.
+## 60. User-run family-specific tail-probe results (2026-12-10)
+
+### Run provenance
+The user synced branch `research/la-noire-android-hook-validation` from commit `cd93844a` to `08ecb30c` over HTTPS and ran the existing read-only `scripts/la_noire_big_nx_tail_probe.py` separately for graphics2 and gridtextures against the same local 8,472,138,912-byte archive and 7,722-row sidecar. These are user-run Termux results, not GitHub Actions CI.
+
+### Graphics2 / PVScell
+- Target rows: 3,760.
+- Search examined the bounded 0x11a50-byte tail (72,272 bytes).
+- 698 raw candidate formulas collapsed to 65 equivalent-result groups.
+- Best reported numeric candidate: 27 unique targets, zero duplicates, but `monotonic=False`, zero consecutive sidecar transitions. It uses a 4-byte value at a candidate record position with stride 0x14, alignment 0x6, field 0, absolute transform; equivalent formulas exist.
+- Other reported candidates also have low hit counts and non-monotonic sidecar ordering.
+- Status: `MONOTONIC_NUMERIC_CANDIDATE_ONLY` appears because the tool's global result set contains at least one monotonic formula; that status must not be read as validation of the top 27-hit candidate. The excerpted candidate list shows the strongest match count is non-monotonic.
+
+### Gridtextures
+- Target rows: 349.
+- 107 raw candidate formulas collapsed to 9 equivalent-result groups.
+- Highest-hit candidate: 6 listed hits but only 5 unique targets because target 0xa5790000 / sidecar line 2377 appears twice; non-monotonic.
+- A 3-hit candidate at stride 0x2c, alignment 0x6, field 0, absolute transform is monotonic with one consecutive sidecar transition (lines 1401 and 1402), but it reaches only 3 rows out of 349.
+- Status: `MONOTONIC_NUMERIC_CANDIDATE_ONLY`; this is weak correlation, not a discovered index schema.
+
+### Interpretation
+- Neither family has a validated second index in the tested tail window.
+- The scan's broad search over many strides, alignments, fields, and transforms creates a multiple-comparisons risk: sparse matches, especially 3–27 hits and non-monotonic targets, can occur by chance.
+- Do not label candidate records as a table, infer their word fields, follow candidate targets, derive lengths from adjacent offsets or word4, or identify codecs from these correlations.
+- The next discriminating step should test record-level structural regularity around candidate locations against matched and nonmatched controls, and compare the same hypothesis against shuffled/non-target control offsets or a null baseline. Prefer a reproducible score with coverage, duplicate rate, monotonicity, contiguous sidecar transitions, and out-of-sample validation on a disjoint part of the tail. No parser changes until a candidate substantially beats the control baseline and has independent framing evidence.
+- Also investigate whether graphics PVScell rows have a different physical organization (e.g., parent chunkpack records) using independently observed byte-level evidence. Sidecar parent path strings alone do not prove containment.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No archive or sidecar was modified. No extraction, decompression, member-boundary validation, or codec identification occurred. Main APK, Persona 5 Strikers, main branch, and known-good profiles remain untouched.

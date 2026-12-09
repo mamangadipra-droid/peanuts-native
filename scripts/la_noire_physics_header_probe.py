@@ -20,8 +20,8 @@ import struct
 import sys
 
 ROW = re.compile(
-    r"^\\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*"
-    r"(?P<container>[^:]*?)\\s*:\\s*(?P<member>.+?)\\s*$"
+    r"^\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\s*:\s*"
+    r"(?P<container>[^:]*?)\s*:\s*(?P<member>.+?)\s*$"
 )
 MAGIC = bytes.fromhex("03 c5 51 f1")
 KNOWN_TAGS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
@@ -37,12 +37,12 @@ def parse_index(path: pathlib.Path, archive_size: int):
         for line_no, line in enumerate(stream, 1):
             if not line.strip():
                 continue
-            match = ROW.match(line.rstrip("\\n"))
+            match = ROW.match(line.rstrip("\n"))
             if not match:
                 # Accept the no-outer-container variant too.
                 simple = re.match(
-                    r"^\\s*(0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*:\\s*(.+?)\\s*$",
-                    line.rstrip("\\n"),
+                    r"^\s*(0x[0-9a-fA-F]+|[0-9]+)\s*:\s*:\s*(.+?)\s*$",
+                    line.rstrip("\n"),
                 )
                 if not simple:
                     raise ProbeError(f"unparsed nonempty sidecar line {line_no}")
@@ -78,33 +78,33 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
     size = archive.stat().st_size
     rows = parse_index(sidecar, size)
     print("LA_NOIRE_PHYSICS_HEADER_PROBE_READ_ONLY")
-    print(f"ARCHIVE_BYTES\\t{size}")
-    print(f"SIDECAR_UNIQUE_ROWS\\t{len(rows)}")
-    print(f"HEADER_READ_SIZE\\t{header_size}")
+    print(f"ARCHIVE_BYTES\t{size}")
+    print(f"SIDECAR_UNIQUE_ROWS\t{len(rows)}")
+    print(f"HEADER_READ_SIZE\t{header_size}")
 
     with archive.open("rb") as stream:
         for off in offsets:
-            print(f"\\nSAMPLE\\t0x{off:x}")
+            print(f"\nSAMPLE\t0x{off:x}")
             item = rows.get(off)
             if item is None:
-                print("SIDECAR_MATCH\\tNO")
+                print("SIDECAR_MATCH\tNO")
                 continue
             member, line_no = item
-            print(f"SIDECAR_MATCH\\tYES")
-            print(f"SIDECAR_LINE\\t{line_no}")
-            print(f"MEMBER\\t{member}")
+            print(f"SIDECAR_MATCH\tYES")
+            print(f"SIDECAR_LINE\t{line_no}")
+            print(f"MEMBER\t{member}")
             if not member.lower().endswith(".physics.chunk.nx"):
-                print("MEMBER_CLASS\\tNOT_PHYSICS_SUFFIX")
+                print("MEMBER_CLASS\tNOT_PHYSICS_SUFFIX")
             if off + header_size > size:
-                print("HEADER\\tTRUNCATED_AT_EOF")
+                print("HEADER\tTRUNCATED_AT_EOF")
                 continue
             stream.seek(off)
             data = stream.read(header_size)
             if len(data) != header_size:
                 raise OSError(f"short read at 0x{off:x}")
-            print(f"HEADER_SHA256\\t{hashlib.sha256(data).hexdigest()}")
-            print(f"FIRST16\\t{data[:16].hex()}")
-            print(f"MAGIC_03C551F1\\t{data[:4] == MAGIC}")
+            print(f"HEADER_SHA256\t{hashlib.sha256(data).hexdigest()}")
+            print(f"FIRST16\t{data[:16].hex()}")
+            print(f"MAGIC_03C551F1\t{data[:4] == MAGIC}")
             fields = []
             for rel in range(4, 0x40, 4):
                 if rel + 4 <= len(data):
@@ -117,17 +117,17 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                     labels.append("ARCHIVE_BOUNDED_AS_ABSOLUTE_LENGTH")
                 if value > 0 and off + value <= size:
                     labels.append("RELATIVE_END_IN_ARCHIVE")
-                print(f"U32_REL_0x{rel:02x}\\t0x{value:08x}\\t{','.join(labels) or '-'}")
+                print(f"U32_REL_0x{rel:02x}\t0x{value:08x}\t{','.join(labels) or '-'}")
             for tag in KNOWN_TAGS:
                 positions = find_all(data, tag)
-                print(f"TAG_{tag.decode('ascii')}\\t{[hex(x) for x in positions]}")
+                print(f"TAG_{tag.decode('ascii')}\t{[hex(x) for x in positions]}")
             print("HEADER_HEX")
             for pos in range(0, min(0x80, len(data)), 16):
                 chunk = data[pos:pos + 16]
-                print(f"  +0x{pos:04x}\\t{chunk.hex(' ')}")
+                print(f"  +0x{pos:04x}\t{chunk.hex(' ')}")
 
-    print("\\nLIMITATION\\tCorrelations only; no field semantics, codec or format is inferred.")
-    print("LIMITATION\\tNo decompression or extraction is performed.")
+    print("\nLIMITATION\tCorrelations only; no field semantics, codec or format is inferred.")
+    print("LIMITATION\tNo decompression or extraction is performed.")
     print("DONE_READ_ONLY")
 
 
@@ -143,7 +143,7 @@ def main(argv=None):
     try:
         inspect(args.archive.expanduser(), args.sidecar.expanduser(), args.offset, args.header_size)
     except (OSError, ProbeError) as exc:
-        print(f"PROBE_ERROR\\t{exc}", file=sys.stderr)
+        print(f"PROBE_ERROR\t{exc}", file=sys.stderr)
         return 2
     return 0
 

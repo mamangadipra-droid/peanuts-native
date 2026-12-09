@@ -2581,3 +2581,41 @@ Only after both succeed, rerun the profile report against the original archive a
 The user pulled commit `136e316f` and ran `python -m py_compile scripts/la_noire_big_nx_record_profile.py`. Python reported a syntax error at line 132: `continue    records = []`. This confirms the prior cleanup left a duplicated/incomplete loop fragment in the script; execution stopped before unit tests or archive analysis, so no archive findings were produced.
 
 The duplicate fragment was removed so the record list is initialized once and populated by one complete loop. This is a source-code correction only. It has not yet been executed by the user in Termux; require `py_compile` and the focused unittest to pass before any archive report.
+
+
+## 103. User-run syntax and member-group regression checks passed (2026-12-10)
+
+The user pulled PR head `cdab4bd1` and executed the following sequence in Termux:
+
+```bash
+python -m py_compile scripts/la_noire_big_nx_record_profile.py
+python -m unittest dm.tools.tests.test_la_noire_big_nx_record_profile -v
+```
+
+The command sequence used `|| exit 1` after the pull and after `py_compile`; execution reached unittest, establishing that Python compilation succeeded. Both tests passed:
+- `test_container_and_member_category_are_independent`
+- `test_nonstandard_path_is_explicitly_unknown_category`
+
+Result: `Ran 2 tests — OK`.
+
+This is a user-run Termux syntax/fixture-test pass. It is not a GitHub Actions result and does not test the archive or prove member boundaries. The earlier failures documented in Sections 101–102 are superseded by this successful source-level verification.
+
+### Next archive gate
+
+Run the corrected read-only record-profile tool against the original archive and sidecar, writing to a new report file:
+
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+OUT="$HOME/la-noire-work"
+
+python scripts/la_noire_big_nx_record_profile.py \
+  "$ARCHIVE" \
+  --sidecar "$SIDECAR" \
+  > "$OUT/big-nx-record-profile-v2.txt" || exit 1
+
+grep -E 'WORD4_ENDS|WORD4_MEMBER_CATEGORY_SPANS|WORD4_CONTAINER_CLASS_SPANS' \
+  "$OUT/big-nx-record-profile-v2.txt"
+```
+
+Review the independent member-category and container-class summaries for physics, scenecell, graphics2, and gridtextures. These comparisons remain correlations only; no span/codec or extraction semantics are inferred. PR #20 remains open/draft.

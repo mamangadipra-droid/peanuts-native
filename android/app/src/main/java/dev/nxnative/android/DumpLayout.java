@@ -31,7 +31,7 @@ final class DumpLayout {
                         if ((p.kind == Nup.BASE || p.kind == Nup.UPDATE) && isFile(n, p, "exefs/main") && !out.contains(v)) out.add(v);
                     }
             } else {
-                if (new File(root(new File(dump, "base")), "exefs/main").isFile()) out.add(0L);   // a one-version folder (exefs/ at its top) has no version number: not here
+                if (new File(root(new File(dump, "base")), "exefs/main").isFile() || new File(dump, "exefs/main").isFile()) out.add(0L);   // base/ or flattened one-version dump   // a one-version folder (exefs/ at its top) has no version number: not here
                 File[] ups = new File(dump, "updates").listFiles(File::isDirectory);
                 if (ups != null) for (File u : ups) if (u.getName().matches("\\d+") && new File(root(u), "exefs/main").isFile()) out.add(Long.parseLong(u.getName()));
             }
@@ -352,7 +352,10 @@ final class DumpLayout {
         if (have.isEmpty()) {
             if (!nup && new File(dump, "exefs/main.npdm").isFile()) {
                 f.detail = dump + " has exefs/ at its top, and no base/ or updates/.";
-                return "This folder holds one version's files. Pick the folder above it, the one that holds a folder named base.";
+                if (new File(dump, "romfs").isDirectory()) {
+                    return "This folder holds one version's files. Put exefs/ and romfs/ inside a folder named base/, then rescan and build again.";
+                }
+                return "This folder holds one version's files but has no romfs/ folder. Restore the matching RomFS, then put exefs/ and romfs/ inside base/.";
             }
             if (nup) {
                 f.detail = fn + ": no exefs/main in its base or an update package.";

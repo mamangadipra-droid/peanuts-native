@@ -3439,3 +3439,25 @@ The result does not establish a physical member boundary, table grammar, pointer
 No report SHA-256 was included in the user's pasted output; do not invent or backfill one. Original archive and sidecar remain read-only. Keep L.A. Noire changes in PR20. Do not modify the main APK, Persona 5 Strikers, release-title lists, or known-good profiles.
 
 PR20 remains open/draft/unmerged. GitHub Actions workflow-run and commit-status queries for the current PR head returned no entries; CI is not verified.
+
+## 137. First Termux run of LANoireNX community preflight (2026-12-10)
+
+The user synchronized commit `8f5c570d`, successfully compiled the new preflight module, and ran its dedicated unit suite: all 9 tests passed.
+
+### Positive-control attempt
+The first attempted control path was `$HOME/la-noire-work/props.big.nx` with `$HOME/la-noire-work/props.big.nx.offsets.txt`. The tool rejected it before opening the sidecar because the archive file does not exist at that path. This is a path-resolution failure only; it does not test or refute the community format on `props.big.nx`. The actual local location of the user's existing `props.big.nx` remains to be located.
+
+### Target attempt
+The user then ran the read-only preflight on `$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx` with `$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt`.
+
+Result: `COMMUNITY_BIGNX_PREFLIGHT_REJECTED candidate record walk outside archive: first=0x1f8f97a5c end=0x1f8fbd59c trailer=0x1f8fa949c`.
+
+This independently reproduces the rejection of the same backward-trailer / 0x14-stride / sidecar-count convention already recorded by the table validator for `populated.bd.big.nx`. It is not archive corruption evidence and does not indicate a new decoder bug. The check exits before walking record payloads or writing output.
+
+### Next controlled step
+1. Locate the actual existing `props.big.nx` and its matching sidecar (do not guess a new path or copy/modify the source).
+2. Rerun only the positive-control preflight on the matching pair.
+3. If the control reproduces complete sidecar offset agreement and zero invalid/overlap/table-intersection findings, use that report to confirm this preflight's implementation against the known upstream-tested archive.
+4. Keep `populated.bd.big.nx` unsupported by this convention until independent framing/index evidence is found. Do not run the upstream eager-writing unpacker on it or force alternate trailer/stride guesses.
+
+No member extraction, decompression, payload decoding, shader capture, runtime GLSLC capture, or gameplay test was performed. Original archives and sidecars remain read-only. PR #20 remains open/draft/unmerged; main APK, Persona 5 Strikers assets/profile, release-title list, and known-good profiles remain untouched.

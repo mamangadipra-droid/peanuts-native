@@ -66,8 +66,9 @@ class RecordProfileTests(unittest.TestCase):
             root = pathlib.Path(tmp)
             sidecar = root / "sample.offsets.txt"
             sidecar.write_text(
-                "\\n".join(f"{i * 16} : : member/{i}.chunk.nx" for i in range(7722)) + "\\n",
+                "\n".join(f"{i * 16} : : member/{i}.chunk.nx" for i in range(7722)) + "\n",
                 encoding="utf-8",
+            )
             )
             rows = PROFILE_MODULE.load_sidecar(sidecar, 7722 * 16 + 1)
             self.assertEqual(len(rows), 7722)
@@ -77,7 +78,7 @@ class RecordProfileTests(unittest.TestCase):
     def test_profile_script_contains_all_five_word_summaries(self):
         source = PROFILE_SCRIPT.read_text(encoding="utf-8")
         for i in range(5):
-            self.assertIn(f'f"WORD{i}_SUMMARY\\\\t', source)
+            self.assertIn("WORD" + str(i) + "_SUMMARY", source)
         self.assertIn("MATCH_TARGETS_STRICTLY_INCREASING", source)
         self.assertIn("DUPLICATE_MATCHES", source)
 

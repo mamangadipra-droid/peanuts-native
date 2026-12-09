@@ -17,7 +17,7 @@ class PhysicsSectionWindowSurveyTests(unittest.TestCase):
         self.assertEqual(targets[1], ("TAG0_HEADER", 0x1010))
         self.assertEqual(targets[2], ("SDKV_HEADER", 0x1018))
         self.assertEqual(targets[3], ("DATA_HEADER", 0x1028))
-        self.assertEqual(targets[4], ("TAG0_CANDIDATE_END", 0x1210))
+        self.assertEqual(targets[4], ("TAG0_CANDIDATE_END_SAMPLE_POINT_NOT_BOUNDARY", 0x1210))
 
     def test_sample_window_reads_exact_bytes_and_hash_is_stable(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -33,9 +33,36 @@ class Word4Span(NamedTuple):
     start: int
     end: int
     next_global: int | None
-    before_container: bool
-    exact_container: bool
-    next_container: int | None
+    before_container_class: bool
+    exact_container_class: bool
+    next_container_class: int | None
+    before_member_category: bool
+    exact_member_category: bool
+    next_member_category: int | None
+
+
+def member_groups(member: str) -> tuple[str, str]:
+    """Return path-derived container class and member category independently."""
+    parts = member.split("/")
+    if len(parts) >= 4 and parts[0] == "intermediate" and parts[1] == "chunks":
+        return parts[2], parts[3]
+    return (parts[0] if parts else "unknown", "unknown")
+
+
+def summarize_group_bounds(spans: list[Word4Span], group: str) -> dict[str, int]:
+    """Summarize a selected independently computed grouping axis."""
+    if group == "container_class":
+        before = "before_container_class"
+        exact = "exact_container_class"
+    elif group == "member_category":
+        before = "before_member_category"
+        exact = "exact_member_category"
+    else:
+        raise ValueError(f"unsupported group: {group}")
+    return {
+        "before": sum(bool(getattr(span, before)) for span in spans),
+        "exact": sum(bool(getattr(span, exact)) for span in spans),
+    }
 
 
 def summarize_word4_spans(spans: list[Word4Span]) -> dict[str, int]:
@@ -103,46 +130,45 @@ def main():
     for start in range(args.alignment, len(tail) - args.record_stride + 1, args.record_stride):
         if start + 20 > len(tail):
             continue
-        words = struct.unpack_from("<5I", tail, start)
-        value = words[args.field // 4] if args.field % 4 == 0 else None
-        target = value * args.unit if value is not None else None
-        match = by_offset.get(target) if target else None
-        records.append((start, words, target, match))
-
-    matched = [(rstart, words, target, row) for rstart, words, target, row in records if row]
-    hits = [r[2] for r in matched]
-    sorted_hits = all(a < b for a, b in zip(hits, hits[1:]))
-    consecutive_sidecar = sum(
-        1 for a, b in zip(matched, matched[1:]) if b[3][3] == a[3][3] + 1
-    )
-    sidecar_lines = [r[3][3] for r in matched]
-    line_deltas = Counter(b-a for a, b in zip(sidecar_lines, sidecar_lines[1:]))
-    duplicate_target_count = len(hits) - len(set(hits))
-    unmatched_records = len(records) - len(matched)
-
-    # Word4 is only a candidate span/size field. Test archive bounds and
-    # distance to the next known sidecar offset without assigning semantics.
-    span_rows = []
-    sorted_sidecar_offsets = sorted(r[0] for r in rows if r[0] > 0)
-    import bisect
-    category_offsets = defaultdict(list)
+        words = struct.unpack_fr    container_class_offsets = defaultdict(list)
+    member_category_offsets = defaultdict(list)
     for off, _container, member, _line_no in rows:
-        parts = member.split("/")
-        # Path layout: intermediate/chunks/<container>/<class>/<member>.chunk.nx
-        # Keep container class and member category separate for honest grouping.
-        container_class = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
-        member_category = parts[3] if len(parts) > 3 and parts[0] == "intermediate" and parts[1] == "chunks" else "unknown"
+        container_class, member_category = member_groups(member)
         if off > 0:
-            category_offsets[container_class].append(off)
-    for category in category_offsets:
-        category_offsets[category].sort()
+            container_class_offsets[container_class].append(off)
+            member_category_offsets[member_category].append(off)
+    for offsets in container_class_offsets.values():
+        offsets.sort()
+    for offsets in member_category_offsets.values():
+        offsets.sort()
 
+    span_rows = []
     for _start, words, target, row in matched:
         candidate_span = words[4]
         pos = bisect.bisect_right(sorted_sidecar_offsets, row[0])
         next_offset = sorted_sidecar_offsets[pos] if pos < len(sorted_sidecar_offsets) else None
-        parts = row[2].split("/")
-        container_class = parts[2] if len(parts) > 2 and parts[0] == "intermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
+        container_class, member_category = member_groups(row[2])
+        class_offsets = container_class_offsets[container_class]
+        class_pos = bisect.bisect_right(class_offsets, row[0])
+        next_class_offset = class_offsets[class_pos] if class_pos < len(class_offsets) else None
+        member_offsets = member_category_offsets[member_category]
+        member_pos = bisect.bisect_right(member_offsets, row[0])
+        next_member_offset = member_offsets[member_pos] if member_pos < len(member_offsets) else None
+        end = row[0] + candidate_span
+        bounded = candidate_span > 0 and end <= size
+        before_next = next_offset is None or end <= next_offset
+        exact_next = next_offset is not None and end == next_offset
+        before_class = next_class_offset is None or end <= next_class_offset
+        exact_class = next_class_offset is not None and end == next_class_offset
+        before_member = next_member_offset is None or end <= next_member_offset
+        exact_member = next_member_offset is not None and end == next_member_offset
+        span_rows.append(Word4Span(
+            container_class, member_category, candidate_span, bounded,
+            before_next, exact_next, row[0], end, next_offset,
+            before_class, exact_class, next_class_offset,
+            before_member, exact_member, next_member_offset
+        ))
+ermediate" and parts[1] == "chunks" else (parts[0] if parts else "unknown")
         member_category = parts[3] if len(parts) > 3 and parts[0] == "intermediate" and parts[1] == "chunks" else "unknown"
         same_category_offsets = category_offsets[container_class]
         cat_pos = bisect.bisect_right(same_category_offsets, row[0])
@@ -155,9 +181,11 @@ def main():
         exact_same_category = next_category_offset is not None and end == next_category_offset
         span_rows.append(Word4Span(container_class, member_category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset, before_same_category, exact_same_category, next_category_offset))
 
-    span_categories = defaultdict(list)
+    span_container_classes = defaultdict(list)
+    span_member_categories = defaultdict(list)
     for item in span_rows:
-        span_categories[item.container_class].append(item)
+        span_container_classes[item.container_class].append(item)
+        span_member_categories[item.member_category].append(item)
 
     print(f"ARCHIVE_SIZE\t{size}")
     print(f"TAIL_START\t0x{tail_start:x}")
@@ -181,18 +209,31 @@ def main():
     print(f"WORD4_ARCHIVE_BOUNDED\t{word4_counts['archive_bounded']}")
     print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{word4_counts['before_global']}")
     print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{word4_counts['exact_global']}")
-    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['before_container']}")
-    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['exact_container']}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['before_container_class']}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['exact_container_class']}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_MEMBER_CATEGORY_OFFSET\t{word4_counts['before_member_category']}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_MEMBER_CATEGORY_OFFSET\t{word4_counts['exact_member_category']}")
     print("WORD4_CONTAINER_CLASS_SPANS")
-    for category, items in sorted(span_categories.items()):
-        category_counts = summarize_word4_spans(items)
+    for group_name, items in sorted(span_container_classes.items()):
+        group_counts = summarize_word4_spans(items)
         print(
-            f"  {category}: count={len(items)} "
-            f"bounded={category_counts['archive_bounded']} "
-            f"before_global_next={category_counts['before_global']} "
-            f"exact_global_next={category_counts['exact_global']} "
-            f"before_same_container_class={category_counts['before_container']} "
-            f"exact_same_container_class={category_counts['exact_container']}"
+            f"  {group_name}: count={len(items)} "
+            f"bounded={group_counts['archive_bounded']} "
+            f"before_global_next={group_counts['before_global']} "
+            f"exact_global_next={group_counts['exact_global']} "
+            f"before_same_container_class={group_counts['before_container_class']} "
+            f"exact_same_container_class={group_counts['exact_container_class']}"
+        )
+    print("WORD4_MEMBER_CATEGORY_SPANS")
+    for group_name, items in sorted(span_member_categories.items()):
+        group_counts = summarize_word4_spans(items)
+        print(
+            f"  {group_name}: count={len(items)} "
+            f"bounded={group_counts['archive_bounded']} "
+            f"before_global_next={group_counts['before_global']} "
+            f"exact_global_next={group_counts['exact_global']} "
+            f"before_same_member_category={group_counts['before_member_category']} "
+            f"exact_same_member_category={group_counts['exact_member_category']}"
         )
     print("WORD4_SPAN_EXAMPLES")
     for item in span_rows[:16]:
@@ -200,9 +241,11 @@ def main():
             f"  container={item.container_class} member_category={item.member_category} start=0x{item.start:x} "
             f"candidate_span=0x{item.candidate_span:x} end=0x{item.end:x} "
             f"next_global={None if item.next_global is None else hex(item.next_global)} "
-            f"next_container={None if item.next_container is None else hex(item.next_container)} "
+            f"next_container_class={None if item.next_container_class is None else hex(item.next_container_class)} "
+            f"next_member_category={None if item.next_member_category is None else hex(item.next_member_category)} "
             f"bounded={item.bounded} before_global={item.before_global} exact_global={item.exact_global} "
-            f"before_container={item.before_container} exact_container={item.exact_container}"
+            f"before_container_class={item.before_container_class} exact_container_class={item.exact_container_class} "
+            f"before_member_category={item.before_member_category} exact_member_category={item.exact_member_category}"
         )
 
     for index in range(5):

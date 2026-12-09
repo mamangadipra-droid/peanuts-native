@@ -74,10 +74,10 @@ class RecordProfileTests(unittest.TestCase):
             self.assertEqual(rows[0][0], 0)
             self.assertEqual(rows[-1][0], 7721 * 16)
 
-    def test_profile_script_formats_all_five_word_summaries(self):
+    def test_profile_script_iterates_five_words_and_reports_order_checks(self):
         source = PROFILE_SCRIPT.read_text(encoding="utf-8")
         self.assertIn("for index in range(5):", source)
-        self.assertIn('f"WORD{index}_SUMMARY\\\\t', source)
+        self.assertIn("values = [r[1][index] for r in records]", source)
         self.assertIn("MATCH_TARGETS_STRICTLY_INCREASING", source)
         self.assertIn("DUPLICATE_MATCHES", source)
 

@@ -65,4 +65,4 @@ The user ran the current preflight against both original ROMFS control pairs wit
 
 Both were read-only metadata preflights with no extraction/decompression. See research log §144 for report hashes and details. This validates the candidate outer table convention only on these two controls; it does not validate codec/decompression or apply to `populated.bd.big.nx`.
 
-Next milestone: metadata-only `TrmV1Reader` with synthetic tests and immutable manifest output. `PtmV7Reader` remains separate.
+Next milestone: use the metadata-only candidate 0x14 footer-table reader with synthetic tests and immutable manifest output; it does not assert the archive header family. PTM v7 remains separate.

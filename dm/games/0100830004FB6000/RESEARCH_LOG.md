@@ -2781,3 +2781,16 @@ The existing span audit's `--edge-bytes` option only controls the first/last byt
 - has fixture tests for bounds, zero-length gaps, exact byte capture, and oversized gaps.
 
 Do not treat zero-filled bytes as proven padding from a handful of samples; compare multiple records per gap class and check for marker/record patterns. Keep the archive and sidecar read-only. PR #20 remains open/draft; no decoder, extraction, runtime GLSLC or gameplay success is claimed.
+
+
+## 109. Added bounded read-only gap-byte sampler and fixture tests (2026-12-10)
+
+Added opt-in `--gap-samples` mode to `scripts/la_noire_big_nx_span_audit.py`. It deterministically selects one available physics (fallback any family) sample for each exact gap size 4, 8, 12, and 28 bytes, plus a medium scenecell gap (4 KiB to <64 KiB) and the largest positive scenecell gap. It prints member path, sidecar line, candidate start/span/end, next global offset, gap size, exact gap bytes, and whether the sample is all zero.
+
+The helper `gap_sample()` enforces archive bounds, nonnegative gap, an exact read, safe zero-length handling, and a per-sample byte cap. The CLI default cap is 0x100 bytes and its hard maximum is 0x1000 bytes; oversized gaps are reported as rejected and are not read.
+
+Added four fixture tests for exact byte capture, zero-length gaps, out-of-bounds ranges, and oversized gaps. The default span audit behavior is unchanged unless `--gap-samples` is requested. These changes use only temporary-file fixtures and bounded reads; they do not write or extract archive content.
+
+### Verification required
+
+The source edits are not yet verified by Termux or CI. Run `py_compile` and `python -m unittest dm.tools.tests.test_la_noire_big_nx_span_audit -v` before using the new flag. Then run against the original archive/sidecar with `--gap-samples --max-gap-bytes 0x100`. The largest scenecell gap will be rejected by the cap if it exceeds 0x100 bytes; this is intentional. Do not increase the cap without a specific bounded sampling plan. No padding, nested-object, member-length, codec, or decoder semantics are inferred.

@@ -1846,3 +1846,23 @@ The candidate-index coverage tool independently reports:
 **Interpretation / limits:** this is strong evidence that one tail-table candidate describes an index segment for the physics and scenecell sidecar families. It is not the complete archive index: the graphics_pvscell and gridtextures families remain unaccounted for. It does not identify member lengths, physical end boundaries, compression codecs, or extraction rules. The correlation cannot yet be promoted to a complete BIG.NX parser or decoder.
 
 **Next investigation:** compare the 4,109 uncovered graphics_pvscell/gridtextures rows against the archive's remaining metadata/index structures, without assuming their parent `.env.chunkpack.nx` labels are resolvable physical containers. Keep all probes read-only. Continue to avoid using the Switch-specific EOF table validator as a schema assumption for this archive.
+
+## 80. User-run family reconciliation and null-control results (2026-12-10)
+
+User ran four read-only regression modules for family-record reconciliation, candidate-context audit, candidate-null audit, and sidecar family order. Result: **13 tests passed**; `UNIT_TEST_EXIT=0`.
+
+The family-record reconciliation independently confirms the partial tail mapping:
+- Candidate records: 3,613; covered sidecar rows: 3,613; uncovered: 4,109.
+- Physics: 2,141/2,141 covered; scenecell: 1,472/1,472 covered.
+- graphics_pvscell: 0/3,760 covered; gridtextures: 0/349 covered.
+- Matches are unique (3,613 unique targets, zero duplicates), strictly increasing, and sidecar-line monotonic.
+- The displayed candidate word summaries are descriptive only; no word semantics are assigned.
+
+The explicit candidate-context audit for `graphics2` and `gridtextures` using stride `0x14`, alignment `0`, field `0x0c`, transform `units16` was rejected in both cases because the formula produced no matching slots. The null-control runs each used 2,000 iterations:
+- graphics2 observed hits: 0; null distribution mean 0.003, p95 0, max 1.
+- gridtextures observed hits: 0; null distribution mean 0.0, p95 0, max 0.
+- Both reports print `empirical_p_ge=1.0`. This means the observed zero-hit statistic is not unusual under the reported null-control distribution; it is not evidence that the archive uses this candidate formula, nor a validation of the null model as a formal randomness test.
+
+**Interpretation:** Section 79 is reinforced: the tail candidate is family-selective and currently accounts for physics/scenecell only. It must not be applied to graphics_pvscell or gridtextures. The no-hit results are not permission to force-match records. The reported context audit rejection is expected under zero exact slots and yields no member framing evidence.
+
+**Next direction:** stop spending iterations on the rejected `0x14 / field 0x0c / units16` formula for graphics and gridtextures. Investigate independent structure for graphics2 parent chunkpack metadata and gridtextures entries, starting with sidecar relationship/family segmentation and bounded per-family header samples. Gridtextures parent fields are blank in the sampled sidecar rows; graphics2 parent strings name `.env.chunkpack.nx` paths, but exact path presence in the sidecar has not been established as physical parent containment. Any parent/child claim remains unproven until bytes and boundaries are validated. All source archives remain read-only; no extraction/decompression or APK merge is authorized by these results.

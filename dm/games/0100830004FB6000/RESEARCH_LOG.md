@@ -1223,3 +1223,12 @@ To stop repeated speculative grammar patches, the two footer-chain fixtures and 
 The remaining tests cover the bounded fixed-window read and header/pointer parsing cases that were already passing. Passing those tests does NOT validate full PTM block-chain grammar, parent chunkpack framing, payload codecs, or any BIG.NX decoder. Do not expand the footer grammar without independent sample bytes or a trusted format reference. Real archive probes must remain paused until this conservative test suite passes.
 
 No archive, sidecar, extracted data, APK, main branch, Persona 5 Strikers, or known-good profile is modified. PR20 remains OPEN / DRAFT / UNMERGED.
+
+
+## 56. Termux confirmation after reverting speculative PTM footer changes (2026-12-10)
+
+The user pulled commit `55f687cc` and reran `python -m unittest dm.tools.tests.test_la_noire_ptm_inspect -v`. All **15 remaining tests passed** (`Ran 15 tests ... OK`). This verifies the bounded archive-window loader, basic PTM v7 header checks, pointer-entry-width handling, and the existing two-block synthetic fixture under the conservative parser. It does NOT validate the rejected footer-chain cases, all PTM files, pointer-target semantics, chunkpack framing, payload codecs, or a BIG.NX decoder.
+
+The repeated speculative footer fixtures were intentionally removed and the conservative `block_end + 6` guard restored. The two real PTM archive samples at offsets `0x10162f510` and `0x1143da9f0` previously rejected at relative coordinates `0x61c` and `0x110c` under an 0x2000 window. Those archive probes remain unresolved and should not be rerun until independent evidence clarifies the PTM block-chain grammar.
+
+PR20 remains OPEN / DRAFT / UNMERGED. The user-reported Termux test result is not GitHub Actions CI; no CI success is asserted. No archive, sidecar, main APK, main branch, Persona 5 Strikers, or known-good profile was modified.

@@ -54,11 +54,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             header[0x40:0x44] = b"WDATA"
             archive.write_bytes(header + b"\0" * 64)
             archive_size = archive.stat().st_size
-            lines = ["0 : : root.chunk.nx"]
-            lines.extend(f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722))
-            sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            # Keep all synthetic offsets inside the small fixture archive.
-            # The parser must still enforce exactly 7,722 unique rows.
+            # All 7,722 sidecar rows are unique and within this synthetic file.
             lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
             lines[0] = "0 : : root.chunk.nx"
             lines[-1] = f"{archive_size - 1} : : last.chunk.nx"

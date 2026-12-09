@@ -228,3 +228,31 @@ The expected directory `~/la-noire-survey-input` does not exist in this Termux s
 ### 13.3 Next safe discriminator
 
 Use the already available `scenecell-line-29-64k.bin` as the PTM accepted two-block control and compare it directly with lines30/32/33. Then inspect the two existing report files (`ptm-pointer-report.txt`, `ptm-statistics-v2.txt`) for independent accepted-terminal samples. Keep the parser unchanged; do not equate post-main header-like fields with decoded metadata until separately validated.
+
+
+## 14. PTM report review — line26 baseline and block statistics (2026-12-09)
+
+User supplied the contents of `ptm-pointer-report.txt` and `ptm-statistics-v2.txt`. Both reports identify `scenecell-line-26-64k.bin` (65,536 bytes) as PTM v7 with main offset `0x660`, 2 blocks, 805 raw u16 entries, and no raw u32 entries.
+
+### Line26 block layout
+- Block 0: block offset `0x0c`; entries start `0x0e`; count 723; entry end `0x5b4`; padding 0; footer/type `0x00000001`.
+- Block 1: block offset `0x5b8`; entries start `0x5ba`; count 82; entry end `0x660`; padding 2; terminal.
+- Thus line26 is an additional accepted, non-empty terminal-block example, alongside line29 and line33. It contrasts with lines30 and32, where the inspector accepts an additional zero-count terminal block after a preceding type-0 block.
+
+### Line26 raw entry statistics (not semantic decoding)
+- Block 0: 723 entries; 44 unique raw values; 679 duplicates; min 2; max 234; 200 adjacent equal pairs.
+- Block 1: 82 entries; 7 unique raw values; 75 duplicates; min 4; max 174; no adjacent equal pairs.
+- Across both blocks: 805 entries; 48 unique raw values; 757 duplicates; min 2; max 234; 200 adjacent equal pairs.
+- Block 1 raw values are dominated by 4 (39 occurrences) and 44 (34), with 20 (4), 104 (2), 174 (1), 90 (1), and 86 (1). These are raw frequency observations only; they do not prove that 4/44 encode pointers or any particular field.
+- Report motifs/runs and adjacent deltas are descriptive transformations of raw u16 values, not a decoded pointer target list. The inspector's limitations remain: no targets followed, no payload decoded, and sample boundaries not proven resource boundaries.
+
+### Revised evidence matrix for terminal form
+- **Non-empty final block accepted:** line26 (82 entries), line29 (48 entries), line33 (169 entries); each final block ends exactly at the declared main offset after the parser's specified alignment handling.
+- **Zero-entry terminal block accepted:** line30 (count 0), line32 (count 0); each follows a preceding block with type/footer 0 and reaches main offset after 2-byte padding.
+- This demonstrates at least two accepted terminal forms in the current PTM v7 inspector. It does not yet prove whether these are two sanctioned grammar variants, a zero-length final table convention, or an artifact of the sampled resource framing. Avoid calling them malformed or canonical until more independent members and exact outer member boundaries are available.
+
+### Next investigation
+1. No need to rerun the huge statistics reports. Use compact header-only summaries for available samples.
+2. Inspect the tail around line26 main offset `0x660` and compare its final entries with lines29/30/32/33; record exact block 1 last 16 u16 words.
+3. Determine from the existing sampler/index whether there are further accepted PTM v7 samples beyond lines26,29,30,32,33. Preserve line27/28 and lines31/34 as distinct/rejected classes.
+4. Keep parser unchanged until an independently validated grammar and synthetic tests cover both accepted terminal forms and the alternate/rejected layouts.

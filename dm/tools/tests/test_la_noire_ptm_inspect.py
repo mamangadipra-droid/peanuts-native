@@ -1,6 +1,7 @@
 import importlib.util
 import struct
 import unittest
+import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts/la_noire_ptm_inspect.py"
@@ -100,6 +101,31 @@ class PtmHeaderInspectionTests(unittest.TestCase):
         data = b"ptM#" + struct.pack("<II", 7, 16) + struct.pack("<H", 2)
         with self.assertRaises(MODULE.FormatError):
             MODULE.inspect_ptm(data)
+
+
+    def test_reads_ptm_from_fixed_archive_window(self):
+        data = make_minimal_ptm() + b"bounded-window"
+        result = MODULE.inspect_ptm(data)
+        self.assertEqual(result["main_block_offset"], 12)
+        self.assertEqual(result["file_size"], len(data))
+
+    def test_rejects_main_pointer_beyond_fixed_window(self):
+        data = b"ptM#" + struct.pack("<II", 7, 0x200)
+        with self.assertRaisesRegex(MODULE.FormatError, "outside supplied sample"):
+            MODULE.inspect_ptm(data)
+
+    def test_rejects_archive_window_crossing_eof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive.bin"
+            archive.write_bytes(b"0123456789abcdef")
+            with self.assertRaisesRegex(MODULE.FormatError, "crosses archive EOF"):
+                MODULE.load_archive_window(archive, 12, 8)
+
+    def test_loads_exact_fixed_archive_window(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive.bin"
+            archive.write_bytes(b"0123456789abcdef")
+            self.assertEqual(MODULE.load_archive_window(archive, 4, 8), b"456789ab")
 
 
 if __name__ == "__main__":

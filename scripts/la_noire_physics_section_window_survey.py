@@ -59,11 +59,11 @@ def main(argv=None):
                     help="explicit physics member start (repeatable)")
     ap.add_argument("--sample-physics", type=int, default=0,
                     help="select evenly spaced physics members from sidecar")
-    ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
+    ap.add_argument("--payload-window", type=lambda x: int(x, 0), default=0x80,\n                    help="fixed bytes to sample immediately after the 0x30-byte observed header (1..0x100)")\n    ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
                     help="bytes per sampled point (1..0x100)")
     args = ap.parse_args(argv)
 
-    if not 1 <= args.window <= MAX_WINDOW:
+    if not 1 <= args.payload_window <= MAX_WINDOW:\n        ap.error("--payload-window must be between 1 and 0x100")\n    if not 1 <= args.window <= MAX_WINDOW:
         ap.error("--window must be between 1 and 0x100")
     if args.sample_physics < 0 or args.sample_physics > MAX_SAMPLES:
         ap.error(f"--sample-physics must be 0..{MAX_SAMPLES}")
@@ -118,6 +118,17 @@ def main(argv=None):
             print(f"PLUS_0x04_EQUALS_TAG0_SIZE_CANDIDATE\t{size_candidate == tag_size}")
             print(f"SDKV_MARKER\t{header[0x1c:0x20]!r}")
             print(f"SDKV_VERSION\t{header[0x20:0x28]!r}")
+
+            # Fixed-size post-header sample; not derived from TAG0/DATA candidate sizes.
+            payload_absolute = member_offset + 0x30
+            try:
+                payload = sample_window(stream, size, payload_absolute, args.payload_window)
+                print(
+                    f"WINDOW\\tPOST_HEADER_FIXED_0x30\\tABS=0x{payload_absolute:x}\\tBYTES={len(payload)}"
+                    f"\\tSHA256={hashlib.sha256(payload).hexdigest()}\\tHEX={payload.hex()}"
+                )
+            except (ValueError, OSError) as exc:
+                print(f"WINDOW\\tPOST_HEADER_FIXED_0x30\\tUNAVAILABLE\\t{exc}")
 
             for label, absolute in build_targets(member_offset, tag_size):
                 try:

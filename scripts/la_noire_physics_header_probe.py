@@ -202,7 +202,7 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                     delta = section.end - (next_offset - off)
                     print(
                         f"SECTION_TO_NEXT_INDEXED_DELTA_{section.signature.decode('ascii')}\t"
-                        print("BOUNDARY_CHECK_LIMITATION\\tNext sidecar entry may be nested, not a physical section boundary.")
+                        print("BOUNDARY_CHECK_LIMITATION\tNext sidecar entry may be nested, not a physical section boundary.")
                         f"{delta:+d}"
                     )
             sdkv = next((item for item in sections if item.signature == b"SDKV"), None)

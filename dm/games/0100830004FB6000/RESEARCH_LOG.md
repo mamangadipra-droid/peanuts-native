@@ -580,3 +580,28 @@ This verifies the research-probe bounds labeling, synthetic out-of-window candid
 The output hardening remains research-only. Continue to preserve archive/sidecar/checkpoints, production splitter, production PTM inspector, main APK, and Persona 5 Strikers profile. Do not infer member size from the next sidecar offset or a header candidate field.
 
 Next candidate decoder work must be driven by actual full-member bytes obtained only after a reliable member boundary is established. Until then, continue structural discovery rather than writing guessed extraction/decompression logic.
+
+## 28. User-side verification of physics probe and related BIG.NX tests (2026-12-09)
+
+The user pulled commit `aaa82136` and ran the physics-header probe regression suite plus the sampler/span/table-validator suites.
+
+### Results reported by the user
+- `test_la_noire_physics_header_probe`: **12 tests passed**.
+- `test_la_noire_big_nx_member_sample`, `test_la_noire_big_nx_span_audit`, and `test_la_noire_big_nx_table_validate`: **14 tests passed combined**.
+- Local branch HEAD and origin both reported `aaa82136`.
+- `git status --short` showed only the two previously identified user-local untracked files, `la_noire_member_probe.py` and `probe_write_test`; preserve them.
+- No runtime decoder, archive extraction, or shader capture was exercised by these tests.
+
+### Engineering consequence
+
+The current evidence supports safe continuation of read-only format research, but not a production decoder yet:
+- The sidecar provides 7,722 unique, ordered offsets and textual container/member paths.
+- Three sampled non-physics members at indexed offsets begin with PTM v7 magic.
+- A sampled physics member begins with `03 c5 51 f1` and contains readable `TAG0` / `SDKV20150100` markers in its 256-byte prefix.
+- Physics section-size words remain candidate values; the updated probe explicitly marks values that exceed the bounded header window as unvalidated.
+- The known trailer-table formula is for a different archive family and fails against this archive's sidecar.
+- None of this proves complete child/member lengths, outer BIG.NX record framing, chunkpack directory layout, compression/codec, or the nested payload decode path.
+
+The next evidence gate should be to inspect multiple bounded raw windows from a small selection of physics member offsets (with a sufficiently larger but still capped read window, e.g. 0x1000), alongside an explicit byte-position report of the known section signatures. The report must distinguish (a) section candidates entirely inside the sample, (b) candidates extending beyond it, and (c) the next sidecar offset as a comparison-only coordinate. This is exploratory evidence only; do not use it as an extraction length or infer a physical member boundary.
+
+Do not touch the untracked local files, source archive, original sidecar, checkpoints, main APK, Persona 5 Strikers, production splitter, or production PTM inspector. PR20 remains open/draft/unmerged.

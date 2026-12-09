@@ -503,3 +503,17 @@ Commits:
 - Regression test: `c226247b0b09cddc00efee5189e3448dc5715394`.
 
 This is a defensive sidecar-input validation improvement only. It does not decode BIG.NX, identify member lengths, validate container framing, or alter shader/production parsing behavior. The sampler still requires the known 7,722-row census for this specific evidence set.
+
+## 24. Termux regression run and fixture correction (2026-12-09)
+
+The user pulled commit `26a0267c` and ran the sampler regression suite. Three existing tests passed; the new non-monotonic-offset test failed before reaching its intended assertion. The stderr showed `sidecar census mismatch rows=1 unique=1 zero=1`.
+
+Root cause: the synthetic fixture wrote the literal two-character sequence `\\n` instead of newline delimiters, so the parser saw one line rather than 7,722. The production monotonicity guard was not exercised by that failed test. The fixture was corrected to use actual newline delimiters in commit `9d0ee2ac32dd2279e8e27dbc051ec50f28c6e864`.
+
+The user's four sample files were all present and 256 bytes:
+- line 2: `03 c5 51 f1` prefix, followed by bytes containing the visible ASCII sequence `TAG0@...SDKV2015`; this is a distinct physics-member header family, but no full format/codec identification is claimed from that prefix.
+- lines 4236 and 1212: `ptM#` plus version 7.
+- line 30: `ptM#` plus version 7.
+The user also reports two untracked files in the repository working tree: `la_noire_member_probe.py` and `probe_write_test`. These must be treated as user data. Do not delete, stage, overwrite, or alter them; future instructions should ask the user to leave them untouched and show `git status --short` if relevant.
+
+No production archive decoder changes are justified yet. Next step is to rerun the focused test suite after pulling `9d0ee2ac`, and capture `git status --short`. CI status for that commit has not yet been confirmed.

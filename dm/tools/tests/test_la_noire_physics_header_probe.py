@@ -23,6 +23,25 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(rows[0][0], "root.chunk.nx")
             self.assertEqual(rows[16][0], "inner/1.chunk.nx")
 
+    def test_parse_index_accepts_small_valid_sidecar_without_fake_7722_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "small.offsets.txt"
+            path.write_text(
+                "0 : : root.physics.chunk.nx\\n"
+                "32 : pack.chunkpack.nx : nested/member.physics.chunk.nx\\n",
+                encoding="utf-8",
+            )
+            rows = MODULE.parse_index(path, 64)
+            self.assertEqual(list(rows), [0, 32])
+            self.assertEqual(rows[32][0], "nested/member.physics.chunk.nx")
+
+    def test_parse_index_rejects_empty_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "empty.offsets.txt"
+            path.write_text("\\n", encoding="utf-8")
+            with self.assertRaisesRegex(MODULE.ProbeError, "no valid rows"):
+                MODULE.parse_index(path, 64)
+
     def test_section_boundary_delta_is_computed_relative_to_next_archive_member(self):
         tag0 = MODULE.SectionCandidate(b"TAG0", 0x10, 0x00000030, 0, 0x30, 0x40)
         next_offset = MODULE.next_indexed_offset({0x100: ("a", 1), 0x140: ("b", 2)}, 0x100)
@@ -69,8 +88,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             struct.pack_into(">I", header, 0x10, 0x40028188)
             header[0x14:0x18] = b"TAG0"
             archive.write_bytes(header + bytes(0x1E00))
-            lines = ["0 : : root.physics.chunk.nx"]
-            lines.extend(f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722))
+            lines = ["0 : : root.physics.chunk.nx", "16 : : member/16.chunk.nx"]
             sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
             import contextlib
             import io
@@ -236,8 +254,7 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             struct.pack_into(">I", header, 0x28, 0x40000010)
             header[0x2C:0x30] = b"HDAT"
             archive.write_bytes(header + bytes(0x1E00))
-            lines = ["0 : : root.physics.chunk.nx"]
-            lines.extend(f"{i} : : member/{i}.chunk.nx" for i in range(1, 7722))
+            lines = ["0 : : root.physics.chunk.nx", "16 : : member/16.chunk.nx"]
             sidecar.write_text("\n".join(lines) + "\n", encoding="utf-8")
             import contextlib
             import io

@@ -179,12 +179,12 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                 outer_word = struct.unpack_from("<I", data, 4)[0]
                 print(
                     f"ROOT_SIZE_MINUS_U32_LE_REL_0x04"
-                    f"\\t0x{(tag0.size - outer_word) & 0xFFFFFFFF:08x}"
+                    f"\t0x{(tag0.size - outer_word) & 0xFFFFFFFF:08x}"
                 )
             sdkv = next((item for item in sections if item.signature == b"SDKV"), None)
             if sdkv is not None and sdkv.start + 16 <= len(data):
                 version = data[sdkv.start + 8:sdkv.start + 16]
-                print(f"SDKV_VERSION_BYTES\\t{version!r}")
+                print(f"SDKV_VERSION_BYTES\t{version!r}")
             fields = []
             for rel in range(4, 0x40, 4):
                 if rel + 4 <= len(data):

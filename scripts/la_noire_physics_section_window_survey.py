@@ -63,11 +63,15 @@ def main(argv=None):
                     help="fixed bytes to sample immediately after the 0x30-byte observed header (1..0x100)")
     ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
                     help="bytes per sampled point (1..0x100)")
+    ap.add_argument("--relative-probe", action="append", type=lambda x: int(x, 0), default=[],
+                    help="extra fixed offset from member start to sample (repeatable; 0..0xffffffff)")
     args = ap.parse_args(argv)
     if not 1 <= args.payload_window <= MAX_WINDOW:
         ap.error("--payload-window must be between 1 and 0x100")
     if not 1 <= args.window <= MAX_WINDOW:
         ap.error("--window must be between 1 and 0x100")
+    if any(offset < 0 or offset > 0xffffffff for offset in args.relative_probe):
+        ap.error("--relative-probe offsets must be between 0 and 0xffffffff")
     if args.sample_physics < 0 or args.sample_physics > MAX_SAMPLES:
         ap.error(f"--sample-physics must be 0..{MAX_SAMPLES}")
     if not args.offset and not args.sample_physics:
@@ -133,6 +137,18 @@ def main(argv=None):
             except (ValueError, OSError) as exc:
                 print(f"WINDOW\tPOST_HEADER_FIXED_0x30\tUNAVAILABLE\t{exc}")
 
+            for probe_offset in args.relative_probe:
+                absolute = member_offset + probe_offset
+                try:
+                    data = sample_window(stream, size, absolute, args.window)
+                except (ValueError, OSError) as exc:
+                    print(f"WINDOW\\tRELATIVE_0x{probe_offset:x}\\tUNAVAILABLE\\t{exc}")
+                    continue
+                print(
+                    f"WINDOW\\tRELATIVE_0x{probe_offset:x}\\tABS=0x{absolute:x}\\tBYTES={len(data)}"
+                    f"\\tSHA256={hashlib.sha256(data).hexdigest()}\\tHEX={data.hex()}"
+                )
+
             for label, absolute in build_targets(member_offset, tag_size):
                 try:
                     data = sample_window(stream, size, absolute, args.window)
@@ -161,6 +177,7 @@ def main(argv=None):
 
     print("\nLIMITATION\tOnly bounded windows were read; no extraction or decompression.")
     print("LIMITATION\tCandidate section sizes are not treated as member lengths.")
+    print("LIMITATION\tRelative probes are fixed offsets only; offsets do not prove section boundaries or codec structure.")
     print("DONE_READ_ONLY")
     return 0
 

@@ -2,7 +2,7 @@ import importlib.util
 import pathlib
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "la_noire_big_nx_candidate_null_audit.py"
+SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "scripts" / "la_noire_big_nx_candidate_null_audit.py"
 SPEC = importlib.util.spec_from_file_location("candidate_null_audit", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
@@ -36,7 +36,7 @@ class CandidateNullAuditTests(unittest.TestCase):
 
     def test_null_control_is_deterministic(self):
         data = bytes(range(256))
-        a = MODULE.null_distribution(data, 0, 3, 0x10, 0, 0, "absolute", 100, 7)
+        a = MODULE.null_distribution(data, 0, 3, 0x10, 0, 0, "absolute", 100, 7, observed=0)
         b = MODULE.null_distribution(data, 0, 3, 0x10, 0, 0, "absolute", 100, 7)
         self.assertEqual(a, b)
         self.assertEqual(a["iterations"], 100)

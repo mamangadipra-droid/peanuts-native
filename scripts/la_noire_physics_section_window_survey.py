@@ -59,9 +59,13 @@ def main(argv=None):
                     help="explicit physics member start (repeatable)")
     ap.add_argument("--sample-physics", type=int, default=0,
                     help="select evenly spaced physics members from sidecar")
-    ap.add_argument("--payload-window", type=lambda x: int(x, 0), default=0x80,\n                    help="fixed bytes to sample immediately after the 0x30-byte observed header (1..0x100)")\n    ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
+    ap.add_argument("--payload-window", type=lambda x: int(x, 0), default=0x80,
+                    help="fixed bytes to sample immediately after the 0x30-byte observed header (1..0x100)")
+    ap.add_argument("--window", type=lambda x: int(x, 0), default=0x40,
                     help="bytes per sampled point (1..0x100)")
-    args = ap.parse_args(argv)
+    if not 1 <= args.payload_window <= MAX_WINDOW:
+        ap.error("--payload-window must be between 1 and 0x100")
+    if not 1 <= args.window <= MAX_WINDOW:
 
     if not 1 <= args.payload_window <= MAX_WINDOW:\n        ap.error("--payload-window must be between 1 and 0x100")\n    if not 1 <= args.window <= MAX_WINDOW:
         ap.error("--window must be between 1 and 0x100")
@@ -124,11 +128,11 @@ def main(argv=None):
             try:
                 payload = sample_window(stream, size, payload_absolute, args.payload_window)
                 print(
-                    f"WINDOW\\tPOST_HEADER_FIXED_0x30\\tABS=0x{payload_absolute:x}\\tBYTES={len(payload)}"
-                    f"\\tSHA256={hashlib.sha256(payload).hexdigest()}\\tHEX={payload.hex()}"
+                    f"WINDOW\tPOST_HEADER_FIXED_0x30\tABS=0x{payload_absolute:x}\tBYTES={len(payload)}"
+                    f"\tSHA256={hashlib.sha256(payload).hexdigest()}\tHEX={payload.hex()}"
                 )
             except (ValueError, OSError) as exc:
-                print(f"WINDOW\\tPOST_HEADER_FIXED_0x30\\tUNAVAILABLE\\t{exc}")
+                print(f"WINDOW\tPOST_HEADER_FIXED_0x30\tUNAVAILABLE\t{exc}")
 
             for label, absolute in build_targets(member_offset, tag_size):
                 try:

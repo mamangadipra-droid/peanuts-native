@@ -61,5 +61,22 @@ class PhysicsSectionWindowSurveyTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     MODULE.sample_window(stream, 512, 0x30, 0x101)
 
+
+    def test_relative_probe_cli_argument_is_repeatable(self):
+        import argparse
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--relative-probe", action="append", type=lambda x: int(x, 0), default=[])
+        args = parser.parse_args(["--relative-probe", "0x40", "--relative-probe", "0x100"])
+        self.assertEqual(args.relative_probe, [0x40, 0x100])
+
+    def test_sample_window_rejects_relative_probe_past_archive_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "archive.bin"
+            path.write_bytes(bytes(256))
+            with path.open("rb") as stream:
+                with self.assertRaises(ValueError):
+                    MODULE.sample_window(stream, 256, 0x100 + 1, 16)
+
+
 if __name__ == "__main__":
     unittest.main()

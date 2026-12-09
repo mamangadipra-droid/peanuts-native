@@ -23,6 +23,26 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             self.assertEqual(rows[0][0], "root.chunk.nx")
             self.assertEqual(rows[16][0], "inner/1.chunk.nx")
 
+    def test_havok_section_candidates_decode_big_endian_sizes(self):
+        data = bytearray(0x80)
+        struct.pack_into(">I", data, 0x10, 0x40028188)
+        data[0x14:0x18] = b"TAG0"
+        struct.pack_into(">I", data, 0x18, 0x10)
+        data[0x1C:0x20] = b"SDKV"
+        data[0x20:0x28] = b"20150100"
+        struct.pack_into(">I", data, 0x28, 0x40025748)
+        data[0x2C:0x30] = b"DATA"
+
+        candidates = MODULE.find_section_candidates(bytes(data))
+        by_signature = {item.signature: item for item in candidates}
+        self.assertEqual(by_signature[b"TAG0"].start, 0x10)
+        self.assertEqual(by_signature[b"TAG0"].size, 0x28188)
+        self.assertEqual(by_signature[b"SDKV"].start, 0x18)
+        self.assertEqual(by_signature[b"SDKV"].size, 0x10)
+        self.assertEqual(by_signature[b"DATA"].start, 0x28)
+        self.assertEqual(by_signature[b"DATA"].size, 0x25748)
+        self.assertEqual(data[by_signature[b"SDKV"].start + 8:][:8], b"20150100")
+
     def test_physics_sample_selector_is_evenly_spaced_and_suffix_filtered(self):
         rows = {
             0: ("a/one.physics.chunk.nx", 1),

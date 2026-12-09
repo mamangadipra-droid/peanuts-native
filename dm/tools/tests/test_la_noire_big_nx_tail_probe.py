@@ -82,6 +82,8 @@ class RecordProfileTests(unittest.TestCase):
         self.assertIn("DUPLICATE_MATCHES", source)
         self.assertIn("WORD4_ARCHIVE_BOUNDED", source)
         self.assertIn("WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET", source)
+        self.assertIn("WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET", source)
+        self.assertIn("category_offsets", source)
         self.assertIn("span_categories", source)
 
 

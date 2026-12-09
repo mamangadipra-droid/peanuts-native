@@ -2100,3 +2100,49 @@ Run the three corresponding unit-test modules before the surveys. Save outputs i
 Success criteria for this stage: tests pass; all 349 rows are accounted for; no sample is silently dropped; the post-table scan either completes all rows or reports the exact first invariant failure; repeated-sequence results include per-member coverage and alignment. A successful stage still does not establish outer BIG.NX framing, physical member extents, parent chunkpack containment, codec, or decompression.
 
 No decoder completion percentage is assigned from signature/table coverage. The decoder remains unverified until a reproducible member extraction/decompression path is implemented and validated against known outputs. PR #20 remains open/draft/unmerged; main APK and Persona 5 Strikers remain unchanged.
+
+## 85. User-run all-349 gridtextures validation (2026-12-10)
+
+The user ran the complete controlled read-only validation batch from Termux after fast-forwarding the active branch to commit `c40deb1d56dba776c7af2ee8e5cb0ecb64bc78bc`.
+
+### Input identity
+- Archive: 8,472,138,912 bytes; SHA-256 `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar: 1,068,058 bytes; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Sidecar census: 7,722 rows. Gridtextures direct suffix rows: 349.
+
+### Test result
+The three focused modules passed **13/13 tests**:
+- `test_la_noire_big_nx_gridtextures_table_hypothesis`: 4 tests.
+- `test_la_noire_big_nx_gridtextures_post_table_survey`: 6 tests.
+- `test_la_noire_big_nx_gridtextures_sequence_census`: 3 tests.
+Termux output: `Ran 13 tests`, `OK`. This is user-run local regression evidence, not a GitHub Actions CI result and not a test of a decoder against extracted members.
+
+### Candidate counted-u32 table observations
+Command: `la_noire_big_nx_gridtextures_table_hypothesis.py`, `--read-window 0x1000 --show 32`.
+- All 349/349 candidate tables were bounded within their fixed 0x1000-byte read windows.
+- All 349/349 candidate value arrays were nondecreasing and strictly increasing.
+- No duplicate values were reported (0/349).
+- All 349/349 sampled post-table windows contained at least one nonzero byte.
+- The observed tag count was `{4: 349}`; candidate counts varied, with examples from 11 through 421.
+- The candidate framing examined is exactly: u16 little-endian tag/version, u16 little-endian count, then count u32 little-endian values.
+- The script explicitly limits its conclusion: the candidate framing is not a proven format; table values were not followed or interpreted as offsets/lengths; no member extent, codec, extraction, decompression, or writes were performed.
+
+### Post-table fixed-window survey
+Command: `la_noire_big_nx_gridtextures_post_table_survey.py`, read window `0x1000`, post-window `0x80`, show 24.
+- All 349 rows passed this helper's candidate tag/bounds/strict-order preconditions.
+- There were 345 unique SHA-256 hashes for the 128-byte post-table windows and 328 unique 16-byte prefixes.
+- Every sampled post-table window had nonzero bytes. The output's nonzero-byte counts varied.
+- These are byte-diversity observations at the computed candidate table end only. No semantics for post-table words/fields or outer member extents were inferred.
+
+### Repeated 4-byte sequence census
+Command: `la_noire_big_nx_gridtextures_sequence_census.py`, window `0x100`, minimum 8 members, top 60.
+- 2,122 four-byte sequences met the minimum member-coverage threshold.
+- Examples include `36b4df17` in 290 members, `9ba8c924` in 278, `a1a52214` in 250, and `f37fc80d` in 246.
+- The census describes literal byte strings and local positions/alignment residues only; common sequences are not evidence by themselves of pointers, offsets, lengths, fields, or codecs.
+
+### Interpretation and next discriminator
+The 349-row result is strong repeatability evidence for the candidate counted-array pattern across this family. It does not establish the field meanings, whether the array is the whole member structure, physical member start/end/size, outer BIG.NX index grammar, nested parent/chunkpack containment, codec, or a working extraction/decompression path. It does not establish a general BIG.NX decoder.
+
+Next work remains: inspect candidate count/layout variants (including the previously noted short/alternate-looking sample) using a disjoint holdout; seek independent physical framing evidence and provenance for the sidecar/container metadata; compare against independently indexed families without extrapolating family-specific layouts. Only after exact member boundaries and packed/raw-size semantics are independently established may a decoder be implemented. Keep archive and sidecar read-only.
+
+PR #20 remains the single L.A. Noire workstream, open/draft/unmerged. Keep the experimental APK isolated; do not modify `main`, release catalogues, the main APK, Persona 5 Strikers, or known-good profiles. Do not claim successful Prepare, launch/gameplay, or runtime GLSLC capture from these archive survey results.

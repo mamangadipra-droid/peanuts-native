@@ -1636,3 +1636,32 @@ The user's first execution exposed three independent tooling defects, not eviden
 Corrected the sequence-census expected value, initialized a separate `count_values` Counter, applied the configurable `--max-count` to the candidate inspection itself, and added the missing focused test module. Added a direct unit test confirming the custom count cap is honored. These corrections affect only research scripts/tests/logging on this branch; no archive bytes or production application files were changed.
 
 Next, pull PR20 and rerun the two focused test modules, then rerun the bounded table-hypothesis command from section 70. A successful rerun will produce descriptive counts only; it will not validate member extents, pointer semantics, or compression.
+
+
+## 72. User-run gridtextures counted-table probe result (2026-12-10)
+
+### Focused tests
+
+The user pulled PR20 head `b596ea80710b99a0839e04a69099cc624abaf099` and ran both focused unittest modules in Termux. All 7 tests passed (`OK`): 3 sequence-census tests and 4 counted-table-hypothesis tests. This is a local Termux result, not a GitHub Actions CI result.
+
+### Full-family fixed-window probe
+
+The user ran `scripts/la_noire_big_nx_gridtextures_table_hypothesis.py` against the unchanged 8,472,138,912-byte archive and 7,722-row sidecar, reading 0x1000 bytes at each of 349 independently indexed gridtextures offsets. Results:
+- `GRIDTEXTURES_ROWS=349`; all 349 first u16 words were `0x0004`.
+- The candidate `u16 tag + u16 count + count*u32_le` array was bounded within the fixed 0x1000-byte read window for 349/349 entries.
+- All 349 value arrays were nondecreasing and strictly increasing; all 349 had zero duplicate values.
+- A nonzero fixed 0x20-byte post-table region was present for all 349.
+- Counts vary widely; examples include 85, 118, 368, 377, 395, 401, 416, 417, and 421. Candidate table end is computed as `4 + count*4` and remains inside the fixed read window.
+- Samples show repeated sorted u32 values shared across members, e.g. `0x00981eb7`, `0x0321df4a`, `0x036ef7a8`, and `0x0af303dc`; these remain literal values with unknown semantics.
+
+### Interpretation and limits
+
+This is strong family-wide evidence for a consistent gridtextures-internal count-prefixed strictly increasing u32 array following a `0x0004` first u16 field. The result does not establish whether the first word is a tag or version, what the array values identify, or the grammar of bytes after the array. The nonzero post-table region suggests additional record data follows the array, but its meaning is unknown.
+
+Do not interpret the u32 values as offsets/pointers/lengths, do not follow them, and do not treat `table_end` as the outer member extent. The probe read only fixed windows from independently indexed starts; it did not validate physical boundaries, container framing, a codec, shader extraction, decompression, runtime GLSLC capture, or gameplay.
+
+### Next discriminating work
+
+Preserve the full-family table finding as a gridtextures-specific hypothesis. Next inspect the post-table region for this family using bounded, fixed-size observations and synthetic tests; compare a disjoint holdout and at least one other member family before generalizing. Any new probe must continue to avoid following candidate values or deriving member extents from neighboring sidecar offsets. If the bytes after the table appear to contain a secondary counted structure, document it as a separate hypothesis and test bounds independently.
+
+PR20 remains OPEN / DRAFT / UNMERGED. User archive and sidecar remain read-only. No production APK/main/P5S or known-good profile changes.

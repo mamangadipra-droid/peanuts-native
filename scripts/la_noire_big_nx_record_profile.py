@@ -181,8 +181,8 @@ def main():
     print(f"WORD4_ARCHIVE_BOUNDED\t{word4_counts['archive_bounded']}")
     print(f"WORD4_ENDS_BEFORE_NEXT_INDEXED_OFFSET\t{word4_counts['before_global']}")
     print(f"WORD4_ENDS_EXACTLY_AT_NEXT_INDEXED_OFFSET\t{word4_counts['exact_global']}")
-    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CATEGORY_OFFSET\t{word4_counts['before_container']}")
-    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CATEGORY_OFFSET\t{word4_counts['exact_container']}")
+    print(f"WORD4_ENDS_BEFORE_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['before_container']}")
+    print(f"WORD4_ENDS_EXACTLY_AT_NEXT_SAME_CONTAINER_CLASS_OFFSET\t{word4_counts['exact_container']}")
     print("WORD4_CONTAINER_CLASS_SPANS")
     for category, items in sorted(span_categories.items()):
         category_counts = summarize_word4_spans(items)
@@ -191,8 +191,8 @@ def main():
             f"bounded={category_counts['archive_bounded']} "
             f"before_global_next={category_counts['before_global']} "
             f"exact_global_next={category_counts['exact_global']} "
-            f"before_same_category={category_counts['before_container']} "
-            f"exact_same_category={category_counts['exact_container']}"
+            f"before_same_container_class={category_counts['before_container']} "
+            f"exact_same_container_class={category_counts['exact_container']}"
         )
     print("WORD4_SPAN_EXAMPLES")
     for item in span_rows[:16]:

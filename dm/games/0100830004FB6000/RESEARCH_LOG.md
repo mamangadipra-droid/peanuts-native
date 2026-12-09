@@ -669,3 +669,30 @@ python scripts/la_noire_physics_section_window_survey.py "$ARCHIVE" --sidecar "$
 ```
 
 Do not treat a recognizable marker at the sample point as proof of a physical boundary without repeated evidence. The helper is discovery-only; it does not constitute a decoder.
+
+## 32. Four-member section-window results: candidate-end samples and follow-on header (2026-12-09)
+
+The user ran the bounded section-window survey against the original 8,472,138,912-byte BIG.NX and the 7,722-row sidecar. The dedicated unit test module passed all four tests (`Ran 4 tests ... OK`). The run sampled four selected physics members with a 0x40-byte window and completed with `DONE_READ_ONLY`.
+
+### Direct observations
+
+The four members reproduced the same 0x30-byte header family: magic `03 c5 51 f1`; little-endian u32 at relative `+0x04` equals the big-endian word immediately before `TAG0` at relative `+0x10`; `SDKV` followed by `20150100`; and a big-endian candidate word immediately before `DATA` at relative `+0x28`.
+
+The four TAG0 candidate values were `0x28178`, `0x45af0`, `0x5f6d8`, and `0x2cd20`. The values before DATA were respectively `0x25748`, `0x42428`, `0x5a698`, and `0x28ec8`. They remain candidate fields only, not validated extents or extraction lengths.
+
+At each candidate-end sample point, the helper read exactly 64 bytes and recorded SHA-256:
+- line 2 / member offset `0x237c80`: 64 bytes of `0x58` (`X`) padding; SHA-256 `be4d3ed1fc5f5cfa00735b28605a975f3293fa235d23abb1d9dea380fba0fb87`.
+- line 2498 / `0xacbe9f40`: the same 64-byte `0x58` sequence and hash.
+- line 5344 / `0x15ffa8000`: 8 bytes of `0x58`, followed by a new `03 c5 51 f1` physics-style header beginning at the sampled absolute location; SHA-256 `b190bb53c6584295b46e54f6b96806d60c1f43e579d76405a497a4e71efa518d`.
+- line 7720 / `0x1f8f48000`: the same 64-byte `0x58` sequence and hash seen in the first two samples.
+
+The line-5344 candidate-end point is exactly 8 bytes before the next sidecar offset, and the new header appears after those 8 bytes of `X`. This is a useful local structural lead, but it still does not establish whether the candidate TAG0 extent is a logical section size, an aligned payload extent, or a physical member boundary. The other three points show only repeated padding at the sampled point. No exact end marker, enclosing record framing, codec, or complete decode was demonstrated.
+
+### Validation and next discriminator
+
+The helper ran without extraction, decompression, or writes. All four synthetic tests passed. The test module is present in the PR20 workflow configuration, but the user-provided test output is a Termux run; GitHub Actions has not yet reported a run for the current PR head.
+
+Next safe step: use the already observed third sample as a tightly bounded local correlation only. Read capped windows around the 8-byte padding plus the following `03 c5 51 f1` header, and compare the same relative neighborhood around candidate-end samples 1, 2, and 4. Record exact absolute positions and SHA-256, do not scan broadly or infer lengths from sidecar deltas. Also inspect whether the following header's own fields and markers match the established physics header family. Keep all source files and archive inputs read-only.
+
+No APK, main branch, Persona 5 Strikers profile, source archive, sidecar, or checkpoint was modified. PR20 remains open, draft, and unmerged.
+

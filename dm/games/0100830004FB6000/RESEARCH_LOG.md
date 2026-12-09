@@ -2297,3 +2297,16 @@ The user supplied a bounded 0x60-byte raw/LE16/BE16 view from each of the two 4 
 
 ### Next read-only experiment
 For a broader but still bounded comparison, select several additional gridtextures rows with varied table counts. For each, print raw bytes and both endian views for the first 0x60 bytes after the candidate table, plus the candidate sequence's sorted values and uniqueness count. Compare patterns by relative offset and count; do not infer member extents from adjacent sidecar offsets.
+
+## 90. Added bounded multi-count gridtextures endian survey tool (2026-12-10)
+
+Added `scripts/la_noire_big_nx_gridtextures_endian_survey.py` to the PR20 branch.
+
+- Reads the trusted sidecar through the existing parser and requires the expected 7,722 unique, sorted rows.
+- Requires exactly 349 `.gridtextures.chunk.nx` rows and selects one representative for each distinct tag-4 candidate count, evenly subsampling the count distribution when needed.
+- Prints the raw bytes plus LE16 and BE16 views for a bounded post-table window (default 0x60 bytes; maximum 0x400).
+- Enforces archive bounds and count/window caps. It does not follow table values, infer member lengths, extract data, decompress, or write to the archive/sidecar.
+- The tool is committed but has not yet been run against the user's local archive and has not yet received a CI result. Its output must be reviewed before drawing any format conclusions.
+
+### Next gate
+Run this tool against the same hash-verified archive and sidecar. Compare multiple count classes by relative offset. Then investigate independent member families and establish actual member boundaries and nested chunkpack framing/codecs before implementing a decoder.

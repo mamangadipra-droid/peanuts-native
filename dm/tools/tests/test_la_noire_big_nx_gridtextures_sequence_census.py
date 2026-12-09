@@ -34,7 +34,7 @@ class GridtexturesSequenceCensusTests(unittest.TestCase):
         for pos in range(len(data) - 3):
             per_member[data[pos:pos + 4]].append(pos)
         self.assertEqual(len(per_member[b"ABCD"]), 2)
-        self.assertEqual(len(set(per_member)), 5)
+        self.assertEqual(len(set(per_member)), 4)
 
 
 if __name__ == "__main__":

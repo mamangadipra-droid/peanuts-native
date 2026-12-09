@@ -1731,3 +1731,12 @@ These counts establish diversity in the sampled fixed post-table windows only. T
 After pulling the test correction, rerun the focused six-test module. Once green, compare gridtextures on a disjoint holdout and perform equivalent bounded fixed-prefix/post-transition observations on an independently indexed second family. In parallel, prioritize trusted provenance for the sidecar/container-path generator: its current parent path labels did not resolve to exact member rows in the prior sample audit. The outer BIG.NX index and nested chunkpack boundaries remain unproven.
 
 Original archive and sidecar remain read-only. No extraction, decompression, or production APK/main/Persona 5 Strikers changes. PR20 remains OPEN / DRAFT / UNMERGED.
+
+
+## 76. Explicit post-table fixture construction (2026-12-10)
+
+The user's rerun after section 75 still showed one failing test: the helper returned bytes `00..0f` rather than the expected post-table sequence. The table boundary itself was calculated as 12. To remove ambiguity, the synthetic test now names and asserts the components separately: a 12-byte `<HH2I` header/table, a separately constructed 32-byte post payload, and concatenated data. It asserts that the parser's candidate `table_end` equals the header/table length and compares the sample against the first 16 bytes of the explicit post payload.
+
+This update changes only the synthetic test fixture. It does not change the survey helper or infer archive layout. Rerun the focused six-test module before interpreting the survey further. The completed 349-row scan remains fixed-window byte evidence, not outer BIG.NX extent or codec proof.
+
+PR20 remains OPEN/DRAFT/UNMERGED. Original archive/sidecar, main branch, production APK, Persona 5 Strikers, and known-good profiles remain unchanged.

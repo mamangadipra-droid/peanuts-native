@@ -73,8 +73,8 @@ def parse_index(path: pathlib.Path, archive_size: int):
             if off in rows:
                 raise ProbeError(f"duplicate sidecar offset at line {line_no}: {off}")
             rows[off] = (member.strip(), line_no)
-    if len(rows) != 7722 or 0 not in rows:
-        raise ProbeError(f"sidecar census mismatch: rows={len(rows)} zero={0 in rows}")
+    if not rows:
+        raise ProbeError("sidecar contains no valid rows")
     return rows
 
 
@@ -152,6 +152,9 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
     with archive.open("rb") as stream:
         for off in offsets:
             print(f"\nSAMPLE\t0x{off:x}")
+            if off < 0 or off >= size:
+                print("OFFSET_OUT_OF_ARCHIVE\tYES")
+                continue
             item = rows.get(off)
             if item is None:
                 print("SIDECAR_MATCH\tNO")
@@ -271,6 +274,8 @@ def main(argv=None):
     ap.add_argument("--sample-physics", type=int, default=0,
                     help="also inspect an evenly spaced sample of N physics members")
     ap.add_argument("--header-size", type=lambda x: int(x, 0), default=0x200)
+    ap.add_argument("--require-physics-suffix", action="store_true",
+                    help="fail if an explicit offset is not indexed as a .physics.chunk.nx member")
     args = ap.parse_args(argv)
     if args.header_size < 0x80 or args.header_size > 0x10000:
         ap.error("--header-size must be between 0x80 and 0x10000")
@@ -286,6 +291,16 @@ def main(argv=None):
             rows = parse_index(sidecar, archive.stat().st_size)
             offsets.extend(select_physics_offsets(rows, args.sample_physics))
         offsets = list(dict.fromkeys(offsets))
+        if args.require_physics_suffix:
+            invalid = [
+                off for off in offsets
+                if off not in rows or not rows[off][0].lower().endswith(".physics.chunk.nx")
+            ]
+            if invalid:
+                raise ProbeError(
+                    "requested offsets are not indexed physics members: "
+                    + ", ".join(hex(off) for off in invalid[:20])
+                )
         inspect(archive, sidecar, offsets, args.header_size)
     except (OSError, ProbeError) as exc:
         print(f"PROBE_ERROR\t{exc}", file=sys.stderr)

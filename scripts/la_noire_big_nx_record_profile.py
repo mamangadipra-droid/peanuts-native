@@ -96,15 +96,12 @@ def main():
     # Word4 is only a candidate span/size field. Test archive bounds and
     # distance to the next known sidecar offset without assigning semantics.
     span_rows = []
+    sorted_sidecar_offsets = sorted(r[0] for r in rows if r[0] > 0)
+    import bisect
     for _start, words, target, row in matched:
         candidate_span = words[4]
-        next_offset = None
-        row_index = row[3]
-        # Sidecar offsets are ordered in the supplied index. Find the next
-        # indexed start after this one, irrespective of path category.
-        later = [r[0] for r in rows if r[0] > row[0]]
-        if later:
-            next_offset = min(later)
+        pos = bisect.bisect_right(sorted_sidecar_offsets, row[0])
+        next_offset = sorted_sidecar_offsets[pos] if pos < len(sorted_sidecar_offsets) else None
         end = row[0] + candidate_span
         category = row[2].split("/", 1)[0] if "/" in row[2] else row[2].split(".", 1)[0]
         bounded = candidate_span > 0 and end <= size

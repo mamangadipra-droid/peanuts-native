@@ -1203,3 +1203,12 @@ The fixtures are corrected to model the parser's complete two-step cursor progre
 The user reran the focused suite on commit \`3d88a84de63414989c4625c6bde910165e7cd8bc\`; the same two synthetic footer tests still failed. Inspection exposed a cursor-model mismatch in the fixtures and parser: after reading a four-byte footer, the current loop advanced its cursor to the next block's *count* field, but the next iteration then treated that count as the first pointer entry and attempted another u16 read beyond the table. The parser now reads and validates the next block's u16 count at the transition, while preserving the loop cursor at the count field for the established block reporting/cursor arithmetic. This is still an experimental PTM model, not a validated external specification.
 
 The positive fixture now contains exactly one count field for the terminal block and expects two blocks; the negative fixture leaves only one byte for that count and must produce the explicit partial-count error. No size, footer, or pointer-target checks were relaxed. Real BIG.NX PTM sample inspection must not resume until the focused fixture suite passes. Section 52 records the earlier failed fixture attempt and remains historical evidence.
+
+
+## 54. PTM fixture run follow-up: keep the pre-read block count (2026-12-10)
+
+After section 53, code review found the parser's transition read of the next block count must be retained for the next iteration rather than discarded. The parser now stores that checked u16 as a pending count and consumes it exactly once when the loop reaches the next block. This avoids interpreting the count word as a pointer entry while preserving the existing cursor structure.
+
+The two footer fixtures are pared back to one transition: the positive fixture contains one valid footer followed by one terminal count; the negative fixture contains the footer followed by only one byte of the next count and must be rejected by the explicit boundary guard. These tests exercise only the current experimental cursor model and do not establish that the archive's PTM tables follow it.
+
+The user-visible shell message \`bash: .../peanuts-native: Is a directory\` is a post-command/session-exit message after the failing unittest run, not evidence that the repository directory is damaged. Pressing Enter only closes the completed Termux session; it does not fix the test failure. Do not rerun the archive probes until the focused tests pass.

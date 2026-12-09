@@ -46,8 +46,9 @@ python scripts/la_noire_community_bignx_preflight.py \
   --json "$HOME/la-noire-work/populated-bd-community-preflight.json"
 ```
 
-The positive control should show complete sidecar offset agreement and zero
-overlap/table-intersection findings. If the target fails or mismatches, retain
+The user has now run the positive-control-style preflight on the original ROMFS `cases.big.nx` pair. Their report showed 73/73 sidecar offset matches, zero invalid payload ranges, zero overlaps, and zero candidate-table intersections. See research log §142 for archive and sidecar SHA-256 values and the evidence limits.
+
+A successful `cases.big.nx` result does not establish compatibility for `props.big.nx` or `populated.bd.big.nx`; keep each archive family separate. In particular, `populated.bd.big.nx` remains rejected by this candidate convention. If the target fails or mismatches, retain
 that as evidence of a distinct index layout. Do not force extraction or infer
 that the archive is corrupt.
 

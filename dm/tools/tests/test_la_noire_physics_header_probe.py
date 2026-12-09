@@ -41,6 +41,36 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             with self.assertRaises(MODULE.ProbeError):
                 MODULE.parse_index(path, 10000)
 
+    def test_probe_does_not_label_arbitrary_u32_as_archive_bounded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            archive = root / "sample.big.nx"
+            sidecar = root / "sample.big.nx.offsets.txt"
+            header = bytearray(0x200)
+            header[:4] = MODULE.MAGIC
+            struct.pack_into("<I", header, 4, 0x28178)
+            struct.pack_into("<I", header, 0x10, 0x28188)
+            struct.pack_into("<I", header, 0x3C, 0x400)
+            header[0x14:0x18] = b"TAG0"
+            header[0x1C:0x28] = b"SDKV20150100"
+            archive.write_bytes(header + b"\\0" * 64)
+            archive_size = archive.stat().st_size
+            lines = [f"{i} : : member/{i}.chunk.nx" for i in range(7722)]
+            lines[0] = "0 : : root.chunk.nx"
+            lines[-1] = f"{archive_size - 1} : : last.chunk.nx"
+            sidecar.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            import contextlib
+            import io
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                MODULE.inspect(archive, sidecar, [0], 0x200)
+            rendered = output.getvalue()
+            self.assertIn("OBSERVED_HEADER_FIELD_CANDIDATE", rendered)
+            self.assertIn("DUPLICATED_SIZE_WORD_CANDIDATE", rendered)
+            self.assertIn("COMMON_VALUE_0x400", rendered)
+            self.assertNotIn("ARCHIVE_BOUNDED_AS_ABSOLUTE_LENGTH", rendered)
+            self.assertNotIn("RELATIVE_END_IN_ARCHIVE", rendered)
+
     def test_probe_reports_known_header_tags_without_writing_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

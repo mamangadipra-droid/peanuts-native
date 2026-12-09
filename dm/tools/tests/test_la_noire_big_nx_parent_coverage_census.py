@@ -31,9 +31,9 @@ class ParentCoverageCensusTests(unittest.TestCase):
             (0x100, "", "x.physics.chunk.nx", 1, "physics"),
             (0x200, "", "y.scenecell.chunk.nx", 2, "scenecell"),
         ]
-        data = bytearray(0x30)
+        data = bytearray(0x28)
         struct.pack_into("<I", data, 0x0c, 0x100 // 16)
-        struct.pack_into("<I", data, 0x20 + 0x0c, 0x200 // 16)
+        struct.pack_into("<I", data, 0x14 + 0x0c, 0x200 // 16)
         self.assertEqual(MODULE.covered_offsets(bytes(data), 0, rows), {0x100, 0x200})
 
 

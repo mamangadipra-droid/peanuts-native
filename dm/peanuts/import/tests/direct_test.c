@@ -217,6 +217,37 @@ int main(int argc, char **argv) {
         CHECK(nximport_romfs_read_file(spec, "no/such/file.txt", small, sizeof small) < 0, "nximport_romfs_read_file fails cleanly on missing file");
     }
 
+    // Verify ExeFS before staging it: a corrupt code section must not produce a direct manifest or a partial game layout.
+    {
+        char bad_code[600], bad_out[600], bad_main[700], bad_manifest[700];
+        snprintf(bad_code, sizeof bad_code, "%s/bad_code.nsp", dir);
+        snprintf(bad_out, sizeof bad_out, "%s/direct_bad_code", dir);
+        copy_file:
+        {
+            FILE *in = fopen(plain.base, "rb");
+            FILE *out = fopen(bad_code, "wb");
+            CHECK(in && out, "open fixture source and damaged copy");
+            if (in && out) {
+                int ch, pos = 0;
+                while ((ch = fgetc(in)) != EOF) {
+                    // Corrupt a byte of the base program NCA's ExeFS data, while preserving its container structure.
+                    // The program's first NCA entry is the fixture's main program content.
+                    if (pos == 0x4000 + 0xC00 + 0x100) ch ^= 0x5a;
+                    fputc(ch, out);
+                    pos++;
+                }
+            }
+            if (in) fclose(in);
+            if (out) fclose(out);
+        }
+        const char *bad_inputs[1] = { bad_code };
+        int bad_rc = nximport_extract_exefs(bad_out, bad_inputs, 1, tid, NULL, NULL);
+        snprintf(bad_main, sizeof bad_main, "%s/base/exefs/main", bad_out);
+        snprintf(bad_manifest, sizeof bad_manifest, "%s/nsp-direct.tsv", bad_out);
+        CHECK(bad_rc != 0, "corrupt ExeFS hash refuses direct extraction (%s)", nximport_last_error());
+        CHECK(!file_exists(bad_main) && !file_exists(bad_manifest), "corrupt ExeFS leaves no main or direct manifest");
+    }
+
     // 3. Refusal cases
     {
         char out_bad[600]; snprintf(out_bad, sizeof out_bad, "%s/direct_bad", dir);

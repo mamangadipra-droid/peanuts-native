@@ -387,8 +387,9 @@ int nximport_extract_exefs(const char *out_dir, const char **inputs, int n_input
     }
     if (!exe_nca || exe_sec < 0) NX_FAIL("the game %s has no ExeFS section", base_title_id);
 
-    // Verify ExeFS hashes as we read it (small: tens of MB)
-    (void)nx_sec_verify(exe_nca, exe_sec, leaf_of(upd ? upd_path : base_path));
+    // Verify the ExeFS hash layers before copying executable files. A failed check must stop direct import;
+    // otherwise a damaged main/main.npdm could be staged and only fail later during Prepare or launch.
+    if (nx_sec_verify(exe_nca, exe_sec, leaf_of(upd ? upd_path : base_path))) goto fail;
 
     // Measure total ExeFS bytes for progress
     long long total = 0, done = 0;

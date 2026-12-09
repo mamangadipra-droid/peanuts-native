@@ -130,27 +130,39 @@ def gap_sample(stream, archive_size: int, start: int, gap: int,
     return data
 
 
-def select_gap_examples(spans, exact_sizes=(4, 8, 12, 28), large_threshold=0x10000):
-    """Select deterministic small physics gaps and medium/large scenecell gaps."""
+def select_gap_examples(spans, exact_sizes=(4, 8, 12, 28),
+                        per_gap=4, large_threshold=0x10000):
+    """Select deterministic examples across distinct member paths."""
+    if per_gap < 1:
+        raise ValueError("per_gap must be >= 1")
     selected = []
-    used = set()
+    used_offsets = set()
     for wanted in exact_sizes:
-        match = next((item for item in spans
-                      if item.category == "physics" and item.gap == wanted), None)
-        if match is None:
-            match = next((item for item in spans if item.gap == wanted), None)
-        if match is not None and match.offset not in used:
-            selected.append(match)
-            used.add(match.offset)
+        candidates = [item for item in spans
+                      if item.gap == wanted and item.category == "physics"]
+        if len(candidates) < per_gap:
+            candidates.extend(item for item in spans
+                              if item.gap == wanted and item.category != "physics")
+        seen_members = set()
+        added = 0
+        for item in candidates:
+            if item.offset in used_offsets or item.member in seen_members:
+                continue
+            selected.append(item)
+            used_offsets.add(item.offset)
+            seen_members.add(item.member)
+            added += 1
+            if added >= per_gap:
+                break
     scenecell = [item for item in spans
                  if item.category == "scenecell" and item.gap is not None and item.gap > 0]
     medium = next((item for item in scenecell
                    if 0x1000 <= item.gap < large_threshold), None)
     large = max(scenecell, key=lambda item: item.gap) if scenecell else None
     for item in (medium, large):
-        if item is not None and item.offset not in used:
+        if item is not None and item.offset not in used_offsets:
             selected.append(item)
-            used.add(item.offset)
+            used_offsets.add(item.offset)
     return selected
 
 
@@ -183,6 +195,8 @@ def main():
                     help="show bounded bytes between candidate end and next indexed offset")
     ap.add_argument("--max-gap-bytes", type=lambda x: int(x, 0), default=0x100,
                     help="maximum bytes read per gap sample (hard maximum 0x1000)")
+    ap.add_argument("--gap-examples-per-size", type=int, default=4,
+                    help="maximum distinct-member examples for each exact gap size")
     args = ap.parse_args()
 
     archive = args.archive.expanduser()
@@ -198,6 +212,8 @@ def main():
         ap.error("--edge-bytes must be 1..0x100 and --samples nonnegative")
     if not 0 <= args.max_gap_bytes <= 0x1000:
         ap.error("--max-gap-bytes must be 0..0x1000")
+    if args.gap_examples_per_size < 1:
+        ap.error("--gap-examples-per-size must be >= 1")
 
     rows = read_sidecar(sidecar, size)
     tail_start = size - args.tail_size
@@ -260,7 +276,7 @@ def main():
                 print(f"  LAST_{len(last)}={last.hex()}")
     if args.gap_samples:
         print("SPAN_GAP_BYTE_SAMPLES")
-        selected = select_gap_examples(spans)
+        selected = select_gap_examples(spans, per_gap=args.gap_examples_per_size)
         with archive.open("rb") as stream:
             for span in selected:
                 if span.gap is None:
@@ -279,6 +295,7 @@ def main():
                 print(f"  GAP_BYTES={raw.hex()}")
                 print(f"  GAP_ALL_ZERO={bool(raw) and not any(raw)}")
         print(f"GAP_SAMPLE_COUNT {len(selected)}")
+        print(f"GAP_EXAMPLES_PER_SIZE {args.gap_examples_per_size}")
         print(f"GAP_SAMPLE_MAX_BYTES {args.max_gap_bytes}")
 
     print("LIMITATION\tword4 remains a candidate span, not a proven payload length; no data was extracted.")

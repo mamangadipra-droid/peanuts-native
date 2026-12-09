@@ -93,6 +93,29 @@ def main():
     duplicate_target_count = len(hits) - len(set(hits))
     unmatched_records = len(records) - len(matched)
 
+    # Word4 is only a candidate span/size field. Test archive bounds and
+    # distance to the next known sidecar offset without assigning semantics.
+    span_rows = []
+    for _start, words, target, row in matched:
+        candidate_span = words[4]
+        next_offset = None
+        row_index = row[3]
+        # Sidecar offsets are ordered in the supplied index. Find the next
+        # indexed start after this one, irrespective of path category.
+        later = [r[0] for r in rows if r[0] > row[0]]
+        if later:
+            next_offset = min(later)
+        end = row[0] + candidate_span
+        category = row[2].split("/", 1)[0] if "/" in row[2] else row[2].split(".", 1)[0]
+        bounded = candidate_span > 0 and end <= size
+        before_next = next_offset is None or end <= next_offset
+        exact_next = next_offset is not None and end == next_offset
+        span_rows.append((category, candidate_span, bounded, before_next, exact_next, row[0], end, next_offset))
+
+    span_categories = defaultdict(list)
+    for item in span_rows:
+        span_categories[item[0]].append(item)
+
     print(f"ARCHIVE_SIZE\t{size}")
     print(f"TAIL_START\t0x{tail_start:x}")
     print(f"TAIL_SIZE\t{len(tail)}")

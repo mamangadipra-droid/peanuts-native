@@ -1289,3 +1289,33 @@ Treat the L.A. Noire BIG.NX investigation as the first evidence-driven implement
 4. Add regression fixtures for each supported format/version/codec combination.
 5. Validate resource handlers independently from container parsing.
 6. Test a second game only after its archive format is independently classified; record exact supported and unsupported capabilities rather than making a blanket compatibility claim.
+## 59. Separate-index search plan for uncovered graphics/gridtextures families (2026-12-10)
+
+### Evidence from the user's family audit
+- The user ran the family audit on the 8,472,138,912-byte archive and 7,722-row sidecar after syncing PR20.
+- Focused tests passed: PTM inspector 15/15 and family-record audit 3/3. These are local Termux results, not GitHub Actions CI.
+- The candidate mapping 0x14-byte stride / u32 at +0x0c / value multiplied by 16 reached 3,613 unique sidecar rows with no duplicate targets and strictly increasing target offsets.
+- Family coverage is physics 2,141/2,141 and scenecell 1,472/1,472, but graphics PVScell 0/3,760 and gridtextures 0/349.
+- Therefore the established correlation is family-selective. It must not be generalized to all 7,722 rows or described as a complete archive table.
+
+### Existing next-step tooling
+`scripts/la_noire_big_nx_tail_probe.py` already supports a bounded hypothesis search over tail records, including candidate strides, alignments, field offsets, and transforms (absolute, units16, tail-relative), and can restrict target rows to `graphics2`, `gridtextures`, or both. It collapses equivalent formulas and reports numeric correlation only.
+
+### Recommended next experiment
+Run the existing read-only tool separately for graphics PVScell and gridtextures against the same local archive and sidecar. Use `--contexts 0` initially to avoid unnecessary output. Keep the existing default tail window and minimum match threshold. Example:
+
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+python scripts/la_noire_big_nx_tail_probe.py "$ARCHIVE" --sidecar "$SIDECAR" --category graphics2 --min-matches 3 --show 12 --contexts 0
+python scripts/la_noire_big_nx_tail_probe.py "$ARCHIVE" --sidecar "$SIDECAR" --category gridtextures --min-matches 3 --show 12 --contexts 0
+```
+
+### Interpretation guardrails
+- A monotonic numeric candidate is not a schema. It must be corroborated by record framing, independent member-boundary evidence, or a trusted format specification before any field is assigned semantics.
+- If `NO_SECOND_INDEX_CANDIDATE` is reported, that only rejects the tested tail range, candidate widths/strides/alignments/transforms, and minimum-hit threshold; it does not prove there is no index elsewhere in the archive.
+- Do not use word4 as a member length, follow candidate targets, derive parent boundaries, identify codecs, or extract/decompress from this experiment.
+- If multiple candidates appear, compare family coverage, ordering, duplicates, and raw record context before making any parser changes.
+- The user's 8.47 GB archive remains local to Termux; GitHub cannot run these archive-dependent probes itself.
+
+PR20 remains OPEN / DRAFT / UNMERGED. No main branch, main APK, Persona 5 Strikers profile/assets, known-good game profiles, user archive, sidecar, or local survey files are modified.

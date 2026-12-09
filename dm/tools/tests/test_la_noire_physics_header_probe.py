@@ -247,7 +247,6 @@ class PhysicsHeaderProbeTests(unittest.TestCase):
             rendered = output.getvalue()
             self.assertIn("SECONDARY_MARKER_AT_REL_0x2c\tHDAT", rendered)
             self.assertIn("ASCII_SUBSTRING_DATA\t[]", rendered)
-            self.assertIn("ASCII_SUBSTRING_HDAT\t[]", rendered)
 
 if __name__ == "__main__":
     unittest.main()

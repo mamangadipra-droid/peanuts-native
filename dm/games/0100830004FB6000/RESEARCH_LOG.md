@@ -3161,3 +3161,24 @@ The implementation:
 Six fixture tests cover deterministic holdout selection, candidate header parsing, exact literal table reads, rejection above the read cap, archive-bound rejection, and hard-cap constants. These new tests have not yet been run in Termux or CI.
 
 This probe is intentionally a bounded evidence-gathering tool, not an array decoder or member reader. Candidate table end is not a physical member end. The user must run py_compile, the focused unittest, and then the read-only archive command; outputs must retain any cap rejections as failures/unknowns rather than interpreting them as invalid members. PR20 remains open/draft/unmerged; original archive/sidecar and user-local probe files remain untouched.
+
+## 122. Follow-up plan: 4 KiB stratified gridtextures table probe (2026-12-10)
+
+The previous user-run 1 KiB probe is recorded in the PR20 issue discussion (comment 7565676182). It selected 12 deterministic samples spread across candidate table sizes from the 70-row holdout:
+- 3 tables were read exactly (4, 292, and 672 bytes; combined 968 bytes).
+- 9 tables were rejected before reading because their candidate table lengths were 1,052–1,676 bytes, exceeding the configured 1,024-byte cap.
+- The nine rejections are cap decisions only, not invalid records or format failures.
+
+The existing probe source at commit `ec28b76d93b1aed5201f750c776ab3988e80cc30` permits `--max-table-bytes 0x1000` (4 KiB) and at most 24 samples. Its deterministic selection sorts all eligible holdout candidates by candidate table byte size and selects quantiles; therefore a 4 KiB run with 12 samples is a broader stratified sample, and is not guaranteed to select exactly the same 12 rows as the 1 KiB run.
+
+### Planned user-side verification
+Run the same probe with:
+- `--max-samples 12`
+- `--max-table-bytes 0x1000`
+
+Keep the source archive and sidecar read-only, save the report under `$HOME/la-noire-work`, and preserve every rejection. Compare sample identities, statuses, counts, candidate table byte lengths, exact table hashes, and literal values against the previous 1 KiB report. Because deterministic sample selection is based on the full eligible set (not the cap), selected identities should remain stable when only the byte cap changes.
+
+### Interpretation limits
+A successful exact read proves only that the requested byte range was readable and hashed under this probe's archive-EOF/cap checks. It does not prove a physical member extent, a valid counted-array grammar, pointer/offset semantics, codec, decompression, or extraction. Candidate values remain literal integers and must not be followed as addresses. A candidate table ending before the next sidecar offset is not independent proof of a member boundary. No source writes or payload extraction are authorized by this step.
+
+PR20 remains open and draft. Keep L.A. Noire experimental APK isolated; do not change main APK, Persona 5 Strikers, release-title lists, or known-good profiles.

@@ -29,7 +29,11 @@ cd "$HOME/peanuts-native" || exit 1
 python -m py_compile scripts/la_noire_community_bignx_preflight.py
 python -m unittest -v dm.tools.tests.test_la_noire_community_bignx_preflight
 
-python scripts/la_noire_community_bignx_preflight.py \
+# First locate the original props archive and matching sidecar without changing them.
+find "$HOME" -type f \( -name 'props.big.nx' -o -name 'props.big.nx.offsets.txt' \) -print 2>/dev/null
+
+# After confirming the matching pair, run the control with those exact paths.
+
   "$HOME/la-noire-work/props.big.nx" \
   --sidecar "$HOME/la-noire-work/props.big.nx.offsets.txt" \
   --show 12 --require-all-matches \

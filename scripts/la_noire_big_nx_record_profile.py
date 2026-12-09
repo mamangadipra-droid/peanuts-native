@@ -129,8 +129,30 @@ def main():
     records = []
     for start in range(args.alignment, len(tail) - args.record_stride + 1, args.record_stride):
         if start + 20 > len(tail):
+            continue    records = []
+    for start in range(args.alignment, len(tail) - args.record_stride + 1, args.record_stride):
+        if start + 20 > len(tail):
             continue
-        words = struct.unpack_fr    container_class_offsets = defaultdict(list)
+        words = struct.unpack_from("<5I", tail, start)
+        value = words[args.field // 4] if args.field % 4 == 0 else None
+        target = value * args.unit if value is not None else None
+        match = by_offset.get(target) if target else None
+        records.append((start, words, target, match))
+
+    matched = [(rstart, words, target, row) for rstart, words, target, row in records if row]
+    hits = [r[2] for r in matched]
+    sorted_hits = all(a < b for a, b in zip(hits, hits[1:]))
+    consecutive_sidecar = sum(
+        1 for a, b in zip(matched, matched[1:]) if b[3][3] == a[3][3] + 1
+    )
+    sidecar_lines = [r[3][3] for r in matched]
+    line_deltas = Counter(b-a for a, b in zip(sidecar_lines, sidecar_lines[1:]))
+    duplicate_target_count = len(hits) - len(set(hits))
+    unmatched_records = len(records) - len(matched)
+
+    sorted_sidecar_offsets = sorted(r[0] for r in rows if r[0] > 0)
+    import bisect
+    container_class_offsets = defaultdict(list)
     member_category_offsets = defaultdict(list)
     for off, _container, member, _line_no in rows:
         container_class, member_category = member_groups(member)

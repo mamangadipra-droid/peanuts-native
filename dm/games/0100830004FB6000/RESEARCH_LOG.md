@@ -3303,3 +3303,27 @@ After pulling, run py_compile and the five focused tests. Then run the validatio
 This is an independent sample cohort, not independent evidence of member boundaries. `READ_EXACT` only establishes bounded readability of candidate count-derived bytes. Sortedness and overlaps between values still do not prove whether values are resource keys, IDs, hashes, descriptors, offsets, or pointers. Do not follow values, infer physical member ends, or begin extraction on this evidence.
 
 PR20 remains open/draft/unmerged. No decoder, shader extraction, GLSLC runtime capture, or gameplay success is claimed. Keep the archive/sidecar read-only and do not modify main APK, Persona 5 Strikers, production parser, or known-good profiles.
+
+## 126. Accept disjoint validation-probe sample identity format (2026-12-10)
+
+The user ran the disjoint gridtextures validation probe on the original archive and sidecar. User-reported results:
+- Python compilation succeeded for the probe and its tests.
+- All 5 focused validation-probe tests passed.
+- Canonical sidecar census: 7,722 rows; gridtextures family census: 349.
+- Validation cohort: 70 rows (`family_ordinal % 5 == 0`), disjoint from the prior 70-row holdout (`family_ordinal % 5 == 1`).
+- All 70 validation-cohort candidate tags were 4.
+- The deterministic stratified selection produced 12 samples, with `READ_EXACT: 12`, zero read rejects, and a hard maximum table size of 4,096 bytes.
+- The displayed selected table lengths were 8, 284, 508, 764, 968, 1,192, 1,412, 1,460, 1,492, 1,532, 1,564, and 1,672 bytes. Each is below the 4 KiB cap.
+- Each sample emitted a SHA-256 and literal little-endian u32 values; the probe stated no decompression, extraction, pointer chasing, or source writes.
+
+### Parser compatibility correction
+
+Review identified that the validation probe emits `SAMPLE family_ordinal=...`, while the earlier comparator accepted only `SAMPLE ordinal=...`. The parser now accepts either identity-key spelling while retaining the same strict field order and remaining metadata checks. A new unit test specifically covers the validation-probe spelling.
+
+This change is a report-format compatibility fix only. It does not change how the probe selects rows or reads bytes, and it does not reinterpret any u32 values.
+
+### Evidence limits
+
+The successful run supports only bounded exact readability for these 12 candidate tables in a cohort disjoint from the earlier holdout. It still does not establish a physical member boundary, table grammar, the semantic meaning of the values, a codec, decompression, extraction, shader capture, runtime GLSLC capture, or gameplay success.
+
+Keep the archive and sidecar read-only. Keep all L.A. Noire work in PR20; do not touch the main APK, Persona 5 Strikers, release-title lists, or known-good profiles. PR20 remains open and draft. CI is not verified.

@@ -49,6 +49,15 @@ class GridtexturesValueCompareTests(unittest.TestCase):
         self.assertEqual(len(parsed), 2)
         self.assertEqual(parsed[0]["sha256"], hashlib.sha256(b"".join(v.to_bytes(4, "little") for v in [3,5,7])).hexdigest())
 
+
+    def test_parses_validation_probe_family_ordinal_format(self):
+        sample = self.sample(17, [101, 202, 303])
+        report = build_report([sample]).replace("SAMPLE ordinal=17", "SAMPLE family_ordinal=17")
+        parsed = self.parse(report)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["ordinal"], 17)
+        self.assertEqual(parsed[0]["values"], [101, 202, 303])
+
     def test_pairwise_intersections_and_presence(self):
         samples = [self.sample(0, [1, 2, 2, 3]), self.sample(1, [2, 3, 4])]
         parsed = self.parse(build_report(samples))

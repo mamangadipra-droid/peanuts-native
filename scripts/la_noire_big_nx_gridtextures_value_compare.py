@@ -15,7 +15,7 @@ import re
 import sys
 
 SAMPLE_RE = re.compile(
-    r"^SAMPLE\s+ordinal=(\d+)\s+line=(\d+)\s+offset=(0x[0-9a-fA-F]+)"
+    r"^SAMPLE\s+(?:ordinal|family_ordinal)=(\d+)\s+line=(\d+)\s+offset=(0x[0-9a-fA-F]+)"
     r"\s+tag=(\d+)\s+count=(\d+)\s+table_bytes=(\d+)"
     r"\s+candidate_end=(0x[0-9a-fA-F]+)\s+status=(\S+)$"
 )

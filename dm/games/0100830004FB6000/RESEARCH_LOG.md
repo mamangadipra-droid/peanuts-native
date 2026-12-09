@@ -1073,3 +1073,15 @@ The user pulled commit 56fac044fc85cee56e6c2585775ff65785f790b7 and reran the fo
 The tested suite validates bounded read behavior and observed header parsing only. It does not validate the meaning of DATA/HDAT, establish compression or a codec, confirm TAG0 size as a physical member length, decode physics payloads, or establish runtime/gameplay success.
 
 Next research step: extend read-only byte-level comparison from the 0x200-byte header to matched bounded samples from the immediate payload region after the secondary field, choosing equivalent relative windows for one DATA sample and the HDAT sample. Record raw hex and SHA-256 only; do not extract or decompress based on unvalidated size words. Before building a new helper, inspect whether existing section-window survey functions support the required offsets and reuse them where possible. PR20 remains Open / Draft / Unmerged; do not merge or modify main/P5S.
+
+## 46. Termux confirmation: all physics tests passing (2026-12-09)
+
+The user pulled commit `56fac044fc85cee56e6c2585775ff65785f790b7` and reran the header probe tests and the complete five-module physics suite. The header probe module passed 15/15 tests. The combined physics suite passed 32/32 tests in 0.239 seconds and reported OK.
+
+The passing tests include the exact HDAT field regression and the separation of the exact four-byte marker at +0x2c from overlapping substring searches. The user's output confirms the header probe's exact field diagnostic, and all existing predecessor, neighborhood, candidate, and section-window tests passed.
+
+Git status showed HEAD `56fac044` and only the two known untracked user files: `la_noire_member_probe.py` and `probe_write_test`. They were not staged or modified. The archive and sidecar were not touched in this test-only run.
+
+Research conclusion remains limited: the four sampled physics headers share the observed TAG0/SDKV/secondary-marker layout; DATA versus HDAT is a field variation only. The semantics/codec of HDAT and DATA remain unknown, and TAG0/DATA candidate sizes remain unvalidated as physical member lengths. Next stage may perform a bounded read-only comparison of bytes inside the candidate payload regions (not decode/decompress), using explicitly capped windows and hashes; no changes to APK, main, release title support, or Persona 5 Strikers.
+
+PR20 remains Open / Draft / Unmerged. The result is a user-reported Termux test pass; GitHub Actions CI must be checked separately and should not be described as passing unless a workflow run/status appears.

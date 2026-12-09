@@ -109,42 +109,40 @@ def summarize(hits, row_by_offset):
     }
 
 
-def null_distribution(data, tail_start, target_count, stride, alignment, field,
+def null_distribution(data, tail_start, targets, stride, alignment, field,
                       kind, iterations, seed, observed):
+    # A per-position null baseline: preserve the candidate values and test how
+    # often a target from this family would be hit if target membership were
+    # assigned uniformly across the sidecar's archive-offset universe.
+    # This is explicitly diagnostic; archive offsets are not truly IID.
     rng = random.Random(seed)
-    # Sample control values from sidecar offsets with replacement-free sets.
-    # Each iteration preserves the same target-set cardinality.
-    universe = set()
-    width = len(data)
-    for start in range(alignment, width - stride + 1, stride):
-        value = struct.unpack_from("<I", data, start + field)[0]
-        candidate = transform(value, kind, tail_start)
-        if candidate is not None:
-            universe.add(candidate)
-    universe = sorted(universe)
-    if target_count > len(universe):
-        raise ValueError("target set larger than available candidate-value universe")
-    # Random controls are drawn from values seen at the same positions, so the
-    # null test preserves the candidate's value distribution and tests whether
-    # sidecar membership is better than arbitrary equally-sized target subsets.
+    positions = list(range(alignment, len(data) - stride + 1, stride))
+    values = []
+    for start in positions:
+        raw = struct.unpack_from("<I", data, start + field)[0]
+        values.append(transform(raw, kind, tail_start))
+    population = max((value for value in targets), default=0) + 1
+    if population <= 0:
+        raise ValueError("empty target population")
+    probability = len(targets) / population
     counts = []
     for _ in range(iterations):
-        chosen = set(rng.sample(universe, target_count))
-        counts.append(sum(1 for start in range(alignment, width - stride + 1, stride)
-                          if transform(struct.unpack_from("<I", data, start + field)[0],
-                                       kind, tail_start) in chosen))
+        counts.append(sum(1 for value in values
+                          if value is not None and rng.random() < probability))
     counts.sort()
     ge = sum(count >= observed for count in counts)
     return {
         "iterations": iterations,
         "seed": seed,
+        "target_count": len(targets),
+        "offset_population_upper_bound": population,
+        "per_value_hit_probability": probability,
         "mean": sum(counts) / len(counts),
         "p95": counts[min(len(counts) - 1, int(0.95 * len(counts)))],
         "max": counts[-1],
         "observed_ge_count": ge,
         "empirical_p_ge": (ge + 1) / (iterations + 1),
     }
-
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
@@ -194,7 +192,7 @@ def main(argv=None):
     right_hits = [(pos + middle, target) for pos, target in right_hits_local]
 
     observed = summarize(full_hits, row_by_offset)
-    null = null_distribution(data, tail_start, len(targets), args.stride,
+    null = null_distribution(data, tail_start, targets, args.stride,
                              args.alignment, args.field, args.transform,
                              args.iterations, args.seed, observed["hits"])
     print("LA_NOIRE_BIG_NX_CANDIDATE_NULL_AUDIT_READ_ONLY")

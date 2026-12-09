@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Read-only correlation probe for the observed L.A. Noire physics chunk header.
+
+The current evidence is empirical: selected physics members begin with
+03 C5 51 F1, a candidate u32 at +4, and visible TAG0 / SDKV20150100 /
+WDATA|DATA|XDATA|HDATA markers. This probe reports relative positions and
+candidate lengths without assigning field semantics or decoding payloads.
+
+It verifies each requested offset against the supplied sidecar, ensures every
+read remains within the archive, hashes only the bounded header window, and
+never writes to the archive or sidecar.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import pathlib
+import re
+import struct
+import sys
+
+ROW = re.compile(
+    r"^\\s*(?P<offset>0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*"
+    r"(?P<container>[^:]*?)\\s*:\\s*(?P<member>.+?)\\s*$"
+)
+MAGIC = bytes.fromhex("03 c5 51 f1")
+KNOWN_TAGS = (b"TAG0", b"SDKV20150100", b"WDATA", b"DATA", b"XDATA", b"HDATA")
+
+
+class ProbeError(ValueError):
+    pass
+
+
+def parse_index(path: pathlib.Path, archive_size: int):
+    rows = {}
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        for line_no, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            match = ROW.match(line.rstrip("\\n"))
+            if not match:
+                # Accept the no-outer-container variant too.
+                simple = re.match(
+                    r"^\\s*(0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*:\\s*(.+?)\\s*$",
+                    line.rstrip("\\n"),
+                )
+                if not simple:
+                    raise ProbeError(f"unparsed nonempty sidecar line {line_no}")
+                raw = simple.group(1)
+                off = int(raw, 16) if raw.lower().startswith("0x") else int(raw)
+                member = simple.group(2)
+            else:
+                raw = match.group("offset")
+                off = int(raw, 16) if raw.lower().startswith("0x") else int(raw)
+                member = match.group("member")
+            if not 0 <= off < archive_size:
+                raise ProbeError(f"sidecar offset out of bounds at line {line_no}: {off}")
+            if off in rows:
+                raise ProbeError(f"duplicate sidecar offset at line {line_no}: {off}")
+            rows[off] = (member.strip(), line_no)
+    if len(rows) != 7722 or 0 not in rows:
+        raise ProbeError(f"sidecar census mismatch: rows={len(rows)} zero={0 in rows}")
+    return rows
+
+
+def find_all(data: bytes, needle: bytes):
+    out = []
+    at = 0
+    while True:
+        at = data.find(needle, at)
+        if at < 0:
+            return out
+        out.append(at)
+        at += 1
+
+
+def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], header_size: int):
+    size = archive.stat().st_size
+    rows = parse_index(sidecar, size)
+    print("LA_NOIRE_PHYSICS_HEADER_PROBE_READ_ONLY")
+    print(f"ARCHIVE_BYTES\\t{size}")
+    print(f"SIDECAR_UNIQUE_ROWS\\t{len(rows)}")
+    print(f"HEADER_READ_SIZE\\t{header_size}")
+
+    with archive.open("rb") as stream:
+        for off in offsets:
+            print(f"\\nSAMPLE\\t0x{off:x}")
+            item = rows.get(off)
+            if item is None:
+                print("SIDECAR_MATCH\\tNO")
+                continue
+            member, line_no = item
+            print(f"SIDECAR_MATCH\\tYES")
+            print(f"SIDECAR_LINE\\t{line_no}")
+            print(f"MEMBER\\t{member}")
+            if not member.lower().endswith(".physics.chunk.nx"):
+                print("MEMBER_CLASS\\tNOT_PHYSICS_SUFFIX")
+            if off + header_size > size:
+                print("HEADER\\tTRUNCATED_AT_EOF")
+                continue
+            stream.seek(off)
+            data = stream.read(header_size)
+            if len(data) != header_size:
+                raise OSError(f"short read at 0x{off:x}")
+            print(f"HEADER_SHA256\\t{hashlib.sha256(data).hexdigest()}")
+            print(f"FIRST16\\t{data[:16].hex()}")
+            print(f"MAGIC_03C551F1\\t{data[:4] == MAGIC}")
+            fields = []
+            for rel in range(4, 0x40, 4):
+                if rel + 4 <= len(data):
+                    v = struct.unpack_from("<I", data, rel)[0]
+                    fields.append((rel, v))
+            for rel, value in fields:
+                end = off + value
+                labels = []
+                if value > 0 and end <= size:
+                    labels.append("ARCHIVE_BOUNDED_AS_ABSOLUTE_LENGTH")
+                if value > 0 and off + value <= size:
+                    labels.append("RELATIVE_END_IN_ARCHIVE")
+                print(f"U32_REL_0x{rel:02x}\\t0x{value:08x}\\t{','.join(labels) or '-'}")
+            for tag in KNOWN_TAGS:
+                positions = find_all(data, tag)
+                print(f"TAG_{tag.decode('ascii')}\\t{[hex(x) for x in positions]}")
+            print("HEADER_HEX")
+            for pos in range(0, min(0x80, len(data)), 16):
+                chunk = data[pos:pos + 16]
+                print(f"  +0x{pos:04x}\\t{chunk.hex(' ')}")
+
+    print("\\nLIMITATION\\tCorrelations only; no field semantics, codec or format is inferred.")
+    print("LIMITATION\\tNo decompression or extraction is performed.")
+    print("DONE_READ_ONLY")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("archive", type=pathlib.Path)
+    ap.add_argument("--sidecar", required=True, type=pathlib.Path)
+    ap.add_argument("--offset", action="append", type=lambda x: int(x, 0), required=True)
+    ap.add_argument("--header-size", type=lambda x: int(x, 0), default=0x200)
+    args = ap.parse_args(argv)
+    if args.header_size < 0x80 or args.header_size > 0x10000:
+        ap.error("--header-size must be between 0x80 and 0x10000")
+    try:
+        inspect(args.archive.expanduser(), args.sidecar.expanduser(), args.offset, args.header_size)
+    except (OSError, ProbeError) as exc:
+        print(f"PROBE_ERROR\\t{exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

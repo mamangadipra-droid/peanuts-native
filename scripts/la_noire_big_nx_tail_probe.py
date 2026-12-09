@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only candidate correlation for populated.bd.big.nx tail metadata.
+"""Read-only candidate correlation and bounded raw-context inspection.
 
-The scan reports mathematical correlations, not a table schema. Candidates
-are ranked by unique target coverage, monotonicity in sidecar order, and
-duplicates. Alignment-equivalent interpretations are collapsed so shifting
-record origin and field together cannot masquerade as independent evidence.
+This tool does not decode BIG.NX records or infer field semantics. It correlates
+candidate numeric values with a trusted sidecar, collapses equivalent scans,
+and can display raw bytes around selected candidate and non-candidate records.
 """
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ class Candidate(NamedTuple):
     field: int
     alignment: int
     transform: str
-    hits: tuple[tuple[int, int, int, str], ...]
+    hits: tuple[tuple[int, int, int, str], ...]  # record start, target, sidecar line, category
 
     @property
     def unique_targets(self) -> int:
@@ -141,6 +140,31 @@ def collapse_equivalent(candidates: list[Candidate]) -> list[tuple[Candidate, in
     return representatives
 
 
+def inspect_record_context(stream, archive_size: int, absolute_record_start: int,
+                           stride: int, radius: int) -> tuple[int, bytes]:
+    if radius < 0 or stride <= 0:
+        raise ValueError("radius must be nonnegative and stride positive")
+    start = max(0, absolute_record_start - radius)
+    end = min(archive_size, absolute_record_start + stride + radius)
+    if end <= start:
+        raise ValueError("empty record context")
+    stream.seek(start)
+    data = stream.read(end - start)
+    if len(data) != end - start:
+        raise OSError(f"short read at 0x{start:x}: expected {end-start}, got {len(data)}")
+    return start, data
+
+
+def format_context(label: str, start: int, data: bytes) -> str:
+    lines = [f"CONTEXT {label} START=0x{start:x} BYTES={len(data)}"]
+    for line_offset in range(0, len(data), 16):
+        chunk = data[line_offset:line_offset + 16]
+        hex_bytes = " ".join(f"{value:02x}" for value in chunk)
+        ascii_bytes = "".join(chr(value) if 32 <= value < 127 else "." for value in chunk)
+        lines.append(f"  0x{start + line_offset:016x}  {hex_bytes:<47}  {ascii_bytes}")
+    return "\n".join(lines)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("archive", type=pathlib.Path)
@@ -149,6 +173,9 @@ def main():
     ap.add_argument("--min-matches", type=int, default=3)
     ap.add_argument("--category", choices=("graphics2", "gridtextures", "both"), default="both")
     ap.add_argument("--show", type=int, default=12)
+    ap.add_argument("--contexts", type=int, default=0,
+                    help="show up to N matched record contexts and N nearby non-match contexts for the top candidate")
+    ap.add_argument("--context-radius", type=lambda x: int(x, 0), default=0x20)
     args = ap.parse_args()
 
     archive = args.archive.expanduser()
@@ -156,8 +183,10 @@ def main():
     archive_size = archive.stat().st_size
     if args.tail_size < 4 or args.tail_size > archive_size:
         ap.error("--tail-size must be within archive bounds")
-    if args.min_matches < 2 or args.show < 0:
-        ap.error("--min-matches must be >= 2 and --show must be >= 0")
+    if args.min_matches < 2 or args.show < 0 or args.contexts < 0:
+        ap.error("--min-matches must be >= 2; --show and --contexts must be nonnegative")
+    if args.context_radius > 0x1000:
+        ap.error("--context-radius is capped at 0x1000")
 
     rows = load_rows(sidecar, archive_size)
     targets: dict[int, tuple[int, str]] = {}
@@ -186,8 +215,8 @@ def main():
     print(f"TARGET_CATEGORY_COUNTS\t{dict(sorted(category_counts.items()))}")
     print(f"RAW_CANDIDATE_FORMULAS\t{len(raw_candidates)}")
     print(f"EQUIVALENT_GROUPS\t{len(grouped)}")
-    print("NOTE\tarchive-relative and absolute are the same coordinate space for this archive")
-    print("NOTE\tA candidate is not accepted as an index family unless mapping is monotonic and independently corroborated")
+    print("NOTE\tabsolute and archive-relative are the same coordinate space for this file")
+    print("NOTE\tno candidate establishes a table schema without independent structural corroboration")
     for candidate, equivalent_count in grouped[:args.show]:
         ordered = sorted(candidate.hits, key=lambda hit: hit[0])
         print(
@@ -202,8 +231,34 @@ def main():
                 f"  RECORD=0x{tail_start + record_start:x} TARGET=0x{target:x} "
                 f"LINE={line_no} CATEGORY={category}"
             )
-    print("STATUS\tNO_SECOND_INDEX_ESTABLISHED" if not any(c.monotonic for c, _ in grouped)
-          else "STATUS\tMONOTONIC_CANDIDATE_REQUIRES_INDEPENDENT_CORROBORATION")
+
+    if args.contexts and grouped:
+        best = grouped[0][0]
+        matched_starts = {tail_start + hit[0] for hit in best.hits}
+        all_starts = list(range(tail_start + best.alignment,
+                                tail_start + len(tail) - best.stride + 1,
+                                best.stride))
+        nonmatches = [start for start in all_starts if start not in matched_starts]
+        print(f"CONTEXT_MODE\tstride=0x{best.stride:x} alignment=0x{best.alignment:x} "
+              f"field=0x{best.field:x} width={best.width} transform={best.transform}")
+        with archive.open("rb") as stream:
+            for index, start in enumerate(sorted(matched_starts)[:args.contexts], 1):
+                base, data = inspect_record_context(
+                    stream, archive_size, start, best.stride, args.context_radius
+                )
+                print(format_context(f"MATCH_{index}", base, data))
+            for index, start in enumerate(nonmatches[:args.contexts], 1):
+                base, data = inspect_record_context(
+                    stream, archive_size, start, best.stride, args.context_radius
+                )
+                print(format_context(f"NONMATCH_{index}", base, data))
+
+    if not grouped:
+        print("STATUS\tNO_SECOND_INDEX_CANDIDATE")
+    elif not any(candidate.monotonic for candidate, _count in grouped):
+        print("STATUS\tNO_MONOTONIC_SECOND_INDEX_CANDIDATE")
+    else:
+        print("STATUS\tMONOTONIC_NUMERIC_CANDIDATE_ONLY")
     print("LIMITATION\tNo field semantics, member lengths, chunkpack codec, or shader payload are inferred.")
     print("DONE_READ_ONLY")
 

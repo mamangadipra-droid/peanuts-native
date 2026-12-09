@@ -114,7 +114,6 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
             # this much larger archive. Keep interpretation labels conservative.
             value_at = {rel: value for rel, value in fields}
             candidate = value_at.get(0x04)
-            repeated = value_at.get(0x10)
             for rel, value in fields:
                 labels = []
                 if rel == 0x04:
@@ -128,7 +127,7 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
                         labels.append("FIELD_PLUS_0x10")
                     elif value == candidate:
                         labels.append("FIELD_EQUALS_PLUS_0x04")
-                print(f"U32_REL_0x{rel:02x}\\t0x{value:08x}\\t{','.join(labels) or '-'}")
+                print(f"U32_REL_0x{rel:02x}\t0x{value:08x}\t{','.join(labels) or '-'}")
             for tag in KNOWN_TAGS:
                 positions = find_all(data, tag)
                 print(f"TAG_{tag.decode('ascii')}\t{[hex(x) for x in positions]}")

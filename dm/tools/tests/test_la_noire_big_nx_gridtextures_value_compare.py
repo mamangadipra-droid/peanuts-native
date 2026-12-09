@@ -125,16 +125,21 @@ class GridtexturesValueCompareTests(unittest.TestCase):
         digest = hashlib.sha256(packed).hexdigest()
         report = "\n".join([
             "LA_NOIRE_GRIDTEXTURES_DISJOINT_VALIDATION_READ_ONLY",
-            r"ARCHIVE_BYTES\\\t8472138912",
-            r"SAMPLE\\\tfamily_ordinal=335\\\tline=6634\\\toffset=0x1b534ce50\\\ttag=4\\\tcount=2\\\ttable_bytes=8\\\tcandidate_end=0x1b534ce5c\\\tstatus=READ_EXACT",
-            r"  MEMBER\\\tintermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
-            r"  TABLE_SHA256\\\t${digest}",
-            r"  VALUES_U32_LE_LITERAL_ONLY\\\t[1241843510, 1562482091]",
-            "LIMITATION\\tNo decoding or extraction.",
+            "ARCHIVE_BYTES" + "\\" * 3 + "t8472138912",
+            "SAMPLE" + "\\" * 3 + "tfamily_ordinal=335" + "\\" * 3 + "tline=6634" + "\\" * 3 + "toffset=0x1b534ce50" + "\\" * 3 + "ttag=4" + "\\" * 3 + "tcount=2" + "\\" * 3 + "ttable_bytes=8" + "\\" * 3 + "tcandidate_end=0x1b534ce5c" + "\\" * 3 + "tstatus=READ_EXACT",
+            "  MEMBER" + "\\" * 3 + "tintermediate/chunks/populated/gridtextures/0001/000d.gridtextures.chunk.nx",
+            "  TABLE_SHA256" + "\\" * 3 + "t" + digest,
+            "  VALUES_U32_LE_LITERAL_ONLY" + "\\" * 3 + "t[1241843510, 1562482091]",
+            "LIMITATION" + "\\" * 3 + "tNo decoding or extraction.",
             "DONE_READ_ONLY",
             "",
         ])
-        parsed = self.parse(report)
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "probe.txt"
+            path.write_text(report, encoding="utf-8")
+            raw = path.read_text(encoding="utf-8")
+            self.assertIn("\\\\\\\\t", raw)
+            parsed = MODULE.parse_report(path)
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0]["ordinal"], 335)
         self.assertEqual(parsed[0]["values"], sample_values)

@@ -34,9 +34,9 @@ def parse_report(path: pathlib.Path) -> list[dict]:
     with path.open("r", encoding="utf-8", errors="strict") as stream:
         for line_no, raw_line in enumerate(stream, 1):
             line = raw_line.rstrip("\r\n")
-            # Termux-captured report currently contains literal backslash-t escapes
-            # (sometimes with an extra escaped backslash) rather than actual tab bytes.
-            line = line.replace("\\\\\\\\t", "\t").replace("\\\\t", "\t")
+            # Termux output can preserve one or more literal backslashes before 't'.
+            # Collapse only an escaped separator (backslashes + t) to a real tab.
+            line = re.sub(r"\\+t", "\t", line)
             match = SAMPLE_RE.match(line)
             if match:
                 if current is not None:

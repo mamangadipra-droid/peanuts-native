@@ -3389,3 +3389,13 @@ Correction: the comparator now normalizes the exact observed escaped-tab variant
 Important: this is a verified explanation from the user-provided INPUT_PREVIEW / INPUT_SAMPLE_LINES, not a guess about the regex. A successful full 12-sample comparison remains pending the user rerun. Do not claim table semantics, member boundaries, codec/decompression, extraction, shader capture, GLSLC runtime capture, or gameplay success.
 
 Source archive and sidecar remain read-only. All L.A. Noire research remains in PR20. Main APK, Persona 5 Strikers, release-title lists, and known-good profiles remain unchanged.
+
+## 133. Correct escaped-tab normalization and regression fixture (2026-12-10)
+
+The user's rerun after section 132 exposed a defect in the previous regression test itself: 10 other comparator tests passed, but `test_parses_literal_backslash_tab_report_from_termux` errored with `no SAMPLE records found`. Therefore the parser fix was not considered verified.
+
+Correction: replace fixed-count string substitutions with a narrow regular expression that converts one or more literal backslashes immediately followed by `t` into a real tab. This covers the escaped separator spelling evidenced in the user's `INPUT_PREVIEW` and `INPUT_SAMPLE_LINES` output without changing table values or other content.
+
+The escaped-tab fixture is rewritten to construct literal backslashes explicitly, write the file, assert the raw text contains the escaped separator, and then verify the sample identity, literal values, and SHA-256. The test now checks the persisted fixture representation rather than relying on ambiguous raw-string escaping.
+
+Full comparison of the user's 12 validation samples remains pending. The archive and sidecar remain read-only. No member-boundary, format, codec, extraction, shader capture, runtime GLSLC, or gameplay conclusion is drawn.

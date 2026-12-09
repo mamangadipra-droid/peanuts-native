@@ -982,3 +982,16 @@ No archive, sidecar, checkpoint, production splitter, APK, main branch, or Perso
 
 The preceding section is the current detailed result entry. Earlier sections 39 and 40 contain prior versions of the same comparison phase and should be read chronologically, not as separate independent survey runs. Section 41 is the corrected/latest expanded result. Evidence counts are: two observed close transitions (4-byte and 8-byte gaps) plus multiple non-close counterexamples. These observations do not validate any candidate size as a member length.
 
+## 42. Termux path correction for latest physics comparison (2026-12-09)
+
+The user pulled the current branch, then the `la_noire_physics_predecessor_transition.py` run failed before reading the archive because the `ARCHIVE` shell variable pointed to `$HOME/la-noire-work/populated.bd.big.nx`, which does not exist in the user's current Termux layout. The previously confirmed archive location is `$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx` (note both the hyphenated `populated-bd` directory and the `extracted` child directory). This is a path-resolution failure only: it is not evidence of archive corruption, sidecar mismatch, or a parser regression.
+
+The 17 unit tests in the same command completed successfully (`OK`): 4 predecessor transition tests plus 13 previous physics tests. Because the archive stat failed before the probe ran, the requested controlled physics comparison did not execute and produced no new archive observations.
+
+Corrected next-run path:
+```bash
+ARCHIVE="$HOME/la-noire-work/populated-bd/extracted/populated.bd.big.nx"
+SIDECAR="$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt"
+```
+Before rerunning the probe, check both paths with `test -f` and `stat -c '%n %s bytes'`. Do not redownload or re-extract the 8.47 GB archive unless those checks prove the known file is genuinely missing. Preserve the archive, sidecar, checkpoints, and the two untracked local files. PR20 remains Open / Draft / Unmerged.
+

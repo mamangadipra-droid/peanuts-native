@@ -247,6 +247,11 @@ def inspect(archive: pathlib.Path, sidecar: pathlib.Path, offsets: list[int], he
             for marker in KNOWN_MARKERS:
                 positions = find_all(data, marker)
                 print(f"ASCII_SUBSTRING_{marker.decode('ascii')}\t{[hex(x) for x in positions]}")
+            secondary_marker = data[0x2C:0x30] if len(data) >= 0x30 else b""
+            if secondary_marker in (b"DATA", b"HDAT", b"WDAT", b"XDAT"):
+                print(f"SECONDARY_MARKER_AT_REL_0x2c\t{secondary_marker.decode('ascii')}")
+            else:
+                print(f"SECONDARY_MARKER_AT_REL_0x2c\tUNRECOGNIZED:{secondary_marker.hex()}")
             print("HEADER_HEX")
             for pos in range(0, min(0x80, len(data)), 16):
                 chunk = data[pos:pos + 16]

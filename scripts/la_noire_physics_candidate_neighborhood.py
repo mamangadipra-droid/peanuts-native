@@ -127,6 +127,7 @@ def main(argv=None):
 
             start = end - args.radius
             length = args.radius * 2 + 16
+            neighborhood = None
             try:
                 neighborhood = read_exact(stream, archive_size, start, length)
                 print(
@@ -137,12 +138,12 @@ def main(argv=None):
             except (ValueError, OSError) as exc:
                 print(f"NEIGHBORHOOD_UNAVAILABLE\t{exc}")
 
-            # Search only the bounded neighborhood for the known 4-byte physics magic.
+            # Search only the successfully read bounded neighborhood.
             hits = []
-            for rel in range(0, max(0, len(neighborhood) - 3)) if 'neighborhood' in locals() else []:
-                if neighborhood[rel:rel + 4] == PROBE.MAGIC:
-                    hits.append(start + rel)
-            del neighborhood if 'neighborhood' in locals() else None
+            if neighborhood is not None:
+                for rel in range(max(0, len(neighborhood) - 3)):
+                    if neighborhood[rel:rel + 4] == PROBE.MAGIC:
+                        hits.append(start + rel)
             print("PHYSICS_MAGIC_IN_NEIGHBORHOOD\t" +
                   (",".join(f"0x{hit:x}" for hit in hits) if hits else "none"))
 

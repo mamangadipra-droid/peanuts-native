@@ -132,7 +132,7 @@ def main(argv=None):
                 )
             print(
                 f"CANDIDATE_TAG0_SIZE\t0x{tag_size:x}\t"
-                "NOT_A_VALIDATED_MEMBER_LENGTH"
+                "NOT_A_VALIDATED_MEMBER_LENGTH_OR_SECTION_BOUNDARY"
             )
             print(
                 f"CANDIDATE_DATA_SIZE\t0x{data_size:x}\t"

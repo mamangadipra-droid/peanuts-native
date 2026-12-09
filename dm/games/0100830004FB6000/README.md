@@ -63,3 +63,18 @@ python scripts/la_noire_big_nx_table_validate.py "$ARCHIVE" --sidecar "$SIDECAR"
 ```
 
 If it rejects or shows mismatches, preserve that result; it confirms only that this particular candidate table formula does not fit this archive. No extraction or write is performed. Separately, the exact original RomFS and ExeFS main, sidecar, and resume/checkpoint directories must remain unchanged.
+
+
+## Repository safety guardrails — preservation-first workflow (2026-12-10)
+
+The user's explicit instruction after a prior accidental deletion: do not repeat the mistake. These rules are mandatory for this workstream:
+
+- No delete, `rm`, `git rm`, or cleanup that removes tracked or user data by default.
+- No rename by adding a replacement and deleting the original without the user's explicit approval.
+- Before modifying a tracked file, fetch and review its current contents and blob SHA. Prefer additive new/versioned files. For necessary updates, preserve and verify the old exact version first.
+- Never force-push, force-update, reset shared history, or rewrite published PR20 commits.
+- Before every repository write, inspect branch head, target path, current SHA and diff. Afterward verify the resulting commit/head and file contents.
+- Preserve original archives, sidecars, dump/checkpoint files, main APK, Persona 5 Strikers, release-title list and known-good profiles.
+- On any missing file or unexpected write failure, stop and inspect recovery history/backup manifests; do not guess or recreate destructively.
+
+The validated reader is retained. Future codec sampling work must be additive and read-only, with all generated reports in a new isolated output directory. Destructive changes require explicit approval from the user.

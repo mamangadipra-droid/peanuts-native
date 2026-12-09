@@ -3508,3 +3508,47 @@ Earlier user-provided inventory records confirm `props.big.nx` size 490,363,732 
 Important: this is `props.big.nx` (trM# v1), not `populated.bd.big.nx` (ptM# v7). Do not feed props into the PTM v7 helper. The next community preflight run should use this exact directory and the matching `.offsets.txt` from that same directory.
 
 Source provenance: prior PR20 user-supplied ROMFS inventory and NX header-family comparison handoff (comment 7557808174 and 7557915082). No archive bytes were read by GitHub in this recovery. Original archive remains read-only. PR #20 remains open/draft/unmerged.
+
+## 142. User-run cases.big.nx community preflight control (2026-12-10)
+
+The user located the archive and matching sidecar in the original extracted ROMFS directory:
+
+- Archive: `romfs/final/nx/cases.big.nx`
+- Sidecar: `romfs/final/nx/cases.big.nx.offsets.txt`
+- Archive size: 33,092,598 bytes
+- Archive SHA-256: `e8117b08a230ad1fcbe02b3c51e6305654786f3cabd32b62eace0b5e217a64a6`
+- Sidecar rows: 73
+- Sidecar SHA-256: `da2e0466f4a2e5169f9384c4256b820747965f45b33a1f12294055cabe605fba`
+
+The user ran `scripts/la_noire_community_bignx_preflight.py` in `READ_ONLY_PREFLIGHT_NO_EXTRACTION_NO_DECOMPRESSION` mode with `--require-all-matches`. Reported outcome:
+
+- Candidate record size: 0x14 (20 bytes)
+- Candidate first record offset: 33,091,138 (`0x1f8b? `; exact decimal from report is authoritative)
+- Candidate table end exclusive: 33,092,590
+- Candidate trailer start: 33,092,594
+- Trailer u32 LE: 1,472
+- Record count: 73
+- Sidecar offset matches: 73/73; mismatches: 0
+- Invalid payload ranges: 0
+- Payload overlap pairs: 0
+- Candidate table intersections: 0
+- Packed-size-zero records: 0
+- Raw-size-nonzero records: 0
+
+The report's displayed preview covers records 0–11 only; the program reports aggregate checks across all 73 rows. Record 0 begins at data offset 0 with packed size 69,584; subsequent displayed offsets match the corresponding sidecar offsets. The JSON report was written to the user's local `$HOME/la-noire-work/cases-community-preflight.json`, but it was not uploaded to the repository and no report-file SHA was supplied.
+
+### Interpretation
+
+This is a successful positive-control-style reproduction of the candidate LANoireNX community table convention on the user's local `cases.big.nx` + matching sidecar pair. It strengthens confidence that the preflight implementation can recognize this convention on at least this archive family/sample.
+
+It does **not** independently validate the convention for `props.big.nx`, `populated.bd.big.nx`, or every BIG.NX family; it does not prove payload semantics, codec, decompression, nested chunkpack grammar, shader presence, shader extraction, runtime GLSLC capture, or gameplay. It does not overturn the prior rejection for `populated.bd.big.nx`.
+
+### Next bounded step
+
+1. Preserve the exact archive and sidecar hashes above as the identity of this control pair.
+2. Compare the complete JSON report locally if a further audit is needed; do not treat the 12-row preview as a complete record listing.
+3. Keep `populated.bd.big.nx` on its separate PTM v7 research path. Do not force the community 0x14 convention onto it.
+4. If the exact `props.big.nx` path/sidecar pair is tested, record that as a separate control; do not infer its result from `cases.big.nx`.
+
+No archive was extracted, decoded, decompressed, copied, or modified. Original archive and sidecar remain read-only. PR #20 remains open/draft/unmerged; main APK, Persona 5 Strikers, release-title list, and known-good profiles remain untouched.
+

@@ -16,7 +16,8 @@ def make_fixture(root, *, corrupt_trailer=False, overlap=False, bad_sidecar=Fals
     archive = root / "fixture.big.nx"
     sidecar = root / "fixture.big.nx.offsets.txt"
     raw = bytearray(0x100)
-    raw[0x20:0x40] = b"P" * 0x20
+    raw[0x20:0x24] = b"PHYS"
+    raw[0x24:0x40] = b"P" * 0x1C
     raw[0x40:0x45] = b"ptM#!"
     trailer_distance = 12 + 2 * 20
     footer_at = len(raw) - trailer_distance
@@ -30,6 +31,7 @@ def make_fixture(root, *, corrupt_trailer=False, overlap=False, bad_sidecar=Fals
     archive.write_bytes(raw)
     sidecar.write_text(
         "32 : : intermediate/chunks/populated/physics/0001/a.physics.chunk.nx\n"
+        + "48 : : intermediate/chunks/populated/generic/a.chunkpack.nx\n"
         + (f"{second_offset} : : intermediate/chunks/populated/scenecell/b.chunk.nx\n"
            if not bad_sidecar else
            "80 : : intermediate/chunks/populated/scenecell/b.chunk.nx\n"),

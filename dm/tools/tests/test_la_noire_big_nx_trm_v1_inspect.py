@@ -57,8 +57,9 @@ class TRMV1InspectTests(unittest.TestCase):
     def test_rejects_overlapping_entries_and_table_intersection(self):
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
-        # 0x10 is 16-byte aligned and lies within the TRM header/table.
-        # Give it a length that reaches the entry table; the parser must reject.
+        # Exercise a byte range that begins before the first table byte and
+        # ends inside the table; this is an interval intersection regardless
+        # of whether the range begins in the fixed header or table.
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"\x00" * 0x10, 0x10)]))
 

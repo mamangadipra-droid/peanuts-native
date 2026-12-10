@@ -3921,3 +3921,21 @@ Interpretation: idx 3226 is accepted by the current TRM v1 validator and has an 
 Next: stop collecting more examples of the same empty-table pattern unless a targeted experiment can distinguish payload layouts. Inspect the data region after the 0x18-byte header in read-only bounded fashion across these families, compare byte distributions and repeated signatures, and consult the independent LANExtractor reference only for hypotheses. Do not decompress unless the actual codec framing and flags are independently established. Prefer a new additive read-only analysis script and synthetic tests; do not modify known-good readers/inspectors.
 
 Safety: original archive, sidecar, prior sample directories, all previous reports, and this report remain intact. No deletions, cleanups, overwrites, decompression, or extraction were performed.
+
+## §158 — Post-header fingerprint tooling validated; user run pending (2026-12-10)
+
+The user reran the new bounded post-header fingerprint tool checks:
+- `py_compile` succeeded for `scripts/la_noire_big_nx_data_region_fingerprint.py` and its test module.
+- `dm.tools.tests.test_la_noire_big_nx_data_region_fingerprint`: 5/5 PASS after importing `MAX_WINDOW` and `MAX_TOTAL_READ` in the tests.
+- The corrected test-only import is commit `159edcbab5d7659a1c4e9cecc2e1e795f3fc0167`; implementation is unchanged.
+
+Tool caps: maximum 16 members, 512 bytes per member, 4,096 total bytes; first run will use three already inspected members ×128 bytes =384 total bytes. It verifies each selected record's `trM#` v1 header and reads only bytes immediately after the 0x18-byte header. It reports sample SHA-256, entropy, byte histogram, known marker offsets, and aligned u32 little-endian samples. It does not decode/decompress/extract and refuses to overwrite an existing report.
+
+Controlled first run, pending user execution:
+- abandoned_vehicle idx 2167: offset 230,905,168; packed size 1,504.
+- print_graphics idx 2639: offset 268,062,656; packed size 6,192.
+- vehicle_accessories idx 3226: offset 324,166,928; packed size 2,272.
+- window 128 bytes/member; total cap 384 bytes.
+- Intended report: `$HOME/props-post-header-fingerprint-01.json`.
+
+Interpretation remains pending. Do not claim common framing, codec identity, decompressed-size semantics, or decoder completion before reviewing the user's actual report. Preserve all original archives, sidecars, old samples, and reports.

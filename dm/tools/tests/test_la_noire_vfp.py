@@ -26,7 +26,7 @@ def fake_shader(st="vs"):
     struct.pack_into("<I", ctl, 0x20, len(ctl))
     code = bytearray(0x80)
     # A graphics code header with SPH stage 0=vertex / 5=pixel.
-    struct.pack_into("<I", code, 0, 0x78563412)
+    code[:4] = bytes.fromhex("78563412")
     stage_code = 0 if st == "vs" else 5
     struct.pack_into("<I", code, 0x30, stage_code << 10 | 1)
     struct.pack_into("<I", ctl, 0x704, len(code))

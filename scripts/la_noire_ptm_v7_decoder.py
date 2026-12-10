@@ -87,8 +87,7 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
     version = _u32(data, 4, len(data))
     if version != VERSION:
         raise DecodeError(f"unsupported PTM version: {version}")
-    main = _u32(data, 8, len(data))
-    if not HEADER_SIZE <= main <= len(data):
+    # This field has only been observed to delimit the cursor-table region in\n    # bounded samples. It is NOT a member length or payload pointer.\n    main = _u32(data, 8, len(data))\n    if not HEADER_SIZE <= main <= len(data):
         raise DecodeError(
             f"main block offset outside supplied window: 0x{main:x}; "
             f"window=0x{len(data):x}"
@@ -103,8 +102,7 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
         return {
             "magic": MAGIC.decode("ascii"),
             "version": version,
-            "main_offset": main,
-            "window_bytes": len(data),
+            "main_offset_candidate": main,\n            "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",\n            "window_bytes": len(data),
             "table_bytes": 0,
             "block_count": 0,
             "total_entries": 0,
@@ -171,10 +169,8 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
     return {
         "magic": MAGIC.decode("ascii"),
         "version": version,
-        "main_offset": main,
-        "window_bytes": len(data),
-        "table_bytes": main - HEADER_SIZE,
-        "block_count": len(blocks),
+        "main_offset_candidate": main,\n        "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",\n        "window_bytes": len(data),
+        "candidate_table_window_bytes": main - HEADER_SIZE,\n        "block_count": len(blocks),
         "total_entries": total_entries,
         "blocks": [
             {
@@ -228,8 +224,7 @@ def probe_indexed_headers(archive: pathlib.Path, sidecar: pathlib.Path,
         raise DecodeError("read_bytes must be between 8 and 0x10000")
     archive_size = archive.stat().st_size
     rows = parse_sidecar(sidecar)
-    for row in rows:
-        if row["offset"] >= archive_size:
+    if archive_size < 0:\n        raise DecodeError("invalid archive size")\n    for row in rows:\n        if row["offset"] >= archive_size:
             raise DecodeError(
                 f"sidecar offset outside archive at line {row['line']}: "
                 f"0x{row['offset']:x} >= 0x{archive_size:x}"

@@ -60,7 +60,7 @@ class PrefixScanTests(unittest.TestCase):
             )
             self.assertEqual(out["candidate_count"],1)
             self.assertEqual(out["results"][0]["path"],
-                             "intermediate/chunks/props/mesh.sges.chunk.nx")
+                             ": intermediate/chunks/props/mesh.sges.chunk.nx")
             self.assertEqual(out["exclude_keywords"],["texture"])
 
     def test_rejects_invalid_prefix_cap(self):

@@ -36,7 +36,7 @@ def make_vfp(stages=("vs", "ps")):
     for st in stages:
         ctl, code = fake_shader(st)
         h = bytearray(0x120)
-        h[:4] = b"\\x91\\x68\\x86\\x19"
+        h[:4] = bytes.fromhex("91688619")
         struct.pack_into("<4I", h, 0xC0, len(controls), len(codes), len(code), len(ctl))
         records.append(bytes(h))
         controls.extend(ctl)
@@ -52,7 +52,7 @@ def make_wad(vfp):
     names_at = offset + len(vfp)
     directory = struct.pack("<III", 0x1A09464A, offset, len(vfp))
     names = struct.pack("<H", len(name)) + name
-    return b"WAD\\x01" + struct.pack("<I", 1) + directory + vfp + names
+    return b"WAD" + bytes([1]) + struct.pack("<I", 1) + directory + vfp + names
 
 
 class LaNoireVFPTests(unittest.TestCase):

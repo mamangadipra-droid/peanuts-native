@@ -3901,3 +3901,23 @@ Interpretation: idx 2639 is accepted by the current TRM v1 validator and has an 
 Next: sample a different selected `vehicle_accessories` member (e.g. idx 3226: offset 324,166,928; packed size 2,272) with the same bounded inspector and unique report path. The purpose is to determine whether the empty-table pattern persists in a third family before deciding whether the TRM parser is a header wrapper for leaf payloads or whether another member grammar applies. Continue to prohibit unvalidated decompression/extraction.
 
 Safety: original archive, sidecar, earlier sample directories, earlier report, and this report remain intact. No deletions, cleanups, overwrites, or source changes were performed.
+
+## §157 — Third-family TRM v1 structural inspection, idx 3226 (2026-12-10)
+
+User ran the existing bounded, read-only TRM v1 inspector on a `vehicle_accessories` member selected by the cross-family prefix scan:
+- index: 3226
+- path: `intermediate/chunks/props/vehicle_accessories/caboose_tank.normal_lod.chunk.nx`
+- archive offset: 324,166,928
+- packed size / bytes read: 2,272
+- archive size: 490,363,732
+- archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- member SHA-256: `bbae2ab2c2db4603db2f2b865165d7422a9ab31c95f71930cde2d93ff4b96a2b`
+- parsed manifest: magic `trM#`, version 1, size1 2,272, size2 160,256, padding 0, entry_count 0, entries_table_end 24, member_size 2,272.
+- mode: `READ_ONLY_EMBEDDED_TRM_V1_STRUCTURE_VALIDATION_NO_EXTRACTION_NO_DECOMPRESSION`.
+- Report created at `$HOME/props-trm-idx3226-inspect-01.json`; the inspector refuses to overwrite an existing report.
+
+Interpretation: idx 3226 is accepted by the current TRM v1 validator and has an empty entry table. Combined with three `location_01_abandoned_vehicle` members and one `print_graphics` member, there are now five real members with this empty-table header shape spanning three distinct props path families. This strengthens evidence that the observed header convention is shared across families. It does not validate payload codec, decompression, extraction integrity, or semantic meaning of size2/raw_size. The parser is still a bounded structural validator, not a completed BIG.NX decoder.
+
+Next: stop collecting more examples of the same empty-table pattern unless a targeted experiment can distinguish payload layouts. Inspect the data region after the 0x18-byte header in read-only bounded fashion across these families, compare byte distributions and repeated signatures, and consult the independent LANExtractor reference only for hypotheses. Do not decompress unless the actual codec framing and flags are independently established. Prefer a new additive read-only analysis script and synthetic tests; do not modify known-good readers/inspectors.
+
+Safety: original archive, sidecar, prior sample directories, all previous reports, and this report remain intact. No deletions, cleanups, overwrites, decompression, or extraction were performed.

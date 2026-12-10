@@ -41,3 +41,18 @@ This is the current continuation record for PR #20. It is intentionally additive
 
 ## Last action
 This handoff is being added as an additive documentation file to PR20's existing research branch. No production/source-code behavior is changed by this file.
+
+
+## VFP source repair update (2026-12-11, PR20 continuation)
+- Located the original VFP parser in the merged PR #6 source history (the implementation had been removed from the current PR20 splitter during later restructuring).
+- Restored an explicit WAD -> VFP scan route in `dm/gfx/tools/shader_split.py`. It no longer feeds `programs.vfp.nx` into generic `glslc_shaders()`.
+- Restored parser grammar: four u64 header fields; VFP header records of 0x120 bytes; separate control and code arrays; each header carries sequential control/code offsets and lengths at +0xc0; each control/code pair passes the existing stage and `check()` validation.
+- WAD member ranges and names are validated before calling the VFP parser. This currently reads the WAD as one byte string; assess memory impact on the Android device and refactor to a bounded/streamed implementation if real-device memory evidence requires it.
+- Added `dm/tools/tests/test_la_noire_vfp.py` with six synthetic tests and included it in the L.A. Noire source regression workflow.
+- Fixed the source workflow to run on pushes to the PR20 research branch, not only pull_request/workflow_dispatch. Latest run at handoff: 48653037740 (queued at last check) on head 521185a4fcf7e9e85feab364c1c88aa6d51b3122.
+- The six synthetic tests are not yet reported passing by CI. No replay of the exact 2.4 MiB device VFP member against 4,480 map rows has been executed in this environment. Therefore this is an implementation restoration / candidate fix, not yet a verified runtime repair.
+
+## PTM v7 / BIG.NX remains blocked
+- Do not route `populated.bd.big.nx` through the legacy generic `la_noire_big_nx_index.py` 12-byte footer prefix + 20-byte row hypothesis as a production decoder. It only has synthetic fixtures and a partial correlation; it is not complete PTM v7 proof.
+- Continue read-only fixed-window cohort sampling across physics, scenecell, graphics_pvscell and gridtextures, including holdout offsets and exact archive/sidecar provenance. Establish all member physical extents and codecs independently before extraction or decompression.
+- Until that happens, BIG.NX decoder status remains NOT IMPLEMENTED / NOT VALIDATED.

@@ -4305,7 +4305,7 @@ def noire_vfp_shaders(d, label):
 
 def noire_wad_shaders(d, label):
     """Parse WAD v1 and its separate VFP shader members with exact bounds."""
-    if len(d) < 8 or d[:4] != b'WAD\\x01':
+    if len(d) < 8 or d[:4] != b'WAD\x01':
         red(f'{label}: invalid WAD header')
     count, = field(d, '<I', 4, label)
     if not count or count > (len(d) - 8) // 12:
@@ -4327,7 +4327,7 @@ def noire_wad_shaders(d, label):
             name = raw_name.decode('utf-8')
         except UnicodeDecodeError:
             red(f'{label}: member {index} name is not UTF-8')
-        if not name or any(ch in name for ch in '\\t\\r\\n\\x00'):
+        if not name or any(ch in name for ch in '\t\r\n\x00'):
             red(f'{label}: invalid member name at index {index}')
         names.append(name)
     ranges = []
@@ -4436,7 +4436,7 @@ def scan_file_in(args):
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
         return rel, uniq_keys(found), var_pairs(found), trees
-    if head[:4] == b'WAD\\x01':   # L.A. Noire out.wad.nx; WAD and VFP metadata are independently bounds-checked
+    if head[:4] == b'WAD\x01':   # L.A. Noire out.wad.nx; WAD and VFP metadata are independently bounds-checked
         with open(path, 'rb') as f:
             wad_hash = hashlib.sha256()
             f.seek(0, 2); wad_size = f.tell(); f.seek(0)

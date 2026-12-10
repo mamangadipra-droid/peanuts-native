@@ -79,7 +79,7 @@ class LaNoireVFPTests(unittest.TestCase):
     def test_wad_vfp_route_uses_array_parser_and_keeps_vfp_offsets(self):
         """The WAD member is VFP (three arrays), not a flat GLSLC scan."""
         source = SCRIPT.read_text(encoding="utf-8")
-        wad_route = source.split("if head[:4] == b'WAD\\\\x01':", 1)[1].split(
+        wad_route = source.split("if head[:4] == b'WAD\\x01':", 1)[1].split(
             "if head[:4] == BND2:", 1
         )[0]
         self.assertIn("shaders = noire_vfp_shaders(data, label)", wad_route)

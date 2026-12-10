@@ -3860,3 +3860,23 @@ All three have `trM#`, version 1, padding 0, a 24-byte fixed header, and empty c
 ### Preservation and status
 
 No archive, sidecar, sample, checkpoint, or existing tool was changed by these inspections. All source archives remain read-only. The existing metadata reader, prefix scanner, and TRM inspector remain available. Do not delete or rename files as part of this work. PR20 remains open/draft/unmerged.
+
+## §155 — Cross-family TRM v1 prefix confirmation (2026-12-10)
+
+User ran the corrected member-prefix scanner after the 5-test suite passed:
+- `py_compile` succeeded for scanner and test module.
+- `dm.tools.tests.test_la_noire_big_nx_member_prefix_scan`: 5/5 PASS.
+- Read-only selected scan: source `props.big.nx`, 5,606 outer records, archive SHA-256 `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`; sidecar SHA-256 `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+- Selection keywords `print_graphics,vehicle_accessories`, excluding already sampled `location_01_abandoned_vehicle`; 8 members selected across both new path families.
+- 8/8 prefixes begin with `trM#` at offset 0. Each prefix 32 bytes; total bytes read 256/256 cap; no extraction/decompression. Report: `$HOME/props-cross-family-scan-01.json`.
+
+Cross-family field observations from the 32-byte prefixes:
+- `print_graphics` picture members idx 2639, 2662, 2676: packed_size 6,192; raw_size 194,560; first u32 fields after header are `0x1830` and `0x02f8`; same prefix pattern.
+- `print_graphics` newspaper member idx 2672: packed_size 1,504; raw_size 50,176; corresponding fields `0x05e0` and `0x00c4`.
+- `vehicle_accessories` idx 3226, 3231, 3236, 3240: packed sizes 2,272; 1,552; 2,096; 17,120 and raw_size fields 160,256; 189,440; 104,448; 99,328 respectively. First two post-header u32 fields vary.
+
+Interpretation: marker and version evidence now spans at least two distinct props path families, not just the abandoned-vehicle texture cohort. These 32-byte observations establish a common outer member signature but do not establish that the following fields are decoded correctly or that `raw_size` is an independently verified decompressed byte count. No payload codec or extraction routine is validated yet.
+
+Next gate: run the bounded TRM v1 inspector on one cross-family member (start with idx 2639, path `intermediate/chunks/props/print_graphics/pictures/pf_01_l_95x65_bf_04_dyn.normal_lod.chunk.nx`, archive offset 268,062,656, packed_size 6,192), then compare table entry counts and validated ranges against the three previously inspected abandoned-vehicle members. Keep decoder development blocked until at least one structurally valid non-empty table or a convincing cross-family empty-table rule is demonstrated.
+
+Safety: source archive, sidecar, prior samples, and JSON report remain untouched. No deletion, overwrite, decompression, or extraction was performed.

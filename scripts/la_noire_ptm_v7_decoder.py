@@ -174,8 +174,11 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
     return {
         "magic": MAGIC.decode("ascii"),
         "version": version,
-        "main_offset_candidate": main,\n        "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",\n        "window_bytes": len(data),
-        "candidate_table_window_bytes": main - HEADER_SIZE,\n        "block_count": len(blocks),
+        "main_offset_candidate": main,
+        "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",
+        "window_bytes": len(data),
+        "candidate_table_window_bytes": main - HEADER_SIZE,
+        "block_count": len(blocks),
         "total_entries": total_entries,
         "blocks": [
             {

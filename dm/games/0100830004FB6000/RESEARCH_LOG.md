@@ -4115,3 +4115,10 @@ User validated the new `scripts/la_noire_big_nx_trm_ptm_region_survey.py` with `
 Fix committed in `0cfcc8280d83640e9ab3e0a7515381d47b337131`: classify `out of bounds` in the validator error as `INCOMPLETE_WINDOW`, preserving the PTM validator and all pointer/bounds checks unchanged. This is a status-label correction only; it does not make an out-of-window PTM candidate valid.
 
 Required next check: user must pull the new commit, run `py_compile`, and rerun the same six-test module. Do not analyze the real saved samples until all 6/6 pass. After passing, run the survey only against the five already preserved packed samples from `$HOME/props-full-member-analysis-02/` with a fresh report path. This test-failure root cause and exact fix are recorded here to avoid repeating the diagnosis. Existing archive, sidecar, samples, and prior reports remain untouched.
+
+
+## §168 — Additive TRM/PTM raw-layout comparator added (2026-12-10)
+
+Added \`scripts/la_noire_big_nx_trm_ptm_raw_layout_compare.py\` and synthetic tests \`dm/tools/tests/test_la_noire_big_nx_trm_ptm_raw_layout_compare.py\`. The comparator verifies \`trM#\` v1 and declared 12-byte table extents, reports raw TRM record fields, enumerates \`ptM#\` occurrences and their raw 12-byte candidate headers when complete, and reports bounded context around \`TAG0\`/\`SDKV\`/\`DATA\`. It deliberately does not resolve or follow any offset, assign field semantics, decode payloads, decompress or extract. Hard defaults: 8 files, 2 MiB/file, 4 MiB aggregate, 64-byte maximum tag context; output path must be new. Synthetic tests cover valid raw reporting, bad magic/version, truncated header, out-of-bounds table, duplicate inputs and aggregate cap. Termux execution is still required; no claim of test pass or real-sample results is made here. This tool avoids promoting unverified LANExtractor offset conventions into a Switch extractor. Original archives and prior reports remain untouched.
+
+Next: user runs the synthetic tests, then the comparator only on preserved five sample files. Results are to be used to design a semantics/codec investigation; this is not yet a decoder.

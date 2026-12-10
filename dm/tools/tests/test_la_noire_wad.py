@@ -45,6 +45,23 @@ class LaNoireWADTests(unittest.TestCase):
             ],
         )
 
+    def test_reports_member_metadata_without_changing_yielded_api(self):
+        diagnostics = []
+        got = list(
+            MODULE.wad_members(
+                io.BytesIO(make_wad()),
+                "fixture.wad",
+                on_member=lambda *item: diagnostics.append(item),
+            )
+        )
+        self.assertEqual([item[0] for item in diagnostics], [0, 1])
+        self.assertEqual(
+            diagnostics[0][1:5],
+            (0x1A09464A, 8 + 2 * 12, 4, "out/graphicsdata/programs.vfp.nx"),
+        )
+        self.assertEqual(diagnostics[0][5], b"VFP!")
+        self.assertEqual(got[0], ("out/graphicsdata/programs.vfp.nx", b"VFP!"))
+
     def test_rejects_bad_magic(self):
         raw = bytearray(make_wad())
         raw[:4] = b"NOPE"

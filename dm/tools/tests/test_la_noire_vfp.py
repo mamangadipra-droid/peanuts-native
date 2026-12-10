@@ -25,7 +25,7 @@ def fake_shader(st="vs"):
     ctl[:4] = bytes.fromhex("34127698")
     struct.pack_into("<I", ctl, 0x20, len(ctl))
     code = bytearray(0x80)
-    # A graphics code header with SPH stage 1=vertex / 5=pixel.
+    # A graphics code header with SPH stage 0=vertex / 5=pixel.
     struct.pack_into("<I", code, 0, 0x78563412)
     stage_code = 0 if st == "vs" else 5
     struct.pack_into("<I", code, 0x30, stage_code << 10 | 1)
@@ -98,8 +98,8 @@ class LaNoireVFPTests(unittest.TestCase):
     def test_rejects_wad_member_outside_region(self):
         raw = bytearray(make_wad(make_vfp()))
         struct.pack_into("<I", raw, 8 + 4, len(raw) + 1)
-        with self.assertRaises(SystemExit):
-            MODULE.noire_wad_shaders(bytes(raw), "/fixture/out.wad.nx")
+        with self.assertRaises(ValueError):
+            list(MODULE.wad_members(io.BytesIO(bytes(raw)), "/fixture/out.wad.nx"))
 
 
 if __name__ == "__main__":

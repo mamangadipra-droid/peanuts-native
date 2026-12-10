@@ -161,12 +161,12 @@ def main() -> int:
         if out.exists():
             raise SurveyError(f"refusing to overwrite existing report: {out}")
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, ValueError, SurveyError) as exc:
-        print(f"TRM_PTM_SURVEY_REJECTED\\t{exc}")
+        print(f"TRM_PTM_SURVEY_REJECTED\t{exc}")
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
-    print(f"REPORT_WRITTEN\\t{out}")
+    print(f"REPORT_WRITTEN\t{out}")
     print("DONE_TRM_PTM_REGION_SURVEY")
     return 0
 

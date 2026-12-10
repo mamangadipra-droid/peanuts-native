@@ -70,3 +70,12 @@ This handoff is being added as an additive documentation file to PR20's existing
 - Experimental APK workflow run `48654998335` on the same commit was still `pending` at the last inspection. No artifact ID/hash is available yet.
 - These CI passes prove source regression coverage only. They do **not** prove that the real 24.6 MB VFP member replays all 4,480 records, that 4,486 shaders are available to Pack, or that device Prepare / Pack / launch / gameplay succeeds.
 - PTM v7 BIG.NX remains **not decoded**: the exact 30 split parts are not all available in the Library results found so far (only .001 and .003 were visible in the initial listing); the 1,068,058-byte sidecar is available in Library. Do not start physical-boundary inference from the sidecar alone. First recover and verify every archive part or locate the extracted exact 8,472,138,912-byte archive, then hash and verify it against the sidecar's source association.
+
+
+## Original VFP payload replay — direct byte validation completed (2026-12-11)
+- The original Library attachment `programs.vfp.nx` was materialized and its SHA-256 is `25afef81125f7c0640e3d546e2763998a519f1fb78c7115fef32b731e74f230f`, matching the exact device-log VFP member hash.
+- The companion `la-noire-vfp-package-verification.tsv` contains 4,480 rows: 919 vertex + 3,561 pixel. All 4,480 rows say PASS for key, stage, control bytes and code bytes.
+- The restored VFP reader's grammar was replayed independently on the original 24,568,500-byte payload: 4,480 headers of 0x120 bytes; headers start 0x1028b4, controls start 0x23d8b4, code start 0xb3acb4; declared header/control/code arrays were consumed exactly.
+- Direct replay confirmed 4,480/4,480 header offsets, control offsets, code offsets, control sizes, code sizes, header magic, control magic, code magic and stage assignments against the verification TSV; zero structural errors.
+- Machine-readable result is in `dm/games/0100830004FB6000/VFP_ORIGINAL_REPLAY_VALIDATION_2026-12-11.json` (commit `533acd13a88b9d848940916dd339a1d0d8ca4829`).
+- This validates the restored parser's actual data layout and exact mapping on the original VFP file, not only synthetic fixtures. It does **not** independently recreate each `dm_ctl_sha16` from package BINs in this replay, does not prove the six ExeFS-main shader records, and does not mean Android Prepare/Pack/gameplay succeeded. Current evidence is 4,480 VFP source records, plus six previously observed ExeFS-main candidates; keep the 4,486 gate fail-closed until actual package/Prepare evidence is complete.

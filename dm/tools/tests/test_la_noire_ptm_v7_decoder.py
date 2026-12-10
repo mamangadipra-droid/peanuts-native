@@ -7,6 +7,9 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts/la_noire_ptm_v7_decoder.py"
 SPEC = importlib.util.spec_from_file_location("la_noire_ptm_v7_decoder", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
+# dataclasses resolves postponed annotations through sys.modules during import.
+import sys
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 

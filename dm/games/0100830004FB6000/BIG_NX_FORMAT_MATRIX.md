@@ -52,3 +52,8 @@ Unknown framing remains unsupported. Do not decompress arbitrary member bytes or
 | Cross-family TRM v1 structural inspection (idx 2639) | Complete | 2026-12-10 | Read-only 6,192-byte member accepted: `trM#` v1, padding 0, table end 0x18, 0 entries; member SHA-256 recorded in §156. Combined with three `location_01_abandoned_vehicle` samples, this is 4 empty-table members across two path families. No decode or extraction. Third-family sample pending. |
 
 | Third-family TRM v1 structural inspection (idx 3226) | Complete | 2026-12-10 | Read-only 2,272-byte `vehicle_accessories` member accepted: `trM#` v1, padding 0, table end 0x18, 0 entries. Combined with prior samples, 5 real empty-table members across three path families. No decode/extraction. Next: bounded post-header data-region fingerprinting across families. |
+
+
+## Raw-layout comparator milestone (2026-12-10)
+
+Added \`scripts/la_noire_big_nx_trm_ptm_raw_layout_compare.py\` as a read-only evidence collector. It reports actual TRM v1 record bytes and PTM header-like bytes plus tag context, with strict file and aggregate caps. It does not use the external LANExtractor offset-resolution rule, follow pointers, infer payload boundaries, or decode codecs. Its tests and real-sample results remain pending Termux verification. Do not treat this tool as an extractor.

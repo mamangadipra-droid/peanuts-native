@@ -1547,7 +1547,7 @@ def zip_local_name(z, info):
         return None
     z.fp.seek(info.header_offset)
     header = z.fp.read(30)
-    if len(header) != 30 or header[:4] != ZIP:
+        if header[:4] != b'\x91\x68\x86\x19':
         return None
     flags, method, crc, packed, size, nlen, xlen = struct.unpack_from('<HH4xIIIHH', header, 6)
     if (flags, method, crc, packed, size) != (info.flag_bits, info.compress_type, info.CRC, info.compress_size, info.file_size):

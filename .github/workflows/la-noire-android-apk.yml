@@ -8,6 +8,7 @@ on:
       - "android/**"
       - "dm/games/0100830004FB6000/**"
       - "dm/host/**"
+      - "dm/gfx/tools/**"
       - "dm/tools/**"
       - "peanuts/scripts/ondevice-stage.sh"
       - ".github/workflows/la-noire-android-apk.yml"

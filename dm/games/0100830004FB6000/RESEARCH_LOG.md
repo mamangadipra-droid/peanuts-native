@@ -4205,3 +4205,39 @@ No independent, validated packed-size or member-end source for the §173 graphic
 Use the populated-specific member sampler to capture exactly 0x2000 bytes at each confirmed row, into two new output files. This is a fixed raw window, not a complete member read; it does not follow PTM offsets or decompress. Confirm archive and sidecar hashes before running, and use fresh output paths. Inspect the two windows for PTM header/cursor consistency and whether any independently checkable local framing fields emerge. A candidate pointer or size-looking value remains descriptive until validated against multiple independent samples and bounds.
 
 Suggested commands are provided in the current handoff response. Preserve the archive, both sidecar copies, and all prior reports. PR20 remains open/draft/unmerged; no decoder or extraction is claimed.
+
+
+
+## §175 — populated.bd bounded PTM v7 windows captured (2026-12-10)
+
+User executed the §174 read-only fixed-window sampling command in Termux after fast-forwarding the working branch from `711ede71` to `b9ad4cb9a28fb1cbac93c64df5f9553765bcdc60`.
+
+### Input identity verification
+
+Both input hashes matched the previously recorded values before sampling:
+- Archive `populated.bd.big.nx`: `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Sidecar `populated.bd.big.nx.offsets.txt`: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+
+The command created two new files in:
+`$HOME/la-noire-work/populated-bd/ptm-fixed-windows-01`.
+
+### Observed fixed-window results
+
+| Sidecar line | Family/path | Archive offset | Bytes read | First 32 bytes | Sample SHA-256 |
+|---:|---|---:|---:|---|---|
+| 3969 | graphics PVScell — `intermediate/chunks/populated/graphics2/001d/ffeb/1febf01d.graphics.pvscell.chunk.nx` | `0x10162f510` | `0x2000` (8,192) | `70744d230700000020060000c30102000200040008000200a2000c000c000c00` | `9c28ee7d904b3cbecb6c434093a6ce3fce1989bf8aa860f072c8b2077ec9288d` |
+| 4246 | scenecell — `intermediate/chunks/populated/scenecell/482a9ec8004100d9.chunk.nx` | `0x1143da9f0` | `0x2000` (8,192) | `70744d2307000000101100009f07020002000400c60002000200240002002200` | `ab7f5ee712fd19750ca65f13035d9bd38a33bc2d54375e18304ddfd2f4c689bb` |
+
+The sampler reported `BIG_NX_MEMBER_SAMPLE — READ ONLY` and explicitly labeled both outputs as bounded prefix samples, not decoded or complete members. The archive and sidecar were not modified. No decompression, extraction, or pointer following was performed.
+
+### Interpretation
+
+Both independently indexed rows begin with `ptM#` and version 7. The first header's reported main offset is `0x620`; the second is `0x1110`. This is consistent with the earlier 0x100-byte family-prefix observations and confirms the same PTM v7 candidate signature at both exact sidecar offsets in larger fixed windows.
+
+This does **not** validate either main offset as a safe pointer, establish the complete PTM grammar, prove packed member sizes or physical ends, establish parent chunkpack extents, identify a codec, or demonstrate decoding. The 8 KiB sample boundary is only the caller-selected read limit. Do not treat it as a member boundary or pass these files to a complete-member inspector.
+
+### Next discriminating experiment
+
+Run a read-only raw-layout comparison/survey against these two preserved 8 KiB windows, after inspecting the exact CLI and input contract of the candidate survey tool. Restrict analysis to bytes inside each saved window; report candidate header fields and cursor positions without following them. Compare the observed layouts and determine whether any local field has independently checkable bounds. Keep the original archive, sidecar, and both sample files unchanged. Full-member inspection remains blocked until an independent packed-size/member-end source is validated.
+
+PR20 remains open/draft/unmerged. No populated BIG.NX decoder, extraction, decompression, or gameplay success is claimed.

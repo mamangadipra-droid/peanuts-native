@@ -54,12 +54,13 @@ class TRMV1InspectTests(unittest.TestCase):
         with self.assertRaises(TRMError):
             parse_trm_v1(bytes(data))
 
-    def test_rejects_overlapping_entries_and_table_intersection(self):
+    def test_rejects_overlapping_entries(self):
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
-        # A literal crafted member avoids helper alignment/writes obscuring
-        # the exact range: one 0x0C entry table occupies [0x18, 0x24).
-        # This record begins at 0x10 and ends at 0x20, so it intersects it.
+
+    def test_rejects_table_intersection(self):
+        # Count=1 means the entry table spans [0x18, 0x24).
+        # The member entry points to [0x10, 0x20), which overlaps it.
         raw = bytearray(0x80)
         raw[:4] = b"trM#"
         struct.pack_into("<IIIII", raw, 4, 1, 0x40, 0x40, 0, 1)

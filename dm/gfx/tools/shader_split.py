@@ -4345,7 +4345,7 @@ def scan_file_in(args):
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
         return rel, uniq_keys(found), var_pairs(found), trees
-    if head[:4] == b'WAD\\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
+    if head[:4] == b'WAD\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
         with open(path, 'rb') as f:
             # Fingerprint the exact file actually opened without loading the WAD into memory.
             wad_hash = hashlib.sha256()
@@ -4379,7 +4379,7 @@ def scan_file_in(args):
                 else:
                     before = len(found)
                     scan_blob(data, label, found)
-                    if len(found) == before and b'\\x91\\x68\\x86\\x19' in data:
+                    if len(found) == before and b'\x91\x68\x86\x19' in data:
                         found += glslc_shaders(data, label, need=False)
             if not vfp_seen:
                 print('la-noire WAD: programs.vfp.nx member NOT FOUND', flush=True)

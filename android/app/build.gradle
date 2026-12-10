@@ -118,6 +118,18 @@ def androidBuildsOf = { String game ->
 def buildsOf = { String game -> def only = androidBuildsOf(game); tsvRows(game, 'build').findAll { c -> only.isEmpty() || only.contains(c[1].trim()) /* PEANUTS: android_builds */ }.collect { c -> def m = (c[1] =~ /\d+/); (m.find() ? m.group() : c[1]) + (c.size() > 2 && c[2] ==~ /\d+(\.\d+)+/ ? ' @' + c[2] : '') + ' ' + c.drop(3).join(' ') }.join(';') }   // "<version> [@<display version>] <module>=<build ID> ..."
 def nameOf = { String game -> tsvRows(game, 'name').collect { it[1] }.find() ?: game }
 def defineOf = { String path, String name -> def f = new File(repo, path); def m = f.isFile() ? (f.text =~ /#define\s+${name}\s+"([^"]*)"/) : null; (m != null && m.find()) ? m.group(1) : 'unknown' }
+// BuildConfig is evaluated during Gradle configuration, before nxDmshHeaders (a preBuild task) runs.
+// Read the same tool-computed values that generate the headers, rather than possibly stale checked-in headers.
+def nxDmshToolValue = { String path, List<String> args ->
+    def tool = new File(repo, path)
+    def p = new ProcessBuilder('python3', tool.path, *args).directory(repo).redirectErrorStream(true).start()
+    def output = p.inputStream.text.trim()
+    if (p.waitFor() != 0 || !output) throw new GradleException("${path} ${args.join(' ')} failed: ${output}")
+    output.readLines().last().trim()
+}
+def nxDmshChainVersion = nxDmshToolValue('dm/gfx/tools/dmsh_chain.py', [])
+def nxDmshVkChainVersion = nxDmshToolValue('dm/gfx/tools/vk_android_build.py', ['--version'])
+def nxDmshVkAbi = nxDmshToolValue('dm/gfx/tools/vk_android_build.py', ['--abi'])
 // Generate DMSH chain headers from the exact source tree before host BuildConfig values are read or the CMake project is configured.
 def nxDmshHeaders = tasks.register('nxDmshHeaders') {
     def chainTool = new File(repo, 'dm/gfx/tools/dmsh_chain.py')
@@ -450,12 +462,12 @@ android {
         buildConfigField 'boolean', 'NX_LIVE', "$nxLive"
         buildConfigField 'boolean', 'NX_RELEASE', "$nxRelease"   // PEANUTS: the Peanuts Native release (adb control is off by default in it, as in a play build: Prefs.adbControl)
         // The shader library the host loads: <pack>/shaders/v-<DMSH_VK_CHAIN>/dmsh_vk.lib (vka_shader.c); the launcher checks a pack has it before starting the game
-        buildConfigField 'String', 'NX_DMSH_CHAIN', "\"${defineOf('dm/gfx/nvn/dmsh_chain.h', 'DMSH_CHAIN')}\""
-        buildConfigField 'String', 'NX_DMSH_VK_CHAIN', "\"${defineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_CHAIN')}\""
+        buildConfigField 'String', 'NX_DMSH_CHAIN', "\\"\${nxDmshChainVersion}\\""
+        buildConfigField 'String', 'NX_DMSH_VK_CHAIN', "\\"\${nxDmshVkChainVersion}\\""
         // Its ABI: a library of another version with it plays while the shader update makes this version's (ShaderLibs.playable, as vka_shader.c lib_load)
-        buildConfigField 'String', 'NX_DMSH_VK_ABI', "\"${defineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_ABI')}\""
+        buildConfigField 'String', 'NX_DMSH_VK_ABI', "\\"\${nxDmshVkAbi}\\""
         // and the older ABIs its host also plays (dm/gfx/vk_android/vka_abi_compat.h DMSH_VK_ABI_COMPAT, space-separated), only while that table is for this ABI (VKA_ABI_COMPAT_FOR)
-        buildConfigField 'String', 'NX_DMSH_VK_ABI_COMPAT', "\"${defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'VKA_ABI_COMPAT_FOR') == defineOf('dm/gfx/nvn/dmsh_chain_vk.h', 'DMSH_VK_ABI') ? defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'DMSH_VK_ABI_COMPAT') : ''}\""
+        buildConfigField 'String', 'NX_DMSH_VK_ABI_COMPAT', "\\"\${defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'VKA_ABI_COMPAT_FOR') == nxDmshVkAbi ? defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'DMSH_VK_ABI_COMPAT') : ''}\\""
         buildConfigField 'String', 'NX_PACK_ENGINE', "\"$nxPackEngine\""
         // The DM_ switches some part of this build reads (docs/env_switches.tsv, which dm/tools/env_switches.py keeps current), space-separated: a user line naming
         // another DM_ variable gets a [RED] line in the game's log (Readiness.unknownSwitches; GitHub #40 had DM_VK_PS0_ASYNC, a zero for the O)

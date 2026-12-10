@@ -87,7 +87,10 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
     version = _u32(data, 4, len(data))
     if version != VERSION:
         raise DecodeError(f"unsupported PTM version: {version}")
-    # This field has only been observed to delimit the cursor-table region in\n    # bounded samples. It is NOT a member length or payload pointer.\n    main = _u32(data, 8, len(data))\n    if not HEADER_SIZE <= main <= len(data):
+    # This field has only been observed to delimit the cursor-table region in
+    # bounded samples. It is NOT a member length or payload pointer.
+    main = _u32(data, 8, len(data))
+    if not HEADER_SIZE <= main <= len(data):
         raise DecodeError(
             f"main block offset outside supplied window: 0x{main:x}; "
             f"window=0x{len(data):x}"
@@ -102,7 +105,9 @@ def inspect_ptm_v7(data: bytes, *, max_window: int = MAX_WINDOW) -> dict:
         return {
             "magic": MAGIC.decode("ascii"),
             "version": version,
-            "main_offset_candidate": main,\n            "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",\n            "window_bytes": len(data),
+            "main_offset_candidate": main,
+            "main_offset_semantics": "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY",
+            "window_bytes": len(data),
             "table_bytes": 0,
             "block_count": 0,
             "total_entries": 0,

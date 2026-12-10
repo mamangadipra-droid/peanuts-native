@@ -93,6 +93,12 @@ class LaNoireVFPTests(unittest.TestCase):
         self.assertEqual(len(parsed), 3)
         self.assertTrue(parsed[0][0].endswith("#VFP@0x20"))
 
+        # The historical 0727bc6 WAD route used the generic flat GLSLC scan.
+        self.assertEqual(
+            MODULE.glslc_shaders(names[0][1], "/fixture/vfp.nx", need=False),
+            [],
+        )
+
     def test_rejects_truncated_array_lengths(self):
         data = bytearray(make_vfp())
         struct.pack_into("<Q", data, 8, 0xFFFFFFFF)

@@ -100,8 +100,8 @@ def survey_file(path: pathlib.Path, *, window_bytes: int) -> dict:
         except PTM.FormatError as exc:
             message = str(exc)
             incomplete = (
-                "outside" in message or "crosses" in message
-                or "partial block footer" in message
+                "outside" in message or "out of bounds" in message
+                or "crosses" in message or "partial block footer" in message
             )
             item.update({
                 "status": "INCOMPLETE_WINDOW" if incomplete else "REJECTED_BY_CURRENT_PTM_MODEL",

@@ -71,15 +71,12 @@ class LaNoireWADTests(unittest.TestCase):
 
     def test_rejects_path_traversal(self):
         raw = bytearray(make_wad())
-        # Replace the first path with an equally-sized traversal path.
         old = b"out/graphicsdata/programs.vfp.nx"
-        new = b"../evil/graphicsdata/programs.vfp.nx"
-        self.assertEqual(len(old), len(new))
-        start = len(raw) - (
-            2 + len(b"out/readme.bin") + 2 + len(old)
-        )
-        # Name table starts at the final data byte; the first name is first.
-        raw[start + 2:start + 2 + len(old)] = new
+        new = b"out/../graphicsdata/programs.vfp.nx"
+        names_at = struct.unpack_from("<I", raw, 8 + 12 + 4)[0]
+        names_at += struct.unpack_from("<I", raw, 8 + 12 + 8)[0]
+        raw[names_at:names_at + 2] = struct.pack("<H", len(new))
+        raw[names_at + 2:names_at + 2 + len(old)] = new
         with self.assertRaises(MODULE.WADFormatError):
             list(MODULE.wad_members(io.BytesIO(raw), "bad.wad"))
 

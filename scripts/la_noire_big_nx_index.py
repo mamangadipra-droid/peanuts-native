@@ -128,6 +128,13 @@ def read_manifest(
     if not archive.is_file():
         raise BigNxIndexError(f"archive not found: {archive}")
     archive_size = archive.stat().st_size
+    with archive.open("rb") as probe:
+        signature = probe.read(8)
+    if signature[:4] == b"ptM#" and len(signature) == 8 and struct.unpack_from("<I", signature, 4)[0] == 7:
+        raise BigNxIndexError(
+            "ptM# v7 is not supported by this candidate 0x14 footer reader; "
+            "the complete PTM v7 outer index and member bounds are unproven"
+        )
     if archive_size < PREFIX_SIZE + RECORD_SIZE + 4:
         raise BigNxIndexError(f"archive too small: {archive_size}")
     side_rows = read_sidecar(sidecar, archive_size, max_sidecar_rows)

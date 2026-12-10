@@ -14,7 +14,7 @@ import math
 import pathlib
 import struct
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 HEADER_SIZE = 0x18
 DEFAULT_WINDOW = 128

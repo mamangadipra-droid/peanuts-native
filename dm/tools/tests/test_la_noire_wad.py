@@ -26,7 +26,7 @@ def make_wad():
         + struct.pack("<H", len(b"out/readme.bin"))
         + b"out/readme.bin"
     )
-    raw = bytearray(b"WAD\\x01" + struct.pack("<I", 2))
+    raw = bytearray(b"WAD\x01" + struct.pack("<I", 2))
     raw += struct.pack("<III", 0x1A09464A, first_offset, len(first))
     raw += struct.pack("<III", 0x12345678, second_offset, len(second))
     raw += first + second + names

@@ -53,6 +53,15 @@ class BigNxIndexTests(unittest.TestCase):
             self.assertEqual(manifest.records[1].raw_size, 0x10)
             self.assertEqual(manifest.records[1].opaque_word_4, 52)
 
+    def test_refuses_ptm_v7_candidate_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive, sidecar = make_fixture(pathlib.Path(tmp))
+            raw = bytearray(archive.read_bytes())
+            raw[:8] = b"ptM#" + struct.pack("<I", 7)
+            archive.write_bytes(raw)
+            with self.assertRaisesRegex(MODULE.BigNxIndexError, "ptM# v7 is not supported"):
+                MODULE.read_manifest(archive, sidecar)
+
     def test_rejects_corrupt_footer_distance(self):
         with tempfile.TemporaryDirectory() as tmp:
             archive, sidecar = make_fixture(pathlib.Path(tmp), corrupt_trailer=True)

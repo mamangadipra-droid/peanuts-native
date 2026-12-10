@@ -55,8 +55,16 @@ class TRMV1InspectTests(unittest.TestCase):
             parse_trm_v1(bytes(data))
 
     def test_rejects_overlapping_entries(self):
+        # Two intact table records point to overlapping member ranges:
+        # [0x40, 0x48) and [0x44, 0x47). Build bytes directly so payload
+        # writes cannot overwrite the second table record.
+        raw = bytearray(0x80)
+        raw[:4] = b"trM#"
+        struct.pack_into("<IIIII", raw, 4, 1, 0x40, 0x40, 0, 2)
+        struct.pack_into("<III", raw, 0x18, 1, 0x08, 0x40)
+        struct.pack_into("<III", raw, 0x24, 2, 0x03, 0x44)
         with self.assertRaises(TRMError):
-            parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
+            parse_trm_v1(bytes(raw))
 
     def test_rejects_table_intersection(self):
         # Count=1 means the entry table spans [0x18, 0x24).

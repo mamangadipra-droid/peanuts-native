@@ -1,0 +1,37 @@
+{
+  "mode": "SIDECAR_METADATA_ONLY_NO_ARCHIVE_BYTES_READ",
+  "sidecar_file": "populated.bd.big.nx.offsets.txt",
+  "sidecar_bytes": 1068058,
+  "sidecar_sha256": "454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba",
+  "parsed_rows": 7722,
+  "unique_offsets": 7722,
+  "malformed_nonempty_lines": 0,
+  "offsets_strictly_increasing": true,
+  "zero_offset_rows": [
+    {
+      "offset": 0,
+      "parent": "intermediate/chunks/populated/graphics2/0019/ffdd_1.env.chunkpack.nx",
+      "member": "intermediate/chunks/populated/graphics2/0019/ffdd/1fddf019.graphics.pvscell.chunk.nx",
+      "line": 1
+    }
+  ],
+  "family_counts": {
+    "graphics_pvscell": 3760,
+    "physics": 2141,
+    "scenecell": 1472,
+    "gridtextures": 349
+  },
+  "parent_metadata": {
+    "blank_parent_rows": 2490,
+    "nonblank_parent_rows": 5232,
+    "unique_nonblank_parent_paths": 2955
+  },
+  "family_samples": {
+    "graphics_pvscell": {"first": 0, "middle": 4318229776, "last": 8471969792},
+    "physics": {"first": 2325632, "middle": 4293394432, "last": 8471740416},
+    "scenecell": {"first": 20291056, "middle": 4634552816, "last": 8461549568},
+    "gridtextures": {"first": 667834960, "middle": 2634711040, "last": 7454425088}
+  },
+  "known_archive_association": "Prior user run reported archive size 8472138912 and SHA256 659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225. Archive bytes are not present in the current materialized Library set, so offset bounds and source association have not been revalidated here.",
+  "limitation": "No archive byte reads, member extents, physical containment, index fields, codec, extraction, or decompression inferred."
+}

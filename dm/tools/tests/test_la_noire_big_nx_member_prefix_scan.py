@@ -49,6 +49,20 @@ class PrefixScanTests(unittest.TestCase):
             with self.assertRaises(MODULE.ScanError):
                 MODULE.scan(archive,sidecar,keywords=("audio",))
 
+    def test_exclude_keywords_skips_recently_tested_family(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            archive,sidecar=fixture(root)
+            out=MODULE.scan(
+                archive,sidecar,keywords=("props",),
+                exclude_keywords=("texture",),max_candidates=4,
+                prefix_bytes=8,total_read_cap=32
+            )
+            self.assertEqual(out["candidate_count"],1)
+            self.assertEqual(out["results"][0]["path"],
+                             "intermediate/chunks/props/mesh.sges.chunk.nx")
+            self.assertEqual(out["exclude_keywords"],["texture"])
+
     def test_rejects_invalid_prefix_cap(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=pathlib.Path(tmp)

@@ -76,6 +76,23 @@ class LaNoireVFPTests(unittest.TestCase):
         self.assertEqual(len(got), 2)
         self.assertEqual([x[1] for x in got], ["vs", "ps"])
 
+    def test_wad_vfp_route_uses_array_parser_and_keeps_vfp_offsets(self):
+        """The WAD member is VFP (three arrays), not a flat GLSLC scan."""
+        source = SCRIPT.read_text(encoding="utf-8")
+        wad_route = source.split("if head[:4] == b'WAD\\\\x01':", 1)[1].split(
+            "if head[:4] == BND2:", 1
+        )[0]
+        self.assertIn("shaders = noire_vfp_shaders(data, label)", wad_route)
+        self.assertNotIn("shaders = glslc_shaders(data, label", wad_route)
+        self.assertIn("found.extend(shaders)", wad_route)
+        fixture = make_wad(make_vfp(("vs", "ps", "ps")))
+        names = list(MODULE.wad_members(io.BytesIO(fixture), "/fixture/out.wad.nx"))
+        parsed = MODULE.noire_vfp_shaders(
+            names[0][1], "/fixture/out.wad.nx/" + names[0][0]
+        )
+        self.assertEqual(len(parsed), 3)
+        self.assertTrue(parsed[0][0].endswith("#VFP@0x20"))
+
     def test_rejects_truncated_array_lengths(self):
         data = bytearray(make_vfp())
         struct.pack_into("<Q", data, 8, 0xFFFFFFFF)

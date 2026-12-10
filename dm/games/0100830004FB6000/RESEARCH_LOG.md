@@ -3835,3 +3835,28 @@ Safety caps: at most 64 candidates; per-member prefix 4–256 bytes; total read 
 Four synthetic tests were added for marker hit on a keyword-selected member, total-byte cap, no matching names, and invalid prefix cap. User-run test results are not yet available.
 
 Next: user runs the focused tests and the scanner once against `props.big.nx` with a narrow keyword group and low caps. Do not broaden to a large scan until the first output indicates which named family is useful. All earlier sample files/reports remain preserved; output reports must use new unique paths. No codec/decompression result is claimed.
+
+
+## 154. TRM v1 real-member comparison — three related texture chunks (2026-12-10)
+
+The user ran the additive read-only TRM v1 inspector against three records selected from the bounded prefix-scan result. All three source members belong to the same `props/location_01_abandoned_vehicle` texture-family path group.
+
+| Sidecar index | Path suffix | Archive offset | Packed size / size1 | size2 | Entry count | Member SHA-256 |
+|---:|---|---:|---:|---:|---:|---|
+| 2167 | `at002_highres_dirt_01.normal_lod.chunk.nx` | 230,905,168 | 1,504 | 181,248 | 0 | `9c7937d1ee3901228ac778fdeefdfb07e5b574c8e7bc86ffd496202921373eee` |
+| 2188 | `at003_pig_dirt.normal_lod.chunk.nx` | 232,207,696 | 1,488 | 181,248 | 0 | `bc00d5b548d180e157cbfeeafe36ee32ef3f788b0702a9f9e38d14a986a12cce` |
+| 2189 | `at001_highres_dirt_01.normal_lod.chunk.nx` | 232,390,432 | 7,328 | 181,248 | 0 | `bbe8145c5d77bda80e373b17b3a13cf63a75db9afc18251fc52c8322e6519dbd` |
+
+All three have `trM#`, version 1, padding 0, a 24-byte fixed header, and empty child-entry table. The source archive identity is unchanged: `props.big.nx`, 490,363,732 bytes, SHA-256 `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`.
+
+### Interpretation
+
+- The TRM v1 header reader passes against three real members, but all three expose zero child records. This validates a header interpretation only; it does not decode content.
+- The constant `size2=181248` across three related texture members is a repeatable correlation. Its semantics remain unknown; do not assume it is a decompressed size.
+- Do not keep selecting adjacent files from the same texture family. The next comparison must come from a different named family such as `print_graphics` or `vehicle_accessories`.
+- A different-family member should be selected from the original bounded scan result or a new very small capped scan. Compare its full header fields and table count with this cohort.
+- Keep the SGES track separate. No decompressor may be run until SGES framing has been identified and validated on an exact member.
+
+### Preservation and status
+
+No archive, sidecar, sample, checkpoint, or existing tool was changed by these inspections. All source archives remain read-only. The existing metadata reader, prefix scanner, and TRM inspector remain available. Do not delete or rename files as part of this work. PR20 remains open/draft/unmerged.

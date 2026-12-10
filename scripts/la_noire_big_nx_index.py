@@ -31,7 +31,7 @@ OFFSET_UNIT = 0x10
 MAX_ENTRIES_DEFAULT = 100_000
 MAX_MEMBER_BYTES_DEFAULT = 512 * 1024 * 1024
 MAX_TOTAL_BYTES_DEFAULT = 2 * 1024 * 1024 * 1024
-SIDE_RE = re.compile(r"^\\s*(0x[0-9a-fA-F]+|[0-9]+)\\s*:\\s*([^:]*?)\\s*:\\s*(.*?)\\s*$")
+SIDE_RE = re.compile(r"^\s*(0x[0-9a-fA-F]+|[0-9]+)\s*:\s*([^:]*?)\s*:\s*(.*?)\s*$")
 
 
 class BigNxIndexError(ValueError):
@@ -90,7 +90,7 @@ def read_sidecar(path: pathlib.Path, archive_size: int, max_rows: int) -> dict[i
         for line_number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
-            match = SIDE_RE.match(line.rstrip("\\r\\n"))
+            match = SIDE_RE.match(line.rstrip("\r\n"))
             if not match:
                 raise BigNxIndexError(f"unparsed sidecar line {line_number}: {line[:160]!r}")
             offset = _parse_integer(match.group(1))
@@ -360,12 +360,12 @@ def main(argv=None) -> int:
         if args.json_path:
             out = args.json_path.expanduser()
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(rendered + "\\n", encoding="utf-8")
-            print(f"REPORT_WRITTEN\\t{out}")
+            out.write_text(rendered + "\n", encoding="utf-8")
+            print(f"REPORT_WRITTEN\t{out}")
         print("DONE_BIG_NX_INDEX_VALIDATED")
         return 0
     except (OSError, UnicodeError, ValueError, BigNxIndexError) as exc:
-        print(f"BIG_NX_INDEX_REJECTED\\t{exc}", file=sys.stderr)
+        print(f"BIG_NX_INDEX_REJECTED\t{exc}", file=sys.stderr)
         return 2
 
 

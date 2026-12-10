@@ -30,7 +30,7 @@ def make_fixture(root, *, corrupt_trailer=False, overlap=False, bad_sidecar=Fals
     archive.write_bytes(raw)
     sidecar.write_text(
         "32 : : intermediate/chunks/populated/physics/0001/a.physics.chunk.nx\n"
-        + ("64 : : intermediate/chunks/populated/scenecell/b.chunk.nx\n"
+        + (f"{second_offset} : : intermediate/chunks/populated/scenecell/b.chunk.nx\n"
            if not bad_sidecar else
            "80 : : intermediate/chunks/populated/scenecell/b.chunk.nx\n"),
         encoding="utf-8",

@@ -1339,7 +1339,9 @@ public final class PackService extends Service {
         if (j.titleId().equals("0100830004FB6000")) {
             PackEngine.setenv("DM_SPLIT_ANDROID_SAFE", "1");
             PackEngine.setenv("DM_SPLIT_SPILL", "0");
-            stepLog(j, "split: LA Noire Android disk-backed scan batches enabled");
+            // Title-scoped cache namespace for the instrumented WAD reader.
+            PackEngine.setenv("DM_SPLIT_DECODER", "la-noire-wad-diagnostic-v1");
+            stepLog(j, "split: LA Noire Android disk-backed scan batches enabled; WAD cache namespace v1");
         }
         // Tests: ondevice/env.txt can override tool settings.
         File envFile = new File(od, "env.txt");

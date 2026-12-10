@@ -17,7 +17,7 @@ SPEC.loader.exec_module(MODULE)
 def make_archive(root: pathlib.Path):
     # Two 16-byte packed payloads at 0x20 and 0x50. Table records begin at 0xD0.
     raw = bytearray(0x100)
-    raw[0x20:0x30] = bytes(range(5)) + b"sges" + bytes(range(7, 16))
+    raw[0x20:0x30] = bytes(range(5)) + b"sges" + bytes(range(7, 14))
     raw[0x50:0x60] = bytes(range(0x10, 0x20))
     # archive_size - trailer_distance + 12 = 0xD0, so distance = 0x3C.
     struct.pack_into("<III", raw, 0xD0, 2, 16, 256)

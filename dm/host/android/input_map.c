@@ -59,7 +59,18 @@ int nxin_map_parse(nxin_map *m, const char *spec, char *bad, size_t nbad) {
     return took;
 }
 static uint64_t mapped(const nxin_map *m, int src, uint64_t def) { return m && src >= 0 && (m->set & (1u << src)) ? m->to[src] : def; }
-uint64_t nxin_pad_button(const nxin_pad *p, int k, int labelled) { return mapped(p->map, nxin_src_of_key(k), nxin_key_button(k, labelled)); }
+uint64_t nxin_pad_button(const nxin_pad *p, int k, int labelled) {
+    uint64_t b = mapped(p->map, nxin_src_of_key(k), nxin_key_button(k, labelled));
+    if (p->xbox_swap) {
+        uint64_t swapped = b & ~(DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y);
+        if (b & DM_BTN_A) swapped |= DM_BTN_B;
+        if (b & DM_BTN_B) swapped |= DM_BTN_A;
+        if (b & DM_BTN_X) swapped |= DM_BTN_Y;
+        if (b & DM_BTN_Y) swapped |= DM_BTN_X;
+        b = swapped;
+    }
+    return b;
+}
 int nxin_pad_key(nxin_pad *p, int k, int down, int labelled) {
     int src = nxin_src_of_key(k);
     uint64_t b = nxin_pad_button(p, k, labelled);

@@ -103,6 +103,27 @@ class Wiring(unittest.TestCase):
         end = s.index('List<File> inputs = r.inputs();', start)
         self.assertIn('r.dlcInputError()', s[start:end])
 
+    def test_game_sheet_offers_file_and_folder(self):
+        s = (JAVA / 'ui/GameSheet.java').read_text()
+        self.assertIn('Add DLC folder', s)
+        self.assertIn('pickDlcFolder()', s)
+        self.assertIn('void pickedDlcFolder(File folder)', s)
+
+    def test_folder_scan_is_recursive_and_deduplicates(self):
+        s = (JAVA / 'ui/GameSheet.java').read_text()
+        start = s.index('void pickedDlcFolder(File folder)')
+        end = s.index('The game\'s files on a page', start)
+        scan = s[start:end]
+        self.assertIn('pending.push(child)', scan)
+        self.assertIn('BuildRequest.isDlcFile(child)', scan)
+        self.assertIn('getCanonicalPath()', scan)
+        self.assertIn('Add ', scan)
+
+    def test_folder_picker_is_routed_to_current_game(self):
+        s = (JAVA / 'ui/LibrarySettings.java').read_text()
+        self.assertIn('REQ_SHEET_DLC_FOLDER = 74', s)
+        self.assertIn('GameSheet.current.pickedDlcFolder(new File(folder))', s)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -70,7 +70,9 @@ class LaNoireVFPTests(unittest.TestCase):
         self.assertEqual(len(got[0][3]), 0x80)
 
     def test_reads_vfp_member_from_wad(self):
-        got = MODULE.noire_wad_shaders(make_wad(make_vfp()), "/fixture/out.wad.nx")
+        members = list(MODULE.wad_members(io.BytesIO(make_wad(make_vfp())), "/fixture/out.wad.nx"))
+        self.assertEqual([name for name, _ in members], ["out/graphicsdata/programs.vfp.nx"])
+        got = MODULE.noire_vfp_shaders(members[0][1], "/fixture/out.wad.nx/" + members[0][0])
         self.assertEqual(len(got), 2)
         self.assertEqual([x[1] for x in got], ["vs", "ps"])
 

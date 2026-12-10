@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from scripts.la_noire_big_nx_data_region_fingerprint import (
-    FingerprintError, MemberSpec, inspect_regions,
+    MAX_TOTAL_READ, MAX_WINDOW, FingerprintError, MemberSpec, inspect_regions,
 )
 
 

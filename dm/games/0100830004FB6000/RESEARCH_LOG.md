@@ -4061,3 +4061,48 @@ Interpretation:
 Inspect the complete packed extents for these exact five candidates using the existing bounded full-member inspector, with a per-member cap of 53,280 bytes and total cap 66,576 bytes (sum of the five packed sizes). The tool will report exact full-member hashes and all occurrences of `sges`, `trM#`, `ptM#`, `ATB`, `SGES`, `TAG0`, `SDKV`, `DATA` and known binary markers. This is a raw read/copy only: no decompression or extraction. Use a fresh output directory and confirm archive/sidecar hashes before running. If the complete payloads still do not establish SGES framing, pivot from the unsupported SGES hypothesis to validating the TRM/PTM data-region grammar rather than guessing a codec.
 
 PR20 remains open/draft/unmerged. Keep original archives, sidecars, known-good game profiles and main APK unchanged.
+
+
+## §163 — Full-member validation: five additional props/vehicle candidates (2026-12-10)
+
+User ran the existing bounded full packed-member inspector on the five exact candidates discovered in §162. Source identity checks passed and matched the established props archive/sidecar pair:
+- Archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`
+- Archive bytes: 490,363,732; outer records: 5,606.
+- Selected indices: 3249, 4086, 5519, 5591, 5604.
+- Full packed bytes read: 66,576 / 66,576 aggregate cap; maximum per-member cap 53,280.
+- Mode: `READ_ONLY_FULL_PACKED_MEMBER_RAW_INSPECTION_NO_DECOMPRESSION_NO_EXTRACTION`.
+- Report and copied raw payloads: user's local `$HOME/props-full-member-analysis-02/full-member-report.json` and sibling `member-*.packed.bin` files.
+
+| Index | Archive offset | Packed | Raw field | Full-member SHA-256 |
+|---:|---:|---:|---:|---|
+| 3249 | 327,354,640 | 53,280 | 165,376 | `549c50ba6f50ddc4016be4571ece4186544325bea47e001aa696290ca152003e` |
+| 4086 | 385,187,840 | 1,632 | 21,504 | `e1250502b510094bde87bd7b8739163719e8202b4a65a12717920bcc40067f43` |
+| 5519 | 484,173,408 | 4,688 | 54,272 | `51d283e7775dc95c7a2a5c4a377919dfd6b4c075a57d2aaa23a57555beda8e3d` |
+| 5591 | 489,603,072 | 3,504 | 12,288 | `d003a4a0ad0823391c070eb772598514c1443132d4cdba5433266ae5a176011c` |
+| 5604 | 490,086,400 | 3,472 | 8,192 | `3bbc1b1f51cc655c4de39f933bea25de356ac7165522d169a7b40d1205546a5d` |
+
+### Marker inventory
+- All five complete members begin with `trM#` at relative offset 0.
+- All five contain `ptM#` markers. Indices 3249: 416, 51,648, 51,696, 51,856; 4086: 272, 320, 576; 5519: 272, 3,344, 3,392, 3,552; 5591 and 5604: 272, 2,160, 2,208, 2,368.
+- Indices 3249, 5519, 5591 and 5604 contain `TAG0`, `SDKV`, `DATA` at 596/604/620 or 452/460/476 respectively.
+- Index 4086 did not report `TAG0`, `SDKV` or `DATA` in this full-member scan.
+- No `sges` or `SGES` marker occurred anywhere in the five complete packed members. The existing inspector's marker set included both lowercase and uppercase SGES, and scanned all bytes in each packed extent.
+- Known binary marker candidates in `KNOWN` also include `GLSLC`, SPIR-V magic and Zstandard magic; none is listed in the returned hits for these members.
+
+### Structural evidence and limitations
+All five complete members use `trM#` v1 with the repeated 24-byte header shape; all have zero at relative offset 0x14 (the header's entry_count field under the already established TRM v1 interpretation). Values 6 or 7 appear at relative offset 0x18 immediately after the header, not in the TRM header entry_count. Several aligned little-endian words and `ptM#` offsets recur across members. This supports a repeatable TRM/PTM structured payload family with nested/embedded PTM-like regions and a recurring tagged data region in four members.
+
+Do not assign semantics yet to values such as `874599919`, `962647487`, `2381493261`, `4056466362`, `4202309806`, following u32 words, `raw_size`, or the `TAG0`/`SDKV`/`DATA` records. No SGES framing was found in these five complete extents, so the LANExtractor SGES/raw-DEFLATE lead is not applicable to this exact candidate cohort. This does not prove SGES is absent from other archives or every member family.
+
+No decompression, extraction, or source archive/sidecar mutation occurred. This cohort is complete; do not repeat indices 3249, 4086, 5519, 5591, 5604 or the prior cohorts in §§149–162.
+
+### Next experiment — derive the TRM/PTM region grammar
+Pivot from SGES for this props cohort. Add a standalone read-only structure survey (new script + synthetic tests; do not modify current validators) that accepts exact member sample files and:
+1. verifies `trM#` v1 header and reports all u32 LE words with relative offsets;
+2. enumerates every `ptM#` occurrence, reads candidate 24-byte headers at those offsets, and validates each candidate header's `ptM#` magic/version and declared bounds against the complete packed member;
+3. detects `TAG0`, `SDKV`, and `DATA` with surrounding bounded byte context and reports their exact offsets without asserting meaning;
+4. compares candidate PTM header fields and parent/child extents across the five-member cohort and previously preserved samples;
+5. refuses overlaps/out-of-range extents and never follows unvalidated offsets; no extraction/decompression.
+
+Test with malformed/overlapping/out-of-bounds synthetic fixtures first. Preserve source archives and all old reports. PR20 remains open/draft/unmerged, and the APK/profile guardrails remain unchanged.

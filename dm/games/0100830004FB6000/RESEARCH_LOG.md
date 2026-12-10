@@ -4186,3 +4186,22 @@ This confirms sidecar identity and path-to-offset metadata only. It does **not**
 Inspect existing populated-specific framing/index code and evidence for an independent size source for these two parent/member records. Keep the props 0x14 table formula separate; it is not validated for populated.bd. If no independent size source exists, continue only bounded fixed-window surveys and explicitly label them as windows. Preserve both sidecar copies and the original archive unchanged.
 
 PR20 remains open/draft/unmerged. No decoder, extraction, or decompression is claimed.
+
+
+## §174 — populated.bd framing-source code audit and safe next probe (2026-12-10)
+
+A read-only repository audit was performed after §173. The current branch contains the following relevant readers:
+
+- `scripts/la_noire_big_nx_full_member_inspect.py` and `scripts/la_noire_big_nx_community_reader.py` both derive `packed_size` from the candidate 0x14-byte footer table and explicitly validate that candidate against the sidecar. Their table formula is not valid for `populated.bd.big.nx`; they are not an independent size source for this archive.
+- `scripts/la_noire_big_nx_table_validate.py` documents the same limitation and records the populated archive's rejected candidate table bounds. Do not reuse it.
+- `scripts/la_noire_big_nx_family_prefix_sample.py` is intentionally capped at 0x100 bytes and never infers lengths.
+- `scripts/la_noire_big_nx_member_sample.py` is the available populated.bd-specific safe raw-window sampler. It accepts a 1-based sidecar line and caller-selected byte count (up to 0x100000), verifies the 7,722-row sidecar census and archive bounds, and labels output as a bounded prefix sample rather than a complete member.
+- `scripts/la_noire_big_nx_parent_member_probe.py` checks exact parent-path equality only. It cannot find a physical parent offset unless the parent path itself occurs as a sidecar member row; prior audits did not establish that for these parent paths.
+
+### Finding
+No independent, validated packed-size or member-end source for the §173 graphics PVScell/scenecell rows is currently identified in the repository. The only code path that emits packed sizes relies on the rejected candidate footer formula. Therefore a full-member inspection remains unsafe and is blocked. The sidecar's next offset is not an approved substitute.
+
+### Next bounded experiment (user device required)
+Use the populated-specific member sampler to capture exactly 0x2000 bytes at each confirmed row, into two new output files. This is a fixed raw window, not a complete member read; it does not follow PTM offsets or decompress. Confirm archive and sidecar hashes before running, and use fresh output paths. Inspect the two windows for PTM header/cursor consistency and whether any independently checkable local framing fields emerge. A candidate pointer or size-looking value remains descriptive until validated against multiple independent samples and bounds.
+
+Suggested commands are provided in the current handoff response. Preserve the archive, both sidecar copies, and all prior reports. PR20 remains open/draft/unmerged; no decoder or extraction is claimed.

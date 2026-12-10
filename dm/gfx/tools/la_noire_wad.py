@@ -27,8 +27,12 @@ def _read_exact(stream, size, label):
     return data
 
 
-def wad_members(stream, label="WAD"):
-    """Yield (member_path, member_bytes), validating all metadata first."""
+def wad_members(stream, label="WAD", on_member=None):
+    """Yield (member_path, member_bytes), validating metadata first.
+
+    Optional on_member(index, entry_id, offset, size, name, data) is a
+    read-only diagnostic hook; it does not change the yielded API.
+    """
     file_size = stream.seek(0, 2)
     stream.seek(0)
     if file_size < 8:
@@ -105,6 +109,9 @@ def wad_members(stream, label="WAD"):
     if len(set(names)) != len(names):
         raise WADFormatError(f"{label}: duplicate member paths")
 
-    for name, (_, offset, size) in zip(names, records):
+    for index, (name, (entry_id, offset, size)) in enumerate(zip(names, records)):
         stream.seek(offset)
-        yield name, _read_exact(stream, size, f"{label} member {name!r}")
+        data = _read_exact(stream, size, f"{label} member {name!r}")
+        if on_member is not None:
+            on_member(index, entry_id, offset, size, name, data)
+        yield name, data

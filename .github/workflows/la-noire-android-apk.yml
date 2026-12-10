@@ -168,6 +168,13 @@ jobs:
             sleep $((attempt * 20))
           done
           echo "::warning::Maven Central is still throttling requests; continuing to Gradle."
+      - name: Verify Maven Central mirror availability
+        shell: bash
+        run: |
+          URL=https://maven-central.storage-download.googleapis.com/maven2/com/google/errorprone/error_prone_annotations/2.3.1/error_prone_annotations-2.3.1.pom
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 "$URL" --output /dev/null
+          echo "Google-hosted Maven Central mirror is reachable."
+
       - name: Build L.A. Noire experimental APK
         working-directory: android/app
         run: |

@@ -10,6 +10,8 @@ SPEC = importlib.util.spec_from_file_location("la_noire_shader_split_test", SCRI
 MODULE = importlib.util.module_from_spec(SPEC)
 # Import is intentionally isolated from the real profile and filesystem inputs.
 sys.modules[SPEC.name] = MODULE
+import os
+os.environ.setdefault("DM_GAME", "0100830004FB6000")
 
 # shader_split imports the profile and platform helpers at module import time;
 # tests execute in the repository's normal test environment with a fixed profile.

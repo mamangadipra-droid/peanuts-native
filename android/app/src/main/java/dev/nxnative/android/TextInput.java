@@ -10,6 +10,7 @@ import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
@@ -37,6 +38,7 @@ final class TextInput {
         String result;         // the confirmed text; null = cancelled
         boolean done;
         AlertDialog dialog;
+        EditText field;       // the active editor, retained so the IME can be closed before returning control to the game
 
         Request(String title, String sub, String guide, String initial, int max, int min) {
             this.title = title; this.sub = sub; this.guide = guide; this.initial = initial; this.max = max; this.min = min;
@@ -64,7 +66,21 @@ final class TextInput {
         return r.result == null ? null : r.result.getBytes(StandardCharsets.UTF_8);
     }
 
+    private static void hideIme(EditText field) {
+        if (field == null) return;
+        InputMethodManager imm = (InputMethodManager) field.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if (imm != null && field.getWindowToken() != null) imm.hideSoftInputFromWindow(field.getWindowToken(), InputMethodManager.HIDE_NOT_ALWAYS);
+        field.clearFocus();
+    }
+
     private static void finish(Request r, String result) {   // UI thread
+        // Dismissing an AlertDialog does not reliably dismiss every third-party IME on every Android skin.
+        // Hide it explicitly before the game resumes, otherwise the keyboard can remain above the game and eat its touches.
+        if (r.field != null) {
+            if (result != null) r.typed = r.field.getText().toString();
+            hideIme(r.field);
+            r.field = null;
+        }
         if (r.dialog != null) { r.dialog.setOnDismissListener(null); r.dialog.dismiss(); r.dialog = null; }
         synchronized (TextInput.class) { if (pending == r) pending = null; }
         synchronized (r) { r.result = result; r.done = true; r.notifyAll(); }
@@ -85,7 +101,9 @@ final class TextInput {
         synchronized (TextInput.class) { r = pending; }
         if (r == null) return;
         if (r.dialog != null) {
-            r.typed = ((EditText) r.dialog.findViewById(android.R.id.edit)).getText().toString();
+            if (r.field != null) r.typed = r.field.getText().toString();
+            hideIme(r.field);
+            r.field = null;
             r.dialog.setOnDismissListener(null);
             r.dialog.dismiss();
             r.dialog = null;
@@ -106,6 +124,7 @@ final class TextInput {
         int min = r.max > 0 ? Math.min(r.min, r.max) : r.min;
 
         EditText field = new EditText(a);
+        r.field = field;
         field.setId(android.R.id.edit);
         field.setSingleLine(true);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -135,7 +154,15 @@ final class TextInput {
         d.setOnShowListener(x -> {
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> confirm.run());
             d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(chars(field.getText()) >= min);
+            field.setFocusableInTouchMode(true);
             field.requestFocus();
+            // Ask for the Android keyboard after the dialog is attached to a window. This is more reliable
+            // than SOFT_INPUT_STATE_ALWAYS_VISIBLE alone on some OEM IMEs in landscape game activities.
+            field.post(() -> {
+                if (r.dialog != d || r.done || !field.isAttachedToWindow()) return;
+                InputMethodManager imm = (InputMethodManager) a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(field, InputMethodManager.SHOW_IMPLICIT);
+            });
         });
         field.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int st, int c, int n) {}

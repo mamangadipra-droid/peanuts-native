@@ -5,6 +5,7 @@ on:
     paths:
       - "dm/host/hle_glslc.c"
       - "dm/peanuts/import/**"
+      - "dm/gfx/tools/**"
       - "dm/tools/tests/**"
       - "scripts/la_noire_*.py"
       - "android/host/**"

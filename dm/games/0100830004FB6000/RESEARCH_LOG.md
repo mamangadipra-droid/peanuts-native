@@ -4106,3 +4106,12 @@ Pivot from SGES for this props cohort. Add a standalone read-only structure surv
 5. refuses overlaps/out-of-range extents and never follows unvalidated offsets; no extraction/decompression.
 
 Test with malformed/overlapping/out-of-bounds synthetic fixtures first. Preserve source archives and all old reports. PR20 remains open/draft/unmerged, and the APK/profile guardrails remain unchanged.
+
+
+## §164 — PTM survey test exposed incomplete-window classification edge case (2026-12-10)
+
+User validated the new `scripts/la_noire_big_nx_trm_ptm_region_survey.py` with `py_compile` and ran its six synthetic tests. Five passed; `test_reports_incomplete_when_main_pointer_exceeds_window` failed because the existing PTM validator reports `main offset out of bounds`, while the survey's classification logic initially recognized only messages containing `outside`, `crosses`, or `partial block footer`. The PTM parser correctly rejected a main pointer beyond the supplied fixed window; only the survey's status classification was wrong.
+
+Fix committed in `0cfcc8280d83640e9ab3e0a7515381d47b337131`: classify `out of bounds` in the validator error as `INCOMPLETE_WINDOW`, preserving the PTM validator and all pointer/bounds checks unchanged. This is a status-label correction only; it does not make an out-of-window PTM candidate valid.
+
+Required next check: user must pull the new commit, run `py_compile`, and rerun the same six-test module. Do not analyze the real saved samples until all 6/6 pass. After passing, run the survey only against the five already preserved packed samples from `$HOME/props-full-member-analysis-02/` with a fresh report path. This test-failure root cause and exact fix are recorded here to avoid repeating the diagnosis. Existing archive, sidecar, samples, and prior reports remain untouched.

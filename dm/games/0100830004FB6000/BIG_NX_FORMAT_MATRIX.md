@@ -57,3 +57,14 @@ Unknown framing remains unsupported. Do not decompress arbitrary member bytes or
 ## Raw-layout comparator milestone (2026-12-10)
 
 Added \`scripts/la_noire_big_nx_trm_ptm_raw_layout_compare.py\` as a read-only evidence collector. It reports actual TRM v1 record bytes and PTM header-like bytes plus tag context, with strict file and aggregate caps. It does not use the external LANExtractor offset-resolution rule, follow pointers, infer payload boundaries, or decode codecs. Its tests and real-sample results remain pending Termux verification. Do not treat this tool as an extractor.
+
+## Populated.bd family prefix evidence (2026-12-10)
+
+| Candidate family | Observed prefix | Current interpretation |
+|---|---|---|
+| `graphics_pvscell` | `ptM#` v7; main offset 0x620 in one 0x100-byte window | PTM cursor family candidate |
+| `scenecell` | `ptM#` v7; main offset 0x1110 in one 0x100-byte window | PTM cursor family candidate |
+| `physics` | `03 c5 51 f1` followed by `TAG0`/`SDKV`/`DATA` | Separate physics/Havok candidate family |
+| `gridtextures` | no recognized marker in 0x100-byte prefix | unresolved; byte trend alone is not an index/codec proof |
+
+Only bounded prefixes were examined. No packed sizes or full member boundaries were validated by this survey. The `populated.bd.big.nx` candidate outer-table formula remains unresolved; do not treat these offsets as extractable extents or pass them to full-member extraction tools until packed sizes are grounded independently.

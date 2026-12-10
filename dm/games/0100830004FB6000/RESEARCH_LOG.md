@@ -3880,3 +3880,24 @@ Interpretation: marker and version evidence now spans at least two distinct prop
 Next gate: run the bounded TRM v1 inspector on one cross-family member (start with idx 2639, path `intermediate/chunks/props/print_graphics/pictures/pf_01_l_95x65_bf_04_dyn.normal_lod.chunk.nx`, archive offset 268,062,656, packed_size 6,192), then compare table entry counts and validated ranges against the three previously inspected abandoned-vehicle members. Keep decoder development blocked until at least one structurally valid non-empty table or a convincing cross-family empty-table rule is demonstrated.
 
 Safety: source archive, sidecar, prior samples, and JSON report remain untouched. No deletion, overwrite, decompression, or extraction was performed.
+
+## §156 — Cross-family TRM v1 structural inspection, idx 2639 (2026-12-10)
+
+User ran the existing bounded, read-only TRM v1 inspector on the first `print_graphics` member selected by the cross-family prefix scan:
+- index: 2639
+- path: `intermediate/chunks/props/print_graphics/pictures/pf_01_l_95x65_bf_04_dyn.normal_lod.chunk.nx`
+- archive offset: 268,062,656
+- packed size / bytes read: 6,192
+- archive size: 490,363,732
+- archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- member SHA-256: `3e90cfa0e678cd5e6c9109601c47ecc70f9ad3c605b559f589940abcb8ba3df0`
+- parsed manifest: magic `trM#`, version 1, size1 6,192, size2 194,560, padding 0, entry_count 0, entries_table_end 24, member_size 6,192.
+- mode: `READ_ONLY_EMBEDDED_TRM_V1_STRUCTURE_VALIDATION_NO_EXTRACTION_NO_DECOMPRESSION`.
+- The user reports `py_compile` succeeded and all 8 tests in `dm.tools.tests.test_la_noire_big_nx_trm_v1_inspect` passed before inspecting the real member.
+- Report created at `$HOME/props-trm-idx2639-inspect-01.json`; it did not overwrite a prior report.
+
+Interpretation: idx 2639 is accepted by the current TRM v1 validator and has an empty entry table. Together with the three previously inspected `location_01_abandoned_vehicle` members, this yields four real members across two path families with the same 0-entry header shape. This is cross-family structural evidence, but not evidence of payload decompression, nested extraction, or verified meaning of size2/raw_size. The current validator's checks do not independently establish the complete vendor grammar for all TRM members.
+
+Next: sample a different selected `vehicle_accessories` member (e.g. idx 3226: offset 324,166,928; packed size 2,272) with the same bounded inspector and unique report path. The purpose is to determine whether the empty-table pattern persists in a third family before deciding whether the TRM parser is a header wrapper for leaf payloads or whether another member grammar applies. Continue to prohibit unvalidated decompression/extraction.
+
+Safety: original archive, sidecar, earlier sample directories, earlier report, and this report remain intact. No deletions, cleanups, overwrites, or source changes were performed.

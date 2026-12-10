@@ -34,7 +34,7 @@ def wad_members(stream, label="WAD"):
     if file_size < 8:
         raise WADFormatError(f"{label}: shorter than the 8-byte header")
     header = _read_exact(stream, 8, f"{label} header")
-    if header[:4] != b"WAD\\x01":
+    if header[:4] != b"WAD\x01":
         raise WADFormatError(f"{label}: unsupported WAD magic {header[:4]!r}")
     count = struct.unpack_from("<I", header, 4)[0]
     table_start = 8

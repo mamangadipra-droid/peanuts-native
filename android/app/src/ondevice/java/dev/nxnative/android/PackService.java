@@ -1877,6 +1877,18 @@ public final class PackService extends Service {
         main.post(() -> publish(j, force));
     }
 
+    /** Reads a fixed-width printable ASCII field from a shader-library header for diagnostics. */
+    private static String headerText(byte[] header, int offset, int length) {
+        if (header == null || offset < 0 || length < 0 || offset > header.length - length) {
+            return "<out-of-bounds>";
+        }
+        for (int i = offset; i < offset + length; i++) {
+            int value = header[i] & 0xff;
+            if (value < 0x20 || value > 0x7e) return "<non-ascii>";
+        }
+        return new String(header, offset, length, StandardCharsets.US_ASCII);
+    }
+
     private void publish(Job j, boolean force) {
         if (j == null || j == checkJob) return;   // PEANUTS: never the full check's done job (checkKept): a build waiting for its own job would read "done"
         long now = SystemClock.elapsedRealtime();

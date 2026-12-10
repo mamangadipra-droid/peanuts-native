@@ -4303,58 +4303,6 @@ def noire_vfp_shaders(d, label):
     return out
 
 
-def noire_wad_shaders(d, label):
-    """Parse WAD v1 and its separate VFP shader members with exact bounds."""
-    if len(d) < 8 or d[:4] != b'WAD\x01':
-        red(f'{label}: invalid WAD header')
-    count, = field(d, '<I', 4, label)
-    if not count or count > (len(d) - 8) // 12:
-        red(f'{label}: invalid WAD member count {count}')
-    directory = span(d, 8, 12 * count, f'{label} directory')
-    data_start = 8 + len(directory)
-    entries = list(struct.iter_unpack('<III', directory))
-    data_end = max((off + size for _, off, size in entries), default=data_start)
-    if not data_start <= data_end <= len(d):
-        red(f'{label}: WAD data region outside archive')
-    names_at = data_end
-    names = []
-    for index in range(count):
-        name_len, = field(d, '<H', names_at, f'{label} member {index} name length')
-        names_at += 2
-        raw_name = span(d, names_at, name_len, f'{label} member {index} name')
-        names_at += name_len
-        try:
-            name = raw_name.decode('utf-8')
-        except UnicodeDecodeError:
-            red(f'{label}: member {index} name is not UTF-8')
-        if not name or any(ch in name for ch in '\t\r\n\x00'):
-            red(f'{label}: invalid member name at index {index}')
-        names.append(name)
-    ranges = []
-    for index, ((entry_id, off, size), name) in enumerate(zip(entries, names)):
-        if off < data_start or off > data_end or size > data_end - off:
-            red(f'{label}: WAD member {index} range outside data region')
-        if name.lower().endswith('/programs.vfp.nx') or name.lower() == 'programs.vfp.nx':
-            ranges.append((off, off + size, index, name, entry_id))
-    ordered = sorted(ranges)
-    prior_end = data_start
-    for off, end, index, name, _entry_id in ordered:
-        if off < prior_end:
-            red(f'{label}: overlapping VFP member {name}')
-        prior_end = end
-    out = []
-    for off, end, index, name, entry_id in ordered:
-        member = span(d, off, end - off, f'{label}/{name}')
-        print(f'la-noire WAD member: index={index} id={entry_id:#x} path={name} '
-              f'offset={off:#x} size={end-off:#x} sha256={hashlib.sha256(member).hexdigest()}', flush=True)
-        shaders = noire_vfp_shaders(member, f'{label}/{name}')
-        out.extend(shaders)
-        print(f'la-noire WAD VFP scan: records={len(shaders)} unique_keys={len(uniq_keys(shaders))}',
-              flush=True)
-    if not out:
-        red(f'{label}: no programs.vfp.nx shader records found')
-    return out
-
 def scan_file_in(args):
     path, rel = args[:2]
     stem, ext = os.path.splitext(path)

@@ -4029,3 +4029,35 @@ Tooling/PR hygiene:
 - Keep PR20 open/draft/unmerged until the SGES path or alternative payload grammar has reproducible validation.
 - Keep the known props pair hashes in the command preflight; require a fresh report destination and explicit byte caps for each run.
 - This section is the handoff checkpoint so subsequent work resumes here instead of repeating the completed sample sets.
+
+
+## §162 — Targeted props candidate scan: model/vehicle/character paths (2026-12-10)
+
+User ran `scripts/la_noire_big_nx_member_prefix_scan.py` after fast-forwarding branch head `f6621131`. Both source identities matched the validated props pair:
+- Archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`
+- Archive bytes: 490,363,732; sidecar/manifest rows: 5,606.
+- Scan mode: read-only member-start prefix scan; 5 candidates matched; 64 bytes each; total bytes read 320/1,024 cap; no extraction/decompression.
+- Report: user's local `$HOME/props-sges-candidate-scan-01.json`.
+
+Exact results:
+| Index | Archive offset | Packed | Raw field | Path | Prefix marker |
+|---:|---:|---:|---:|---|---|
+| 3249 | 327,354,640 | 53,280 | 165,376 | `props/vehicle_showroom/vehicle_showroom_curtain.normal_lod.chunk.nx` | `trM#` at 0 |
+| 4086 | 385,187,840 | 1,632 | 21,504 | `props/clues/AT002/vehicle_registration.normal_lod.chunk.nx` | `trM#` at 0 |
+| 5519 | 484,173,408 | 4,688 | 54,272 | `props/vehicles/tool_box_02.normal_lod.chunk.nx` | `trM#` at 0 |
+| 5591 | 489,603,072 | 3,504 | 12,288 | `props/vehicles/wrench_car.normal_lod.chunk.nx` | `trM#` at 0 |
+| 5604 | 490,086,400 | 3,472 | 8,192 | `props/vehicles/tyre_iron.normal_lod.chunk.nx` | `trM#` at 0 |
+
+Filter used `model,vehicle,character`; excluded `abandoned_vehicle,vehicle_accessories`; max 16 candidates. Actual match count was 5. No `sges`, `ptM#`, `ATB`, or `SGES` marker appeared in any sampled 64-byte prefix; only `trM#` at offset 0 was reported.
+
+Interpretation:
+- The scan adds five more `trM#`-prefixed members in additional props paths, including vehicle_showroom, clues/AT002 and vehicles.
+- Absence of SGES in a 64-byte prefix is not evidence of absence deeper in the packed member. Do not claim SGES absent from these complete members.
+- These 5 candidates have not yet undergone full-member structural validation. Do not assume the packed/raw table fields have established decompressed-size semantics.
+- This scan is distinct from previously logged indices 0–3, 2167/2639/3226 fingerprint/inspection samples, and full-member indices 1–3; preserve all reports and avoid rerunning the same candidate cohort.
+
+### Next experiment
+Inspect the complete packed extents for these exact five candidates using the existing bounded full-member inspector, with a per-member cap of 53,280 bytes and total cap 66,576 bytes (sum of the five packed sizes). The tool will report exact full-member hashes and all occurrences of `sges`, `trM#`, `ptM#`, `ATB`, `SGES`, `TAG0`, `SDKV`, `DATA` and known binary markers. This is a raw read/copy only: no decompression or extraction. Use a fresh output directory and confirm archive/sidecar hashes before running. If the complete payloads still do not establish SGES framing, pivot from the unsupported SGES hypothesis to validating the TRM/PTM data-region grammar rather than guessing a codec.
+
+PR20 remains open/draft/unmerged. Keep original archives, sidecars, known-good game profiles and main APK unchanged.

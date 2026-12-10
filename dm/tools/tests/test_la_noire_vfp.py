@@ -22,6 +22,7 @@ SPEC.loader.exec_module(MODULE)
 def fake_shader(st="vs"):
     """Small structurally valid control/code pair for VFP array framing tests."""
     ctl = bytearray(0x760)
+    ctl[:4] = bytes.fromhex("34127698")
     struct.pack_into("<I", ctl, 0x20, len(ctl))
     code = bytearray(0x80)
     # A graphics code header with SPH stage 1=vertex / 5=pixel.

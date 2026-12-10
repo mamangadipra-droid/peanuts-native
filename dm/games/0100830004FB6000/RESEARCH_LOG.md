@@ -4147,3 +4147,20 @@ Archive/sidecar were present and the family-prefix tool parsed 7,722 rows succes
 Use the exact manifest rows for graphics_pvscell at `0x10162f510` and scenecell at `0x1143da9f0` to recover packed sizes from an independently validated source table/manifest. First verify whether the existing sidecar/outer-table formula maps these rows; the `populated.bd.big.nx` candidate table formula remains unresolved, so do not pass these samples to full-member inspection unless packed sizes and bounds are independently grounded. If no validated packed-size source exists, only use bounded windows and label them windows, not complete members.
 
 Do not attempt extraction/decompression. Additive work only; preserve original files and PR20 draft status.
+
+## §172 — populated.bd metadata recheck and sidecar lookup correction (2026-12-10)
+
+User reran `scripts/la_noire_archive_metadata.py` against the original L.A. Noire RomFS and confirmed:
+- `populated.bd.big.nx`: 8,472,138,912 bytes.
+- Header begins `70744d2307000000c0050000a0010200...`.
+- Trailer observation: `0x11a50` (72,272); explicitly not interpreted as a validated outer-table format.
+- `populated.bd.big.nx.offsets.txt`: 1,068,058 bytes; metadata tool printed the first 128 bytes and found the sidecar.
+- User then ran `grep -E '10162f510|1143da9f0' "$SIDECAR"` and got no matches.
+
+Interpretation: the empty grep is not evidence that either previously sampled member is missing. The grep searched hexadecimal archive offsets as literal text in a path-oriented sidecar. The earlier family-prefix report recorded those offsets from parsed rows; it did not establish that their hex strings appear verbatim in the sidecar. Use exact indexed member paths (or inspect sidecar lines using the known line/index mapping) to recover the rows. Do not use the previous props outer-table formula or infer packed lengths from these offsets.
+
+Previously observed candidates remain prefix-only:
+- sidecar index 3968 / line 3969: `intermediate/chunks/populated/graphics2/001d/ffeb/1febf01d.graphics.pvscell.chunk.nx`, offset `0x10162f510`, PTM v7 candidate, main offset `0x620`.
+- sidecar index 4245 / line 4246: `intermediate/chunks/populated/scenecell/482a9ec8004100d9.chunk.nx`, offset `0x1143da9f0`, PTM v7 candidate, main offset `0x1110`.
+
+Next step: confirm exact sidecar rows by path and print the two indexed lines, then determine a validated member-length source before any full-member read. No decompression, extraction, or archive mutation was performed. Preserve the archive and sidecar. PR20 remains open/draft/unmerged.

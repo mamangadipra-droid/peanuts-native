@@ -462,12 +462,12 @@ android {
         buildConfigField 'boolean', 'NX_LIVE', "$nxLive"
         buildConfigField 'boolean', 'NX_RELEASE', "$nxRelease"   // PEANUTS: the Peanuts Native release (adb control is off by default in it, as in a play build: Prefs.adbControl)
         // The shader library the host loads: <pack>/shaders/v-<DMSH_VK_CHAIN>/dmsh_vk.lib (vka_shader.c); the launcher checks a pack has it before starting the game
-        buildConfigField 'String', 'NX_DMSH_CHAIN', "\\"\${nxDmshChainVersion}\\""
-        buildConfigField 'String', 'NX_DMSH_VK_CHAIN', "\\"\${nxDmshVkChainVersion}\\""
+        buildConfigField 'String', 'NX_DMSH_CHAIN', "\"\${nxDmshChainVersion}\""
+        buildConfigField 'String', 'NX_DMSH_VK_CHAIN', "\"\${nxDmshVkChainVersion}\""
         // Its ABI: a library of another version with it plays while the shader update makes this version's (ShaderLibs.playable, as vka_shader.c lib_load)
-        buildConfigField 'String', 'NX_DMSH_VK_ABI', "\\"\${nxDmshVkAbi}\\""
+        buildConfigField 'String', 'NX_DMSH_VK_ABI', "\"\${nxDmshVkAbi}\""
         // and the older ABIs its host also plays (dm/gfx/vk_android/vka_abi_compat.h DMSH_VK_ABI_COMPAT, space-separated), only while that table is for this ABI (VKA_ABI_COMPAT_FOR)
-        buildConfigField 'String', 'NX_DMSH_VK_ABI_COMPAT', "\\"\${defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'VKA_ABI_COMPAT_FOR') == nxDmshVkAbi ? defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'DMSH_VK_ABI_COMPAT') : ''}\\""
+        buildConfigField 'String', 'NX_DMSH_VK_ABI_COMPAT', "\"\${defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'VKA_ABI_COMPAT_FOR') == nxDmshVkAbi ? defineOf('dm/gfx/vk_android/vka_abi_compat.h', 'DMSH_VK_ABI_COMPAT') : ''}\""
         buildConfigField 'String', 'NX_PACK_ENGINE', "\"$nxPackEngine\""
         // The DM_ switches some part of this build reads (docs/env_switches.tsv, which dm/tools/env_switches.py keeps current), space-separated: a user line naming
         // another DM_ variable gets a [RED] line in the game's log (Readiness.unknownSwitches; GitHub #40 had DM_VK_PS0_ASYNC, a zero for the O)

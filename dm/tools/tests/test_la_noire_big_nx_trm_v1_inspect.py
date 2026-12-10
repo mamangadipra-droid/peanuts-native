@@ -9,7 +9,6 @@ from scripts.la_noire_big_nx_trm_v1_inspect import TRMError, inspect_member, par
 
 def make_trm(entries=(), *, size1=0x40, size2=0x40):
     count = len(entries)
-    # Put payload storage at the first aligned boundary after the entry table.
     table_end = 0x18 + count * 0x0C
     payload_start = (table_end + 0x0F) & ~0x0F
     data = bytearray(payload_start + 0x80)
@@ -18,11 +17,8 @@ def make_trm(entries=(), *, size1=0x40, size2=0x40):
     for index, (name_hash, payload, stored_offset) in enumerate(entries):
         struct.pack_into("<III", data, 0x18 + index * 0x0C,
                          name_hash, len(payload), stored_offset)
-        # Tests pass an explicit resolved write position separately where needed.
-        if stored_offset % 0x10 == 0:
-            resolved = stored_offset
-        else:
-            resolved = (size1 + stored_offset) & ~0x0F
+        resolved = (stored_offset if stored_offset % 0x10 == 0
+                    else (size1 + stored_offset) & ~0x0F)
         if resolved + len(payload) > len(data):
             data.extend(b"\x00" * (resolved + len(payload) - len(data)))
         data[resolved:resolved + len(payload)] = payload
@@ -37,7 +33,6 @@ class TRMV1InspectTests(unittest.TestCase):
         self.assertEqual(manifest.entries[0].end_offset, 0x44)
 
     def test_valid_relative_entry_aligns_down(self):
-        # With size1=0x80 and stored offset=0x13, resolve to 0x90.
         manifest = parse_trm_v1(make_trm([(0x5678, b"DATA", 0x13)], size1=0x80))
         self.assertEqual(manifest.entries[0].resolved_offset, 0x90)
 
@@ -62,10 +57,10 @@ class TRMV1InspectTests(unittest.TestCase):
     def test_rejects_overlapping_entries_and_table_intersection(self):
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
-        # Aligned offset inside the header/table must be rejected; 0x18 is
-        # the first entry's own table position and therefore intersects it.
+        # 0x10 is 16-byte aligned and lies within the TRM header/table.
+        # Give it a length that reaches the entry table; the parser must reject.
         with self.assertRaises(TRMError):
-            parse_trm_v1(make_trm([(1, b"X", 0x18)]))
+            parse_trm_v1(make_trm([(1, b"\x00" * 0x10, 0x10)]))
 
     def test_member_reader_is_bounded_and_source_read_only(self):
         member = make_trm([(7, b"ABCD", 0x40)])

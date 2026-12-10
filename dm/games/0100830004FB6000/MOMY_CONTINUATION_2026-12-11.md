@@ -1,0 +1,43 @@
+# Momy continuation handoff — 2026-12-11
+
+This is the current continuation record for PR #20. It is intentionally additive and records verified source facts and next steps; it does not claim a decoder or runtime fix.
+
+## Non-negotiable release gates
+- L.A. Noire is **not successful / not proven**.
+- Keep PR #20 open, Draft, and unmerged. Do not change `main`, release claims, the main APK, Persona 5 Strikers, or known-good profiles.
+- Preserve source ROMFS/ExeFS, BIG.NX archive, sidecar, marker, uploaded split parts, checkpoints, backups, and previous reports. No destructive cleanup, reset, force push, or history rewrite.
+- Required success evidence: validated BIG.NX member grammar + nested chunkpack framing/codec; real shaders extracted with provenance and byte/hash/pair validation; on-device Prepare; launch/menu/gameplay; inspectable runtime GLSLC capture files.
+
+## Current GitHub source facts verified in this continuation
+- PR #20 head: `978e2c077cd6f5cd3f5541aa92dff1ad3f171b29`; branch `research/la-noire-android-hook-validation`.
+- Last head change adds `dm/tools/tests/test_la_noire_big_nx_index.py` to `.github/workflows/la-noire-android-hook.yml`.
+- Workflow run `48610293342` succeeded on parent commit `122f2de108473ff1207829490a1566be3a31fdf1`; its job verified map/package presence, ran packer/Gradle build, and uploaded the experimental APK. It proves build/signing/artifact upload only.
+- `protected-files` run `48610308710` is `startup_failure` with zero jobs; do not label it a source test failure or protected-path violation without job diagnostics.
+- Last source workflow has not yet been confirmed on current PR head via run listing. Run a fresh source/CI check after a real source change.
+
+## Shader blocker — independently confirmed
+- `shader_split.py` WAD path at lines around 4368–4385 opens `out.wad.nx` and correctly finds `out/graphicsdata/programs.vfp.nx`.
+- The VFP branch currently calls `glslc_shaders(data, label, need=False)`, then rewrites `#GLSLC@` to `#VFP@`. This is a format mismatch: device log reports exact WAD/member fingerprint but `records=0 unique_keys=0`.
+- Device log reports WAD SHA-256 `56582429c819e3f7a4976893e2d42dde4f42842cbfb4c6a014cd17a8ab6e847d`, 689 members; VFP member index 170, ID `0x1a09464a`, offset `0x7655c80`, size `0x176e2b4`, SHA-256 `25afef81125f7c0640e3d546e2763998a519f1fb78c7115fef32b731e74f230f`.
+- Prior evidence says the exact VFP yielded 4,480 structured records in an earlier desktop/manual parser and 4,480 map keys (3,561 pixel + 919 vertex), with package BIN bytes matching stage/control/code. However, this continuation could not find that parser in current branch source/history through file search. Do **not** invent a VFP record grammar.
+- Next shader work: locate the original parser/commit/reference implementation, document its grammar, port a pure bounded parser, and test exact offsets + stage + control bytes + code bytes + 4,480 unique keys. Keep the six ExeFS-main shaders separate; full gate remains 4,486. Never lower gate or create placeholder rows.
+
+## BIG.NX blocker — evidence scope
+- Target `populated.bd.big.nx` is observed as `ptM#` / version field 7; size 8,472,138,912 bytes. Prior archive SHA-256 reported as `659cc79b683aa42fd218728c54562093735436bb623da078e9cb89b31044b225`.
+- Supplied sidecar was previously reported as 1,068,058 bytes, 7,722 rows, 7,722 unique offsets, zero duplicates; SHA-256 `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`. Confirm exact archive/sidecar association before treating it as authoritative.
+- Sidecar family census: graphics_pvscell 3,760; physics 2,141; generic_chunk 1,821; gridtextures 349. Separate prior partial tail correlation: 3,613 rows map physics 2,141 + scenecell 1,472; 4,109 remain unexplained. These are correlations only.
+- Generic `trM#` 0x14 footer schema is rejected for this ptM# archive; `scripts/la_noire_big_nx_index.py` currently embodies this candidate footer schema and extracts RAW bytes from it. Do not use its parser/extractor as authoritative PTM decoder despite synthetic tests. Keep its applicability scoped to fixtures/other proven archive families.
+- Eight physics samples showed a candidate Havok TAG0 structure; it does not establish the enclosing PTM grammar or codec.
+- Sidecar parent/container strings do not establish physical container ranges. Do not treat next sidecar offset as member end.
+- No full PTM outer index, complete member boundaries, packed/raw semantics, chunkpack framing or codec is proven.
+
+## Next engineering work
+1. Search commit/tree history for the earlier VFP parser and/or desktop analysis script; the latest recursive tree search found only `dm/gfx/tools/la_noire_wad.py`, related tests, and BIG.NX scan tools, not a dedicated VFP parser file.
+2. Implement VFP parser only after source grammar located; keep a separate helper module and tests if possible. Test on the exact VFP fixture/hash or a verified extracted payload; verify every record key/stage/control/code against map and package BINs.
+3. For PTM, perform a metadata-only, read-only cohort census at the 7,722 sidecar offsets. Validate archive identity and sidecar exact association, then sample physics/scenecell/graphics_pvscell/gridtextures independently with deterministic training/holdout split. Report bounded byte windows and fingerprints; do not follow guessed pointers or decode guessed codecs.
+4. Establish physical starts/ends and non-overlap independently; only then add a read-only family-specific member parser with strict bounds/overflow/output caps and malformed/truncated/overlap tests.
+5. Keep source tests and APK build as separate CI jobs; do not rerun unchanged Prepare. Rebuild and ask user to test only after the 4,486-shader fail-closed gate is genuinely satisfied.
+6. After any change, inspect diff, run all affected tests, recheck branch head and PR state, and record exact run ID/commit/artifact.
+
+## Last action
+This handoff is being added as an additive documentation file to PR20's existing research branch. No production/source-code behavior is changed by this file.

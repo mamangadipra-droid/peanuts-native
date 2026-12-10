@@ -3969,3 +3969,21 @@ Do not repeat these operations or overwrite any report. Next useful step is to i
 
 Safety: source archives and sidecars remain read-only. Do not run eager-writing community unpackers, speculative decompression, broad extraction, or cleanup/delete/overwrite. PR20 remains open/draft/unmerged; main APK and Persona 5 Strikers remain untouched.
 
+## 160. User reconfirmed exact props archive/sidecar pair (2026-12-10)
+
+The user reran file-existence, canonical-path and SHA-256 checks from Termux. Both files exist and resolve under the same extracted ROMFS directory:
+
+- Archive: `$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx`
+- Canonical archive path: `/storage/emulated/0/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx`
+- Sidecar: `$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx.offsets.txt`
+- Canonical sidecar path: `/storage/emulated/0/Download/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx.offsets.txt`
+- Archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`
+
+The user command printed `ARCHIVE_AND_SIDECAR_FOUND`; both `readlink -f` results point to the expected shared-storage ROMFS final/nx directory. This confirms the earlier missing-file error was only caused by the incorrect sidecar argument `$HOME/props.big.nx.offsets.txt`.
+
+The matching archive/sidecar identities agree with prior metadata-only props validation: 5,606/5,606 sidecar-offset matches and no reported invalid payload extents or overlaps. They do not prove any codec or decompression result.
+
+The prior `generic_chunk` header survey is not the right next experiment for TRM child tables. Do not rerun it solely because the sidecar path is now fixed. Continue from preserved `$HOME/la-noire-payload-samples-01/sample-report.json` and its four bounded raw samples; compare hashes/prefixes and inspect the complete existing report locally before choosing a fresh, narrowly bounded next cohort. Keep all original archives, sidecars, sample files and reports unchanged. No speculative decompression, bulk extraction, eager-writing community tools, cleanup or overwrites.
+
+PR20 remains the single L.A. Noire workstream, open/draft/unmerged. Main APK, Persona 5 Strikers and known-good game profiles remain untouched.

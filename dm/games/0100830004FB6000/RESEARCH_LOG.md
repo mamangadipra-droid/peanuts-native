@@ -3987,3 +3987,45 @@ The matching archive/sidecar identities agree with prior metadata-only props val
 The prior `generic_chunk` header survey is not the right next experiment for TRM child tables. Do not rerun it solely because the sidecar path is now fixed. Continue from preserved `$HOME/la-noire-payload-samples-01/sample-report.json` and its four bounded raw samples; compare hashes/prefixes and inspect the complete existing report locally before choosing a fresh, narrowly bounded next cohort. Keep all original archives, sidecars, sample files and reports unchanged. No speculative decompression, bulk extraction, eager-writing community tools, cleanup or overwrites.
 
 PR20 remains the single L.A. Noire workstream, open/draft/unmerged. Main APK, Persona 5 Strikers and known-good game profiles remain untouched.
+
+
+## §161 — Full packed-member sample triage and next SGES gate (2026-12-10)
+
+The bounded full-member inspector was validated and run on the exact props archive/sidecar pair:
+- `scripts/la_noire_big_nx_full_member_inspect.py` / `dm.tools.tests.test_la_noire_big_nx_full_member_inspect`: py_compile passed; 5/5 tests passed after fixture correction (commit `39be0243`).
+- Archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`.
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`.
+- Sidecar rows: 5,606; archive size: 490,363,732 bytes.
+- Selected indices 1, 2, 3; complete packed reads were 3,120 + 8,128 + 6,192 = 17,440 bytes, below the 24,576 aggregate cap and 8,192 per-member cap.
+- Report: user's local `$HOME/props-full-member-analysis-01/full-member-report.json`; output directory contains packed raw copies for indices 1–3.
+
+Full-member sample inventory:
+| Index | Description family | Offset | Packed | Raw field | Member SHA-256 |
+|---:|---|---:|---:|---:|---|
+| 1 | props/game_menu/tubes_r_p1.normal_lod.chunk.nx | 36,816 | 3,120 | 238,592 | `39f3aaebeb31c74f9785d074b829034b5fb9053eaa83fb7ecff35974eb9a670c` |
+| 2 | props/plants/trees/tree_palmfan_20h_ptint.normal_lod.chunk.nx | 278,528 | 8,128 | 28,672 | `8bd225406907e78e0f2cb01f0e1670ff72b6d41b443460bd6f436c2ca11caad8` |
+| 3 | props/telegraphpoles/standard_powergenerator_15h7w.normal_lod.chunk.nx | 315,328 | 6,192 | 182,272 | `880062652d75da335bcab7ed94725b059bf07efab46a50eac859827fbf22d279` |
+
+Observed exact markers:
+- All three complete members start with `trM#`, version 1, and contain `ptM#` markers.
+- Indices 2 and 3 contain `TAG0`, `SDKV`, and `DATA` markers at relative offsets 308/316/332 and 596/604/620 respectively.
+- Index 1 has `ptM#` markers at relative offsets 416, 464 and 720.
+- No SGES marker was reported within these three complete member byte ranges.
+- The earlier 4 × 256-byte samples for indices 0–3 and 128-byte fingerprints for three other TRM members are already documented above and in comments #7585027997, #7584219855 and #7585195910. Do not repeat those cohorts.
+
+Interpretation: the full reads extend the evidence for a structured TRM/PTM member layout, but do not identify a codec. The table's raw-size field is not yet established as a decompressed byte count for every member. The SGES/raw-DEFLATE lead in §150 remains unverified for props; none of these tested payloads is eligible for SGES decompression. This run did not decompress, extract, or modify source files.
+
+### Next experiment — targeted SGES candidate discovery, not more random TRM sampling
+
+1. Do not rerun indices 0–3 or the three full-member indices 1–3. Preserve all their reports and packed copies.
+2. Use the exact archive/sidecar pair and trusted member paths to identify a very small candidate set whose names/types are independently mapped to SGES-capable subfiles by LANExtractor documentation or an existing format map.
+3. Before copying full payloads, scan only bounded starts for literal `sges` and report index/path/archive offset/marker offset; cap both candidate count and total bytes read. Do not treat a missing marker in the first few bytes as proof when a documented wrapper may precede it.
+4. For any member with actual `sges` at a known framing boundary, read its complete packed extent under explicit per-member and aggregate caps, then validate SGES v7 header, object-table extent, descriptor count, flags (only documented values), alignment and every chunk extent against the packed member boundary.
+5. Only after descriptor validation, add isolated synthetic tests for the SGES parser and one bounded one-chunk raw-DEFLATE experiment. Enforce a hard decompressed-output cap; compare exact output length and structure to independently known expectations. Do not decompress arbitrary TRM/PTM bytes.
+6. If candidate selection cannot be grounded from available paths or known mappings, stop and report that evidence gap rather than sampling another random cohort.
+
+Tooling/PR hygiene:
+- Keep changes additive; do not modify validated outer-table/TRM readers, prior tools, known-good profiles, the main APK or Persona 5 Strikers.
+- Keep PR20 open/draft/unmerged until the SGES path or alternative payload grammar has reproducible validation.
+- Keep the known props pair hashes in the command preflight; require a fresh report destination and explicit byte caps for each run.
+- This section is the handoff checkpoint so subsequent work resumes here instead of repeating the completed sample sets.

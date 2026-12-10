@@ -28,3 +28,21 @@ The external L.A. Noire LANExtractor project documents SGES v7 as a segmented co
 - The reference SGES implementation uses raw DEFLATE (`zlib.decompress(data, -15)`) for chunks whose 0x10 flag bit is set.
 
 This is a strong game-specific lead, not yet a verified match for the sampled Switch props members. Do not decompress a member until its `sges` magic, version, descriptor table, chunk ranges and output cap all validate against the exact member packed extent. The original reference code is not safe to execute directly on user archives; only bounded logic may be adapted.
+
+
+## TRM v1 cross-family investigation status (2026-12-10)
+
+The current three real-member TRM v1 inspections are all from one related abandoned-vehicle normal texture family. They validate a repeatable 24-byte header interpretation but contain zero child table entries. They do not establish the semantics of `size2=181248`, a compression codec, or a decodable payload.
+
+Next candidate must be selected from a separate path family (for example `print_graphics` or `vehicle_accessories`) using its exact path, sidecar index, archive offset, and packed_size. The earlier 16-candidate scan output only yielded its displayed 16 rows; do not invent a different-family index or offset from an unseen manifest. Re-run a small bounded scan with a narrow keyword filter and a fresh report destination if the previous JSON does not contain that candidate.
+
+Decoder milestones:
+1. Outer metadata + sidecar validation: demonstrated for cases (73 rows) and props (5,606 rows).
+2. Bounded member marker identification: demonstrated for the selected 16 props candidates.
+3. TRM v1 structural header validation: 8 synthetic tests pass; three real texture-family members parsed with empty entry tables.
+4. Different-family member comparison: pending.
+5. Codec/framing validation and bounded decompression fixture: pending.
+6. Reproducible member extraction + byte/hash/structure validation: pending.
+7. Integration into the L.A. Noire-only Android profile and gameplay validation: pending.
+
+Unknown framing remains unsupported. Do not decompress arbitrary member bytes or treat `size2` as a decompressed byte count without independent evidence. Keep original ROMFS archives, sidecars, dumps, checkpoints, all earlier sample/report directories, main APK, Persona 5 Strikers, and known-good profiles untouched. All future implementation should be additive and never perform delete/cleanup/rename operations without explicit user approval.

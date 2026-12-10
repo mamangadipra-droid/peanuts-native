@@ -1,0 +1,36 @@
+{
+  "title": "L.A. Noire VFP original payload replay validation",
+  "status": "PASS",
+  "source_file": "programs.vfp.nx",
+  "source_bytes": 24568500,
+  "source_sha256": "25afef81125f7c0640e3d546e2763998a519f1fb78c7115fef32b731e74f230f",
+  "verification_tsv": "la-noire-vfp-package-verification.tsv",
+  "verification_tsv_sha256": "04aa47d82cd3e21245b86ae7b55bcd2113d237a21fcdbc885b82f269ca7f4cf5",
+  "vfp_header_fields": {
+    "headers_len": "0x13b000",
+    "controls_len": "0x8fd400",
+    "code_len": "0xc33600",
+    "headers_start": "0x1028b4",
+    "controls_start": "0x23d8b4",
+    "code_start": "0xb3acb4",
+    "header_record_size": "0x120"
+  },
+  "records_parsed": 4480,
+  "verification_rows": 4480,
+  "stages": {"vs": 919, "ps": 3561},
+  "checks": {
+    "header_magic_PASS": 4480,
+    "control_magic_PASS": 4480,
+    "code_magic_PASS": 4480,
+    "stage_PASS": 4480,
+    "control_size_PASS": 4480,
+    "code_size_PASS": 4480,
+    "header_offset_PASS": 4480,
+    "control_offset_PASS": 4480,
+    "code_offset_PASS": 4480
+  },
+  "control_array_fully_consumed": true,
+  "code_array_fully_consumed": true,
+  "errors": [],
+  "scope_note": "Confirms 4,480 VFP records against the original VFP payload and prior verification TSV. Does not prove 4,486 total shader availability, Android Prepare/Pack, gameplay, or PTM v7 BIG.NX decoding."
+}

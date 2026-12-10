@@ -19,7 +19,7 @@ def ptm(data):
 
 class PtmV7ReaderTests(unittest.TestCase):
     def test_empty_terminal_table(self):
-        parsed = MODULE.inspect_ptm_v7(ptm(b"\x00\x00"))
+        parsed = MODULE.inspect_ptm_v7(ptm(b"\x00\x00\x00\x00"))
         self.assertEqual(parsed["version"], 7)
         self.assertEqual(parsed["total_entries"], 0)
         self.assertEqual(parsed["block_count"], 1)
@@ -44,7 +44,7 @@ class PtmV7ReaderTests(unittest.TestCase):
             MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 8, 12))
 
     def test_main_field_is_never_reported_as_member_size(self):
-        parsed = MODULE.inspect_ptm_v7(ptm(b"\x00\x00"))
+        parsed = MODULE.inspect_ptm_v7(ptm(b"\x00\x00\x00\x00"))
         self.assertEqual(parsed["main_offset_semantics"], "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY")
         self.assertNotIn("member_size", parsed)
         self.assertNotIn("payload_size", parsed)
@@ -64,14 +64,14 @@ class PtmV7ReaderTests(unittest.TestCase):
             root = Path(tmp)
             archive = root / "sample.big.nx"
             sidecar = root / "sample.big.nx.offsets.txt"
-            archive.write_bytes(ptm(b"\x00\x00") + b"TRAILER")
+            archive.write_bytes(ptm(b"\x00\x00\x00\x00") + b"TRAILER")
             sidecar.write_text(
                 "0 :  : item_a.ptm\n"
                 "19 : parent : item_b.chunk.nx\n", encoding="utf-8"
             )
             rows = MODULE.parse_sidecar(sidecar)
             self.assertEqual([r["offset"] for r in rows], [0, 19])
-            result = MODULE.probe_indexed_headers(archive, sidecar, read_bytes=8)
+            result = MODULE.probe_indexed_headers(archive, sidecar, read_bytes=12)
             self.assertEqual(result["sidecar_rows"], 2)
             self.assertEqual(result["candidate_counts"]["ptM#"], 1)
 

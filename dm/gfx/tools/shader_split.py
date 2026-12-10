@@ -4345,20 +4345,44 @@ def scan_file_in(args):
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
         return rel, uniq_keys(found), var_pairs(found), trees
-    if head[:4] == b'WAD\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
+    if head[:4] == b'WAD\\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
         with open(path, 'rb') as f:
-            for name, data in wad_members(f, '/' + rel):
+            # Fingerprint the exact file actually opened without loading the WAD into memory.
+            wad_hash = hashlib.sha256()
+            f.seek(0, 2); wad_size = f.tell(); f.seek(0)
+            while True:
+                block = f.read(1024 * 1024)
+                if not block: break
+                wad_hash.update(block)
+            f.seek(0)
+            header = f.read(8)
+            member_count = struct.unpack_from('<I', header, 4)[0] if len(header) == 8 else -1
+            print(f'la-noire WAD: path=/{rel} bytes={wad_size} sha256={wad_hash.hexdigest()} '
+                  f'magic={header[:4].hex()} members={member_count}', flush=True)
+            vfp_seen = False
+            def wad_member_diag(index, entry_id, offset, size, name, data):
+                if name.endswith('/programs.vfp.nx') or name == 'programs.vfp.nx':
+                    print(f'la-noire WAD member: index={index} id={entry_id:#x} path={name} '
+                          f'offset={offset:#x} size={size:#x} sha256={hashlib.sha256(data).hexdigest()}',
+                          flush=True)
+            for name, data in wad_members(f, '/' + rel, on_member=wad_member_diag):
                 label = f'/{rel}/{name}'
                 if name.endswith('/programs.vfp.nx') or name == 'programs.vfp.nx':
+                    vfp_seen = True
                     # The profile records these offsets as VFP@, not GLSLC@.
                     shaders = glslc_shaders(data, label, need=False)
+                    unique_shaders = uniq_keys(shaders)
+                    print(f'la-noire WAD VFP scan: records={len(shaders)} unique_keys={len(unique_shaders)}',
+                          flush=True)
                     found.extend((where.replace('#GLSLC@', '#VFP@', 1), st, ctl, code)
                                  for where, st, ctl, code in shaders)
                 else:
                     before = len(found)
                     scan_blob(data, label, found)
-                    if len(found) == before and b'\x91\x68\x86\x19' in data:
+                    if len(found) == before and b'\\x91\\x68\\x86\\x19' in data:
                         found += glslc_shaders(data, label, need=False)
+            if not vfp_seen:
+                print('la-noire WAD: programs.vfp.nx member NOT FOUND', flush=True)
         return rel, uniq_keys(found), var_pairs(found), trees
     if head[:4] == BND2:   # a Criterion Bundle 2 (Need for Speed: Hot Pursuit Remastered's SHADERS.BNDL): GLSLC outputs in its zlib resources (bnd2_shaders)
         found += bnd2_shaders(open(path, 'rb').read(), '/' + rel)

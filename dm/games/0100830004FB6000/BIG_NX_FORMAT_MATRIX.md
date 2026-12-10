@@ -46,3 +46,5 @@ Decoder milestones:
 7. Integration into the L.A. Noire-only Android profile and gameplay validation: pending.
 
 Unknown framing remains unsupported. Do not decompress arbitrary member bytes or treat `size2` as a decompressed byte count without independent evidence. Keep original ROMFS archives, sidecars, dumps, checkpoints, all earlier sample/report directories, main APK, Persona 5 Strikers, and known-good profiles untouched. All future implementation should be additive and never perform delete/cleanup/rename operations without explicit user approval.
+
+| Cross-family TRM v1 prefix evidence | Complete | 2026-12-10 | 8/8 selected `props.big.nx` prefixes across `print_graphics` and `vehicle_accessories` start with `trM#`; 256 total bytes read under the explicit cap; no decode/extraction. Confirms family-spanning marker consistency only, not payload decoding or size semantics. Next: bounded inspector on idx 2639. |

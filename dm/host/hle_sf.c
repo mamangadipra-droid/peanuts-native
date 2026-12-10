@@ -120,7 +120,11 @@ HLE_FORCE_BIG("_ZN2nn2sf4hipc20ConnectToHipcServiceEPNS_3svc6HandleEPKc", "conne
         if (!strncmp(request, sf_serving[k].name, 8) && sf_serving[k].when()) { *out = sf_new_session(sf_serving[k].name, sf_serving[k].serve); LOG("sf: %s → host session %#x (served by the host)", sf_serving[k].name, *out); return RES_OK; }
     for (size_t k = 0; k < sizeof sf_served / sizeof *sf_served; k++)
         if (!strncmp(request, sf_served[k], 8)) { *out = sf_new(sf_served[k], 0, NULL); LOG("sf: %s → host session %#x", sf_served[k], *out); return RES_OK; }   // PEANUTS(upstream-candidate): Bluetooth has command-specific replies
-    LOG("[RED] sf: unserved HIPC service request name='%s' (%.8s); caller=%p; returning ResultNotRegistered", request, request, __builtin_return_address(0));
+    // HLE_FORCE_BIG moves this implementation to the host's big stack. The compiler
+    // return address here belongs to the big-stack trampoline, not the guest caller.
+    // hle_bigstack.c saves the original guest call site and exposes it through this helper.
+    void *caller = dm_bigstack_caller(__builtin_return_address(0));
+    LOG("[RED] sf: unserved HIPC service request name='%s' (%.8s); guest-caller=%p; returning ResultNotRegistered", request, request, caller);
     return 0xe15u;   // sm ResultNotRegistered
 }
 HLE_FORCE("_ZN2nn2sf4hipc24CloseClientSessionHandleENS_3svc6HandleE", "close a session (kernel handle) → the host session", void, h_sf_Close, uint32_t h) {

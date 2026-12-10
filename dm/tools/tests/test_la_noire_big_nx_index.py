@@ -16,14 +16,14 @@ def make_fixture(root, *, corrupt_trailer=False, overlap=False, bad_sidecar=Fals
     archive = root / "fixture.big.nx"
     sidecar = root / "fixture.big.nx.offsets.txt"
     raw = bytearray(0x100)
-    raw[0x20:0x24] = b"PHYS"
+    raw[0x20:0x40] = b"P" * 0x20
     raw[0x40:0x45] = b"ptM#!"
     trailer_distance = 12 + 2 * 20
     footer_at = len(raw) - trailer_distance
     table_at = footer_at + 12
     struct.pack_into("<III", raw, footer_at, 3, 2, 0x6858C8B3)
-    second_offset = 0x22 if overlap else 0x40
-    struct.pack_into("<5I", raw, table_at, 0x20 // 16, 4, 0, 0, 0x12345678)
+    second_offset = 0x30 if overlap else 0x40
+    struct.pack_into("<5I", raw, table_at, 0x20 // 16, 0x20 if overlap else 4, 0, 0, 0x12345678)
     struct.pack_into("<5I", raw, table_at + 20, second_offset // 16, 5, 0x10, 0, trailer_distance)
     if corrupt_trailer:
         struct.pack_into("<I", raw, len(raw) - 4, trailer_distance + 1)

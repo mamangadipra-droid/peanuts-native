@@ -1,6 +1,22 @@
 name: L.A. Noire Android GLSLC hook
 
 on:
+  push:
+    branches:
+      - research/la-noire-android-hook-validation
+    paths:
+      - "dm/host/hle_glslc.c"
+      - "dm/peanuts/import/**"
+      - "dm/gfx/tools/**"
+      - "dm/tools/tests/**"
+      - "scripts/la_noire_*.py"
+      - "android/host/**"
+      - "android/app/gradle.properties"
+      - "peanuts/release-titles.txt"
+      - "dm/games/0100830004FB6000/**"
+      - "android/app/build.gradle"
+      - "android/host/CMakeLists.txt"
+      - ".github/workflows/la-noire-android-hook.yml"
   pull_request:
     paths:
       - "dm/host/hle_glslc.c"

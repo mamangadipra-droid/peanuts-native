@@ -89,6 +89,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
 from typing import NoReturn, cast   # PEANUTS(upstream-candidate): profile_files validates the targeted main build IDs
 from romfs import os, open, is_image, mmap
 import nup
+from la_noire_wad import wad_members  # PEANUTS: bounded L.A. Noire WAD member reader
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games')); import game as _game
 from profile_guess import glsl_sources
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import uepak
@@ -4343,6 +4344,21 @@ def scan_file_in(args):
         return rel, uniq_keys(found), var_pairs(found), trees
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
+        return rel, uniq_keys(found), var_pairs(found), trees
+    if head[:4] == b'WAD\\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
+        with open(path, 'rb') as f:
+            for name, data in wad_members(f, '/' + rel):
+                label = f'/{rel}/{name}'
+                if name.endswith('/programs.vfp.nx') or name == 'programs.vfp.nx':
+                    # The profile records these offsets as VFP@, not GLSLC@.
+                    shaders = glslc_shaders(data, label, need=False)
+                    found.extend((where.replace('#GLSLC@', '#VFP@', 1), st, ctl, code)
+                                 for where, st, ctl, code in shaders)
+                else:
+                    before = len(found)
+                    scan_blob(data, label, found)
+                    if len(found) == before and b'\\x91\\x68\\x86\\x19' in data:
+                        found += glslc_shaders(data, label, need=False)
         return rel, uniq_keys(found), var_pairs(found), trees
     if head[:4] == BND2:   # a Criterion Bundle 2 (Need for Speed: Hot Pursuit Remastered's SHADERS.BNDL): GLSLC outputs in its zlib resources (bnd2_shaders)
         found += bnd2_shaders(open(path, 'rb').read(), '/' + rel)

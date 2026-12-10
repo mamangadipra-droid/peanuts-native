@@ -105,11 +105,22 @@ HLE_FORCE("_ZN2nn2sf4hipc31InitializeHipcServiceResolutionEv", "service name res
 HLE_FORCE("_ZN2nn2sf4hipc29FinalizeHipcServiceResolutionEv", "service name resolution (sm)", void, h_sf_FinRes, void) {}
 HLE_FORCE_BIG("_ZN2nn2sf4hipc20ConnectToHipcServiceEPNS_3svc6HandleEPKc", "connect to a service through sm → a host session for the services the host serves", Result, h_sf_Connect,   // PEANUTS: big stack (LOG)
           uint32_t *out, const char *name) {
+    // The guest supplies a service name as a C string. Bound the diagnostic read so a malformed
+    // name cannot make the host log walk arbitrary memory; do not serve unknown names speculatively.
+    char request[65] = {0};
+    if (!name) { LOG("[RED] sf: ConnectToHipcService received a null service name"); return 0xe15u; }
+    size_t n = 0;
+    while (n < sizeof request - 1 && name[n]) { request[n] = name[n]; n++; }
+    request[n] = 0;
+    if (n == sizeof request - 1) {
+        LOG("[RED] sf: ConnectToHipcService service name exceeds %zu bytes; refusing", sizeof request - 1);
+        return 0xe15u;
+    }
     for (size_t k = 0; k < sizeof sf_serving / sizeof *sf_serving; k++)   // PEANUTS: services that read their requests
-        if (!strncmp(name, sf_serving[k].name, 8) && sf_serving[k].when()) { *out = sf_new_session(sf_serving[k].name, sf_serving[k].serve); LOG("sf: %s → host session %#x (served by the host)", sf_serving[k].name, *out); return RES_OK; }
+        if (!strncmp(request, sf_serving[k].name, 8) && sf_serving[k].when()) { *out = sf_new_session(sf_serving[k].name, sf_serving[k].serve); LOG("sf: %s → host session %#x (served by the host)", sf_serving[k].name, *out); return RES_OK; }
     for (size_t k = 0; k < sizeof sf_served / sizeof *sf_served; k++)
-        if (!strncmp(name, sf_served[k], 8)) { *out = sf_new(sf_served[k], 0, NULL); LOG("sf: %s → host session %#x", sf_served[k], *out); return RES_OK; }   // PEANUTS(upstream-candidate): Bluetooth has command-specific replies
-    LOG("[RED] sf: the game connects to service %.8s itself, which the host does not serve", name);
+        if (!strncmp(request, sf_served[k], 8)) { *out = sf_new(sf_served[k], 0, NULL); LOG("sf: %s → host session %#x", sf_served[k], *out); return RES_OK; }   // PEANUTS(upstream-candidate): Bluetooth has command-specific replies
+    LOG("[RED] sf: unserved HIPC service request name='%s' (%.8s); caller=%p; returning ResultNotRegistered", request, request, __builtin_return_address(0));
     return 0xe15u;   // sm ResultNotRegistered
 }
 HLE_FORCE("_ZN2nn2sf4hipc24CloseClientSessionHandleENS_3svc6HandleE", "close a session (kernel handle) → the host session", void, h_sf_Close, uint32_t h) {

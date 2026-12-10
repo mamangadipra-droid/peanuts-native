@@ -98,5 +98,13 @@ class LaNoireWADTests(unittest.TestCase):
             list(MODULE.wad_members(io.BytesIO(raw), "bad.wad"))
 
 
+    def test_shader_split_uses_binary_signatures_not_literal_backslashes(self):
+        source = (SCRIPT.parent / "shader_split.py").read_text(encoding="utf-8")
+        self.assertIn(r"if head[:4] == b'WAD\x01':", source)
+        self.assertIn(r"b'\x91\x68\x86\x19' in data", source)
+        self.assertNotIn(r"b'WAD\\x01'", source)
+        self.assertNotIn(r"b'\\x91\\x68\\x86\\x19'", source)
+
+
 if __name__ == "__main__":
     unittest.main()

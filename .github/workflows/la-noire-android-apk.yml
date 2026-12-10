@@ -1,6 +1,16 @@
 name: L.A. Noire experimental Android APK
 
 on:
+  push:
+    branches:
+      - research/la-noire-android-hook-validation
+    paths:
+      - "android/**"
+      - "dm/games/0100830004FB6000/**"
+      - "dm/host/**"
+      - "dm/tools/**"
+      - "peanuts/scripts/ondevice-stage.sh"
+      - ".github/workflows/la-noire-android-apk.yml"
   pull_request:
     paths:
       - "android/**"

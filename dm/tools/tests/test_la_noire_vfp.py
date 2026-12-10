@@ -10,6 +10,7 @@ SPEC = importlib.util.spec_from_file_location("la_noire_shader_split_test", SCRI
 MODULE = importlib.util.module_from_spec(SPEC)
 # Import is intentionally isolated from the real profile and filesystem inputs.
 sys.modules[SPEC.name] = MODULE
+sys.path.insert(0, str(SCRIPT.parent))
 import os
 os.environ.setdefault("DM_GAME", "0100830004FB6000")
 

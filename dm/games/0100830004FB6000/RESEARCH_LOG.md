@@ -4122,3 +4122,28 @@ Required next check: user must pull the new commit, run `py_compile`, and rerun 
 Added \`scripts/la_noire_big_nx_trm_ptm_raw_layout_compare.py\` and synthetic tests \`dm/tools/tests/test_la_noire_big_nx_trm_ptm_raw_layout_compare.py\`. The comparator verifies \`trM#\` v1 and declared 12-byte table extents, reports raw TRM record fields, enumerates \`ptM#\` occurrences and their raw 12-byte candidate headers when complete, and reports bounded context around \`TAG0\`/\`SDKV\`/\`DATA\`. It deliberately does not resolve or follow any offset, assign field semantics, decode payloads, decompress or extract. Hard defaults: 8 files, 2 MiB/file, 4 MiB aggregate, 64-byte maximum tag context; output path must be new. Synthetic tests cover valid raw reporting, bad magic/version, truncated header, out-of-bounds table, duplicate inputs and aggregate cap. Termux execution is still required; no claim of test pass or real-sample results is made here. This tool avoids promoting unverified LANExtractor offset conventions into a Switch extractor. Original archives and prior reports remain untouched.
 
 Next: user runs the synthetic tests, then the comparator only on preserved five sample files. Results are to be used to design a semantics/codec investigation; this is not yet a decoder.
+
+## §171 — Cross-family populated.bd BIG.NX format split (2026-12-10)
+
+User ran `scripts/la_noire_big_nx_family_prefix_sample.py` against `populated.bd.big.nx` (8,472,138,912 bytes; 7,722 sidecar rows), using 0x100-byte windows. Distinct family observations:
+
+| Family | Sidecar index (line - 1) | Member path | Archive offset | First bytes / markers |
+|---|---:|---|---:|---|
+| physics | 3939 | `intermediate/chunks/populated/physics/001e/ffea.physics.chunk.nx` | `0xffe80000` | `03 c5 51 f1`; `TAG0` +0x14, `SDKV` +0x1c, `DATA` +0x2c |
+| graphics_pvscell | 3968 | `intermediate/chunks/populated/graphics2/001d/ffeb/1febf01d.graphics.pvscell.chunk.nx` | `0x10162f510` | `ptM#` v7, main offset 0x620 |
+| gridtextures | 2283 | `intermediate/chunks/populated/gridtextures/0001/fffe.gridtextures.chunk.nx` | `0x9d0a8000` | no known marker in first 0x100; first u16 0x0004, then rising-looking u32 values |
+| scenecell | 4245 | `intermediate/chunks/populated/scenecell/482a9ec8004100d9.chunk.nx` | `0x1143da9f0` | `ptM#` v7, main offset 0x1110 |
+| generic_chunk | — | no match | — | no matching row |
+
+Archive/sidecar were present and the family-prefix tool parsed 7,722 rows successfully. This command reported 256-byte prefixes and hashes only; it did not validate full physical member extents, parent nesting, codec, or extraction. The sidecar parent-text values for graphics/scenecell did not exactly match any indexed member row, so `PARENT_ROW NOT_INDEXED_AS_MEMBER` is not evidence that the parent chunkpack is absent or that nesting is impossible.
+
+### Format separation decision
+- `graphics_pvscell` and `scenecell` are candidates for the existing PTM v7 cursor research path; keep them as a candidate parser family until full members validate.
+- `physics` is a separate `03 c5 51 f1` / `TAG0`-`SDKV`-`DATA` family. Prior Havok 2015.1 evidence applies only to sampled physics members; do not parse this family as PTM or TRM.
+- `gridtextures` remains unknown. A rising u32 pattern in 256 bytes is not sufficient to call it an offset table or define its codec.
+- None of these prefix samples proves physical parent chunkpack bounds or a decompression method.
+
+### Immediate next target
+Use the exact manifest rows for graphics_pvscell at `0x10162f510` and scenecell at `0x1143da9f0` to recover packed sizes from an independently validated source table/manifest. First verify whether the existing sidecar/outer-table formula maps these rows; the `populated.bd.big.nx` candidate table formula remains unresolved, so do not pass these samples to full-member inspection unless packed sizes and bounds are independently grounded. If no validated packed-size source exists, only use bounded windows and label them windows, not complete members.
+
+Do not attempt extraction/decompression. Additive work only; preserve original files and PR20 draft status.

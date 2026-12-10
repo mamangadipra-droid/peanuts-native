@@ -32,6 +32,8 @@ public final class LibrarySettings {
     static final String KEYS_FIRMWARE_GUIDANCE = "Firmware and keys should be the same version.";
     /** 61, 62 and 68 are the folder pickers of FolderKinds (games, updates and DLC, builds); 63 was the DLC folder's, a kind of its own before issue #546 */
     static final int REQ_KEYS = 60, REQ_FIRMWARE = 64, REQ_SHEET_UPDATE = 65, REQ_SHEET_DLC = 66, REQ_FIRMWARE_ZIP = 67;
+    /** Game sheet's Add DLC folder picker (kept outside the 60–70 file-picker range). */
+    static final int REQ_SHEET_DLC_FOLDER = 74;
     /** dev.peanuts.settings.ModsSection's "Install mod…" (ACTION_OPEN_DOCUMENT_TREE / ACTION_OPEN_DOCUMENT), public: the section lives in another
      *  package and only needs these two request codes, not any other picker here */
     public static final int REQ_MOD_FOLDER = 69, REQ_MOD_ZIP = 70;
@@ -440,6 +442,16 @@ public final class LibrarySettings {
         if (GamePictures.result(a, request, result, data)) return true;   // Game options › Pictures: a game's cover or banner (88, 89)
         if (dev.nxnative.android.CheatsBridge.result(a, request, result, data)) return true;   // Game settings › Cheat files: a cheat file, a folder, an export (83 to 86)
         if (dev.peanuts.amiibo.AmiiboPage.result(a, request, result, data)) return true;   // the game page's amiibo Import (94, 95)
+        if (request == REQ_SHEET_DLC_FOLDER) {
+            if (result != Activity.RESULT_OK || data == null || data.getData() == null) return true;
+            String folder = Upstream.treeToPath(data.getData());
+            if (folder == null || !new File(folder).isDirectory()) {
+                error(a, "Pick a folder on the phone's storage or SD card. Cloud folders cannot be scanned by the importer.");
+                return true;
+            }
+            if (GameSheet.current != null) GameSheet.current.pickedDlcFolder(new File(folder));
+            return true;
+        }
         dev.peanuts.folders.FolderKind kind = dev.peanuts.folders.FolderKinds.ofRequest(request);   // a game, update and DLC, build, frontend pictures or Frontend folder (LibraryFolders)
         if (kind != null) {
             boolean none = result != Activity.RESULT_OK || data == null || data.getData() == null;

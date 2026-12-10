@@ -4164,3 +4164,25 @@ Previously observed candidates remain prefix-only:
 - sidecar index 4245 / line 4246: `intermediate/chunks/populated/scenecell/482a9ec8004100d9.chunk.nx`, offset `0x1143da9f0`, PTM v7 candidate, main offset `0x1110`.
 
 Next step: confirm exact sidecar rows by path and print the two indexed lines, then determine a validated member-length source before any full-member read. No decompression, extraction, or archive mutation was performed. Preserve the archive and sidecar. PR20 remains open/draft/unmerged.
+
+
+## §173 — populated.bd sidecar identity and exact path-row confirmation (2026-12-10)
+
+User compared both candidate sidecar copies with `sha256sum` and searched by exact member path. Results:
+
+- ROMFS sidecar: `$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/populated.bd.big.nx.offsets.txt`
+- Dump-package sidecar: `$HOME/la-noire-dump-package/populated.bd.big.nx.offsets.txt`
+- Both SHA-256 values are identical: `454f6de20e0a8c567f4f7ef968c54889629f6848f9afb24b2773b25dac7a0eba`.
+- Both files return the same exact path rows:
+  - Line 3969: offset decimal `4318229776` (hex `0x10162f510`), parent `intermediate/chunks/populated/graphics2/001d/ffeb_1.env.chunkpack.nx`, member `intermediate/chunks/populated/graphics2/001d/ffeb/1febf01d.graphics.pvscell.chunk.nx`.
+  - Line 4246: offset decimal `4634552816` (hex `0x1143da9f0`), parent `intermediate/chunks/populated/scenecells/fff1/000c.chunkpack.nx`, member `intermediate/chunks/populated/scenecell/482a9ec8004100d9.chunk.nx`.
+
+### Interpretation
+The two sidecar copies are byte-identical, and the exact graphics PVScell and scenecell member path rows are present in both at the expected line numbers. This resolves the §172 sidecar-identity and lookup ambiguity. The earlier empty grep was solely because it searched hexadecimal offsets as literal text rather than searching member paths.
+
+This confirms sidecar identity and path-to-offset metadata only. It does **not** establish packed sizes, physical member ends, parent chunkpack extents, nested framing, codec, or safe full-member read lengths. The two samples remain fixed-prefix-only PTM v7 candidates. Do not use the next sidecar offset as a member end and do not pass either candidate to full-member inspection until an independent validated size/boundary source is found.
+
+### Next discriminating work
+Inspect existing populated-specific framing/index code and evidence for an independent size source for these two parent/member records. Keep the props 0x14 table formula separate; it is not validated for populated.bd. If no independent size source exists, continue only bounded fixed-window surveys and explicitly label them as windows. Preserve both sidecar copies and the original archive unchanged.
+
+PR20 remains open/draft/unmerged. No decoder, extraction, or decompression is claimed.

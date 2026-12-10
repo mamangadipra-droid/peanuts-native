@@ -4264,6 +4264,97 @@ def fzlc_shaders(path, label):
     return glslc_shaders(b''.join(parts), label, need=False)
 # PEANUTS(upstream-candidate) end
 
+
+def noire_vfp_shaders(d, label):
+    """Read VFP's header/control/code arrays; return validated GLSLC stage inputs."""
+    _, headers_len, controls_len, code_len = field(d, '<4Q', 0, label)
+    header_size = 0x120
+    total_arrays = headers_len + controls_len + code_len
+    headers = len(d) - total_arrays
+    if not headers_len or headers_len % header_size or headers < 32 or total_arrays > len(d) - 32:
+        red(f'{label}: invalid VFP array lengths')
+    controls = headers + headers_len
+    code = controls + controls_len
+    out = []
+    ctl_end = code_end = 0
+    for h in range(headers, controls, header_size):
+        where = f'{label}#VFP@{h:#x}'
+        header = span(d, h, header_size, f'{where} header')
+        if header[:4] != b'\\x91\\x68\\x86\\x19':
+            red(f'{where}: missing GLSLC header')
+        ctl_offset, code_offset, code_size, ctl_size = struct.unpack_from('<4I', header, 0xc0)
+        if (ctl_offset != ctl_end or code_offset != code_end or
+                ctl_offset > controls_len or ctl_size > controls_len - ctl_offset or
+                code_offset > code_len or code_size == 0 or code_size > code_len - code_offset):
+            red(f'{where}: invalid VFP record spans')
+        ctl_end = ctl_offset + ctl_size
+        code_end = code_offset + code_size
+        ctl = span(d, controls + ctl_offset, ctl_size, f'{where} control')
+        instructions = span(d, code + code_offset, code_size, f'{where} code')
+        stage_name = glslc_stage(ctl, instructions) if ctl_size >= 0x708 else None
+        if not stage_name:
+            red(f'{where}: invalid VFP shader stage/header')
+        why = check(where, stage_name, ctl, instructions)
+        if why:
+            red(f'{where}: {why}')
+        out.append((where, stage_name, ctl, instructions))
+    if ctl_end != controls_len or code_end != code_len:
+        red(f'{label}: unclaimed bytes in VFP control/code arrays')
+    return out
+
+
+def noire_wad_shaders(d, label):
+    """Parse WAD v1 and its separate VFP shader members with exact bounds."""
+    if len(d) < 8 or d[:4] != b'WAD\\x01':
+        red(f'{label}: invalid WAD header')
+    count, = field(d, '<I', 4, label)
+    if not count or count > (len(d) - 8) // 12:
+        red(f'{label}: invalid WAD member count {count}')
+    directory = span(d, 8, 12 * count, f'{label} directory')
+    data_start = 8 + len(directory)
+    entries = list(struct.iter_unpack('<III', directory))
+    data_end = max((off + size for _, off, size in entries), default=data_start)
+    if not data_start <= data_end <= len(d):
+        red(f'{label}: WAD data region outside archive')
+    names_at = data_end
+    names = []
+    for index in range(count):
+        name_len, = field(d, '<H', names_at, f'{label} member {index} name length')
+        names_at += 2
+        raw_name = span(d, names_at, name_len, f'{label} member {index} name')
+        names_at += name_len
+        try:
+            name = raw_name.decode('utf-8')
+        except UnicodeDecodeError:
+            red(f'{label}: member {index} name is not UTF-8')
+        if not name or any(ch in name for ch in '\\t\\r\\n\\x00'):
+            red(f'{label}: invalid member name at index {index}')
+        names.append(name)
+    ranges = []
+    for index, ((entry_id, off, size), name) in enumerate(zip(entries, names)):
+        if off < data_start or off > data_end or size > data_end - off:
+            red(f'{label}: WAD member {index} range outside data region')
+        if name.lower().endswith('/programs.vfp.nx') or name.lower() == 'programs.vfp.nx':
+            ranges.append((off, off + size, index, name, entry_id))
+    ordered = sorted(ranges)
+    prior_end = data_start
+    for off, end, index, name, _entry_id in ordered:
+        if off < prior_end:
+            red(f'{label}: overlapping VFP member {name}')
+        prior_end = end
+    out = []
+    for off, end, index, name, entry_id in ordered:
+        member = span(d, off, end - off, f'{label}/{name}')
+        print(f'la-noire WAD member: index={index} id={entry_id:#x} path={name} '
+              f'offset={off:#x} size={end-off:#x} sha256={hashlib.sha256(member).hexdigest()}', flush=True)
+        shaders = noire_vfp_shaders(member, f'{label}/{name}')
+        out.extend(shaders)
+        print(f'la-noire WAD VFP scan: records={len(shaders)} unique_keys={len(uniq_keys(shaders))}',
+              flush=True)
+    if not out:
+        red(f'{label}: no programs.vfp.nx shader records found')
+    return out
+
 def scan_file_in(args):
     path, rel = args[:2]
     stem, ext = os.path.splitext(path)
@@ -4345,9 +4436,8 @@ def scan_file_in(args):
     if len(args) > 2:   # a range of LINKDATA entries (linkdata_jobs)
         linkdata_shaders(path, rel, args[2], found)
         return rel, uniq_keys(found), var_pairs(found), trees
-    if head[:4] == b'WAD\x01':   # PEANUTS: L.A. Noire out.wad.nx; names and member ranges are validated before scanning
+    if head[:4] == b'WAD\\x01':   # L.A. Noire out.wad.nx; WAD and VFP metadata are independently bounds-checked
         with open(path, 'rb') as f:
-            # Fingerprint the exact file actually opened without loading the WAD into memory.
             wad_hash = hashlib.sha256()
             f.seek(0, 2); wad_size = f.tell(); f.seek(0)
             while True:
@@ -4355,35 +4445,12 @@ def scan_file_in(args):
                 if not block: break
                 wad_hash.update(block)
             f.seek(0)
-            header = f.read(8)
-            member_count = struct.unpack_from('<I', header, 4)[0] if len(header) == 8 else -1
-            print(f'la-noire WAD: path=/{rel} bytes={wad_size} sha256={wad_hash.hexdigest()} '
-                  f'magic={header[:4].hex()} members={member_count}', flush=True)
-            vfp_seen = False
-            def wad_member_diag(index, entry_id, offset, size, name, data):
-                if name.endswith('/programs.vfp.nx') or name == 'programs.vfp.nx':
-                    print(f'la-noire WAD member: index={index} id={entry_id:#x} path={name} '
-                          f'offset={offset:#x} size={size:#x} sha256={hashlib.sha256(data).hexdigest()}',
-                          flush=True)
-            for name, data in wad_members(f, '/' + rel, on_member=wad_member_diag):
-                label = f'/{rel}/{name}'
-                if name.endswith('/programs.vfp.nx') or name == 'programs.vfp.nx':
-                    vfp_seen = True
-                    # The profile records these offsets as VFP@, not GLSLC@.
-                    shaders = glslc_shaders(data, label, need=False)
-                    unique_shaders = uniq_keys(shaders)
-                    print(f'la-noire WAD VFP scan: records={len(shaders)} unique_keys={len(unique_shaders)}',
-                          flush=True)
-                    found.extend((where.replace('#GLSLC@', '#VFP@', 1), st, ctl, code)
-                                 for where, st, ctl, code in shaders)
-                else:
-                    before = len(found)
-                    scan_blob(data, label, found)
-                    if len(found) == before and b'\x91\x68\x86\x19' in data:
-                        found += glslc_shaders(data, label, need=False)
-            if not vfp_seen:
-                print('la-noire WAD: programs.vfp.nx member NOT FOUND', flush=True)
+            data = f.read()
+        print(f'la-noire WAD: path=/{rel} bytes={wad_size} sha256={wad_hash.hexdigest()} '
+              f'magic={data[:4].hex()} members={struct.unpack_from("<I", data, 4)[0] if len(data) >= 8 else -1}', flush=True)
+        found.extend(noire_wad_shaders(data, '/' + rel))
         return rel, uniq_keys(found), var_pairs(found), trees
+
     if head[:4] == BND2:   # a Criterion Bundle 2 (Need for Speed: Hot Pursuit Remastered's SHADERS.BNDL): GLSLC outputs in its zlib resources (bnd2_shaders)
         found += bnd2_shaders(open(path, 'rb').read(), '/' + rel)
         return rel, uniq_keys(found), var_pairs(found), trees

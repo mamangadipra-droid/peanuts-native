@@ -56,3 +56,17 @@ This handoff is being added as an additive documentation file to PR20's existing
 - Do not route `populated.bd.big.nx` through the legacy generic `la_noire_big_nx_index.py` 12-byte footer prefix + 20-byte row hypothesis as a production decoder. It only has synthetic fixtures and a partial correlation; it is not complete PTM v7 proof.
 - Continue read-only fixed-window cohort sampling across physics, scenecell, graphics_pvscell and gridtextures, including holdout offsets and exact archive/sidecar provenance. Establish all member physical extents and codecs independently before extraction or decompression.
 - Until that happens, BIG.NX decoder status remains NOT IMPLEMENTED / NOT VALIDATED.
+
+
+## CI verification checkpoint — 2026-12-11
+- Latest source regression workflow run: **48654998360**, commit `f72c6a5c0d04b822da80f3708ba3bc1f46560971`, conclusion **success**.
+- Verified job steps:
+  - native NSP importer regression: success
+  - isolated VFP + WAD regression: success (14 total VFP/WAD tests)
+  - combined GLSLC / L.A. Noire source regression: success (179 tests in the Python suite)
+  - low-memory split spill regression: success
+  - release guard confirming L.A. Noire remains out of supported title lists: success
+- Prior source-suite fixture failures were corrected: VFP test magic/stage/control/code fixture bytes, malformed-WAD test now exercises shared `wad_members()`, and legacy BIG.NX synthetic fixture now has three distinct sidecar offsets and expected raw bytes at its actual member start.
+- Experimental APK workflow run `48654998335` on the same commit was still `pending` at the last inspection. No artifact ID/hash is available yet.
+- These CI passes prove source regression coverage only. They do **not** prove that the real 24.6 MB VFP member replays all 4,480 records, that 4,486 shaders are available to Pack, or that device Prepare / Pack / launch / gameplay succeeds.
+- PTM v7 BIG.NX remains **not decoded**: the exact 30 split parts are not all available in the Library results found so far (only .001 and .003 were visible in the initial listing); the 1,068,058-byte sidecar is available in Library. Do not start physical-boundary inference from the sidecar alone. First recover and verify every archive part or locate the extracted exact 8,472,138,912-byte archive, then hash and verify it against the sidecar's source association.

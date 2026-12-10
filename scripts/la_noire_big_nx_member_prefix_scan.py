@@ -51,7 +51,7 @@ def parse_sidecar(path: pathlib.Path, size: int, max_rows: int) -> list[tuple[in
                 raise ScanError(f"sidecar offset outside archive at line {line_no}")
             if off <= last:
                 raise ScanError("sidecar offsets must be sorted and unique")
-            rows.append((off, m.group(2).strip()))
+            rows.append((off, m.group(2).strip().lstrip(":").strip()))
             last = off
             if len(rows) > max_rows:
                 raise ScanError(f"sidecar row cap exceeded: {max_rows}")

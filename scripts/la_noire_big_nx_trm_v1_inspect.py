@@ -82,8 +82,11 @@ def parse_trm_v1(data: bytes, *, max_member_size: int = MAX_MEMBER_SIZE,
     table_end = HEADER_SIZE + count * ENTRY_SIZE
     if table_end > len(data):
         raise TRMError("TRM entry table exceeds member boundary")
-    if size1 > len(data) or size2 > len(data):
-        raise TRMError("TRM declared size field exceeds member boundary")
+
+    # LANExtractor's field names size1/size2 describe archive layout values;
+    # do not interpret them as byte lengths capped by the member length here.
+    if not size1:
+        raise TRMError("TRM size1 must be nonzero")
     entries = []
     extents = []
     for index in range(count):
@@ -94,7 +97,7 @@ def parse_trm_v1(data: bytes, *, max_member_size: int = MAX_MEMBER_SIZE,
         if entry_size > len(data) - resolved:
             raise TRMError(f"entry {index} extent exceeds member boundary")
         end = resolved + entry_size
-        if entry_size and resolved < table_end and end > HEADER_SIZE:
+        if entry_size and resolved < table_end and end > 0:
             raise TRMError(f"entry {index} intersects TRM header/table")
         if entry_size:
             extents.append((resolved, end, index))

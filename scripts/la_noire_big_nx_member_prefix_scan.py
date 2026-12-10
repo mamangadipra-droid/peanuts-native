@@ -110,6 +110,7 @@ def scan(
     sidecar: pathlib.Path,
     *,
     keywords: tuple[str, ...] = DEFAULT_CATEGORIES,
+    exclude_keywords: tuple[str, ...] = (),
     max_candidates: int = 32,
     prefix_bytes: int = 64,
     total_read_cap: int = 2048,
@@ -125,10 +126,13 @@ def scan(
         raise ScanError("total_read_cap must be 1..16384")
     size, archive_hash, sidecar_hash, records = read_manifest(archive, sidecar, max_rows)
     terms = tuple(x.casefold() for x in keywords if x.strip())
+    excluded = tuple(x.casefold() for x in exclude_keywords if x.strip())
     candidates = []
     for rec in records:
         low = rec["path"].casefold()
-        if any(term in low for term in terms) and rec["packed_size"] >= 4:
+        included = not terms or any(term in low for term in terms)
+        excluded_match = any(term in low for term in excluded)
+        if included and not excluded_match and rec["packed_size"] >= 4:
             candidates.append(rec)
         if len(candidates) >= max_candidates:
             break
@@ -162,7 +166,8 @@ def scan(
         "mode":"READ_ONLY_SELECTED_MEMBER_PREFIX_SCAN_NO_DECOMPRESSION_NO_EXTRACTION",
         "archive_size":size,"archive_sha256":archive_hash,
         "sidecar_sha256":sidecar_hash,"record_count":len(records),
-        "keywords":list(keywords),"candidate_count":len(candidates),
+        "keywords":list(keywords),"exclude_keywords":list(exclude_keywords),
+        "candidate_count":len(candidates),
         "total_bytes_read":total_read,"total_read_cap":total_read_cap,
         "prefix_bytes_per_member":read_size,"results":results,
     }
@@ -173,6 +178,7 @@ def main():
     ap.add_argument("archive",type=pathlib.Path)
     ap.add_argument("--sidecar",required=True,type=pathlib.Path)
     ap.add_argument("--keywords",default="props,graphics,texture,model,vehicle,character")
+    ap.add_argument("--exclude-keywords",default="")
     ap.add_argument("--max-candidates",type=int,default=16)
     ap.add_argument("--prefix-bytes",type=int,default=64)
     ap.add_argument("--total-read-cap",type=int,default=1024)
@@ -183,6 +189,7 @@ def main():
         report=scan(
             a.archive.expanduser(),a.sidecar.expanduser(),
             keywords=tuple(x.strip() for x in a.keywords.split(",") if x.strip()),
+            exclude_keywords=tuple(x.strip() for x in a.exclude_keywords.split(",") if x.strip()),
             max_candidates=a.max_candidates,prefix_bytes=a.prefix_bytes,
             total_read_cap=a.total_read_cap,max_rows=a.max_rows)
         out=a.json.expanduser()

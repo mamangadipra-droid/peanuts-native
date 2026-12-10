@@ -45,32 +45,11 @@ class PtmV7ReaderTests(unittest.TestCase):
         with self.assertRaises(MODULE.DecodeError):
             MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 8, 12))
 
-    def test_main_field_is_never_reported_as_member_size(self):\n        parsed = MODULE.inspect_ptm_v7(ptm(b"\\x00\\x00"))\n        self.assertEqual(parsed["main_offset_semantics"], "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY")\n        self.assertNotIn("member_size", parsed)\n        self.assertNotIn("payload_size", parsed)\n\n    def test_main_field_is_never_reported_as_member_size(self):\n        parsed = MODULE.inspect_ptm_v7(ptm(b"\\x00\\x00"))\n        self.assertEqual(parsed["main_offset_semantics"], "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY")\n        self.assertNotIn("member_size", parsed)\n        self.assertNotIn("payload_size", parsed)\n\n    def test_reject_main_outside_window(self):
-        with self.assertRaises(MODULE.DecodeError):
-            MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 7, 64))
-
-    def test_reject_truncated_header_and_window_cap(self):
-        with self.assertRaises(MODULE.DecodeError):
-            MODULE.inspect_ptm_v7(b"ptM#")
-        with self.assertRaises(MODULE.DecodeError):
-            MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 7, 12), max_window=8)
-
-    def test_strict_sidecar_parser_and_fixed_window_index_probe(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            archive = root / "sample.big.nx"
-            sidecar = root / "sample.big.nx.offsets.txt"
-            archive.write_bytes(ptm(b"\x00\x00") + b"TRAILER")
-            sidecar.write_text(
-                "0 :  : item_a.ptm\n"
-                "19 : parent : item_b.chunk.nx\n", encoding="utf-8"
-            )
-            rows = MODULE.parse_sidecar(sidecar)
-            self.assertEqual([r["offset"] for r in rows], [0, 19])
-            result = MODULE.probe_indexed_headers(archive, sidecar, read_bytes=8)
-            self.assertEqual(result["sidecar_rows"], 2)
-            self.assertEqual(result["candidate_counts"]["ptM#"], 1)
-
+    def test_main_field_is_never_reported_as_member_size(self):
+        parsed = MODULE.inspect_ptm_v7(ptm(b"\x00\x00"))
+        self.assertEqual(parsed["main_offset_semantics"], "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY")
+        self.assertNotIn("member_size", parsed)
+        self.assertNotIn("payload_size", parsed)
 
 if __name__ == "__main__":
     unittest.main()

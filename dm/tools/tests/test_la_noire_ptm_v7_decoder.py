@@ -45,7 +45,7 @@ class PtmV7ReaderTests(unittest.TestCase):
         with self.assertRaises(MODULE.DecodeError):
             MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 8, 12))
 
-    def test_reject_main_outside_window(self):
+    def test_main_field_is_never_reported_as_member_size(self):\n        parsed = MODULE.inspect_ptm_v7(ptm(b"\\x00\\x00"))\n        self.assertEqual(parsed["main_offset_semantics"], "UNPROVEN_CURSOR_TABLE_DELIMITER_ONLY")\n        self.assertNotIn("member_size", parsed)\n        self.assertNotIn("payload_size", parsed)\n\n    def test_reject_main_outside_window(self):
         with self.assertRaises(MODULE.DecodeError):
             MODULE.inspect_ptm_v7(b"ptM#" + struct.pack("<II", 7, 64))
 

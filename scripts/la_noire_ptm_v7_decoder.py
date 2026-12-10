@@ -232,7 +232,10 @@ def probe_indexed_headers(archive: pathlib.Path, sidecar: pathlib.Path,
         raise DecodeError("read_bytes must be between 8 and 0x10000")
     archive_size = archive.stat().st_size
     rows = parse_sidecar(sidecar)
-    if archive_size < 0:\n        raise DecodeError("invalid archive size")\n    for row in rows:\n        if row["offset"] >= archive_size:
+    if archive_size < 0:
+        raise DecodeError("invalid archive size")
+    for row in rows:
+        if row["offset"] >= archive_size:
             raise DecodeError(
                 f"sidecar offset outside archive at line {row['line']}: "
                 f"0x{row['offset']:x} >= 0x{archive_size:x}"

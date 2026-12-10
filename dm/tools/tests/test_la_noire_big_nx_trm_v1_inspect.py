@@ -9,13 +9,23 @@ from scripts.la_noire_big_nx_trm_v1_inspect import TRMError, inspect_member, par
 
 def make_trm(entries=(), *, size1=0x40, size2=0x40):
     count = len(entries)
-    data = bytearray(0x18 + count * 0x0C + 0x80)
+    # Put payload storage at the first aligned boundary after the entry table.
+    table_end = 0x18 + count * 0x0C
+    payload_start = (table_end + 0x0F) & ~0x0F
+    data = bytearray(payload_start + 0x80)
     data[:4] = b"trM#"
     struct.pack_into("<IIIII", data, 4, 1, size1, size2, 0, count)
-    for index, (name_hash, payload, offset) in enumerate(entries):
+    for index, (name_hash, payload, stored_offset) in enumerate(entries):
         struct.pack_into("<III", data, 0x18 + index * 0x0C,
-                         name_hash, len(payload), offset)
-        data[offset:offset + len(payload)] = payload
+                         name_hash, len(payload), stored_offset)
+        # Tests pass an explicit resolved write position separately where needed.
+        if stored_offset % 0x10 == 0:
+            resolved = stored_offset
+        else:
+            resolved = (size1 + stored_offset) & ~0x0F
+        if resolved + len(payload) > len(data):
+            data.extend(b"\x00" * (resolved + len(payload) - len(data)))
+        data[resolved:resolved + len(payload)] = payload
     return bytes(data)
 
 
@@ -27,9 +37,9 @@ class TRMV1InspectTests(unittest.TestCase):
         self.assertEqual(manifest.entries[0].end_offset, 0x44)
 
     def test_valid_relative_entry_aligns_down(self):
-        # size1 + stored offset = 0x53; reference convention aligns to 0x50.
-        manifest = parse_trm_v1(make_trm([(0x5678, b"DATA", 0x13)]))
-        self.assertEqual(manifest.entries[0].resolved_offset, 0x50)
+        # With size1=0x80 and stored offset=0x13, resolve to 0x90.
+        manifest = parse_trm_v1(make_trm([(0x5678, b"DATA", 0x13)], size1=0x80))
+        self.assertEqual(manifest.entries[0].resolved_offset, 0x90)
 
     def test_rejects_bad_version_and_padding(self):
         data = bytearray(make_trm())
@@ -52,6 +62,8 @@ class TRMV1InspectTests(unittest.TestCase):
     def test_rejects_overlapping_entries_and_table_intersection(self):
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
+        # Aligned offset inside the header/table must be rejected; 0x18 is
+        # the first entry's own table position and therefore intersects it.
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"X", 0x18)]))
 

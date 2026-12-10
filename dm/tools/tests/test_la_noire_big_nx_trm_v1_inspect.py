@@ -57,11 +57,15 @@ class TRMV1InspectTests(unittest.TestCase):
     def test_rejects_overlapping_entries_and_table_intersection(self):
         with self.assertRaises(TRMError):
             parse_trm_v1(make_trm([(1, b"ABCDEFGH", 0x40), (2, b"XYZ", 0x44)]))
-        # Exercise a byte range that begins before the first table byte and
-        # ends inside the table; this is an interval intersection regardless
-        # of whether the range begins in the fixed header or table.
+        # A literal crafted member avoids helper alignment/writes obscuring
+        # the exact range: one 0x0C entry table occupies [0x18, 0x24).
+        # This record begins at 0x10 and ends at 0x20, so it intersects it.
+        raw = bytearray(0x80)
+        raw[:4] = b"trM#"
+        struct.pack_into("<IIIII", raw, 4, 1, 0x40, 0x40, 0, 1)
+        struct.pack_into("<III", raw, 0x18, 1, 0x10, 0x10)
         with self.assertRaises(TRMError):
-            parse_trm_v1(make_trm([(1, b"\x00" * 0x10, 0x10)]))
+            parse_trm_v1(bytes(raw))
 
     def test_member_reader_is_bounded_and_source_read_only(self):
         member = make_trm([(7, b"ABCD", 0x40)])

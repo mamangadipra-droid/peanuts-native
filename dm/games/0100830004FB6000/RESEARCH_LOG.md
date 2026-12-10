@@ -3939,3 +3939,33 @@ Controlled first run, pending user execution:
 - Intended report: `$HOME/props-post-header-fingerprint-01.json`.
 
 Interpretation remains pending. Do not claim common framing, codec identity, decompressed-size semantics, or decoder completion before reviewing the user's actual report. Preserve all original archives, sidecars, old samples, and reports.
+
+## 159. Corrected props sidecar path and survey command recovery (2026-12-10)
+
+The user pulled PR20 head `1f50b8a4e67a10f2c2956a15aa5c1e48a5c733f3`, and Python compilation passed. The subsequent `la_noire_big_nx_class_header_survey.py` invocation exited with:
+
+`SURVEY_ERROR [Errno 2] No such file or directory: '$HOME/props.big.nx.offsets.txt'`
+
+This is a caller-path error only. The command supplied a sidecar path that does not exist; it does not indicate archive corruption, parser failure, or malformed member data.
+
+The exact matching pair recovered from earlier validated PR20 notes is:
+
+- Archive: `$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx`
+- Sidecar: `$HOME/storage/downloads/L.A. Noire [0100830004FB6000]/romfs/final/nx/props.big.nx.offsets.txt`
+- Archive size: 490,363,732 bytes
+- Archive SHA-256: `b595141ac41dc33d99979803f09eb6a1cd5c0c5f710aeeaeac21b3a616dbe02e`
+- Sidecar SHA-256: `5b37e13da39bf87adebddeab997eab1029da99798328ec27664e84e6c06f8611`
+- Sidecar rows: 5,606
+
+The user's prior shell variable used `$HOME/storage/shared/Download/...`; Termux storage links can differ by device. Before a new run, verify the actual pair using `test -f` and `readlink -f`; do not assume either spelling. Do not manufacture, copy, regenerate, or substitute a sidecar.
+
+Correction to the previous suggested experiment: the class header survey's `generic_chunk` selector classifies direct sidecar paths ending in `.chunk.nx`; it is not a search for nonempty TRM v1 child tables and does not itself advance the already-established props payload path. The earlier investigation has already:
+- validated the props outer candidate 0x14 metadata table against all 5,606 matching sidecar offsets;
+- sampled four props payloads (indexes 0–3, 256 bytes each; 1,024 bytes total) into `$HOME/la-noire-payload-samples-01`;
+- validated five real TRM v1 members from three path families as empty-entry-table examples;
+- run the three-family 128-byte post-header fingerprint experiment (recorded in PR20 comment `7584219855`).
+
+Do not repeat these operations or overwrite any report. Next useful step is to inspect the existing `$HOME/la-noire-payload-samples-01/sample-report.json` and bounded sample files, then use the exact validated props pair to select a small cohort with nonzero raw_size and test only independently established framing hypotheses. Keep SGES as an unverified lead until magic, version, descriptor extents and bounded output sizes validate against a complete candidate packed payload.
+
+Safety: source archives and sidecars remain read-only. Do not run eager-writing community unpackers, speculative decompression, broad extraction, or cleanup/delete/overwrite. PR20 remains open/draft/unmerged; main APK and Persona 5 Strikers remain untouched.
+

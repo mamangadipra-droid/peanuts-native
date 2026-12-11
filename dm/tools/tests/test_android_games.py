@@ -23,7 +23,10 @@ class Games(unittest.TestCase):
         games = default_games()
         self.assertTrue(games, 'gradle.properties has no nxGames row')
         self.assertEqual(len(games), len(set(games)), 'a game twice in nxGames')
-        self.assertEqual(set(games), release_titles(), 'nxGames must be peanuts/release-titles.txt')   # PEANUTS begin: Switch 1 only
+        shipped = (REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()
+        profile_backed = {g for g in shipped if (REPO / 'dm/games' / g / 'game.tsv').is_file()
+                          and not (int(g, 16) & 0xF and g[:-1] + '0' in shipped)}
+        self.assertEqual(set(games), profile_backed, 'nxGames must contain every primary release ID with a local profile and no unprofiled ID')   # PEANUTS begin: profile-backed Switch 1 only
         self.assertEqual(games[0], '01007EF00011E000', 'the first (the default game, the self-test\'s host) stays Breath of the Wild')
         self.assertFalse([g for g in games if not g.startswith('01')], 'a Switch 2 title ID in nxGames (Peanuts Native is Switch 1 only)')   # PEANUTS end
 

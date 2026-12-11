@@ -63,6 +63,7 @@ def decode(manifest):
 
 
 def javac(d):
+    d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
     return subprocess.run(['javac', '-Xlint:all,-serial', '-Werror', '-encoding', 'UTF-8', '-d', str(d), *map(str, SRC), str(TEST)], capture_output=True, text=True)
 

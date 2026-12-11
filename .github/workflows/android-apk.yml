@@ -140,23 +140,17 @@ jobs:
               echo "Skipping $title: no local dm/games/$title/game.tsv profile"
             fi
           done < "$TITLE_FILE"
-          if ! printf '%s' "$GAMES" | tr ',' '\\n' | grep -qx '0100801011C3E000'; then
+          if ! printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100801011C3E000'; then
             echo "::error::Persona 5 Strikers has no build profile"
             exit 1
           fi
-          if printf '%s' "$GAMES" | tr ',' '\\n' | grep -qx '0100830004FB6000'; then
+          if printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100830004FB6000'; then
             echo "::error::L.A. Noire must remain experimental, not in the release APK"
             exit 1
           fi
           GAME_COUNT="$(printf '%s' "$GAMES" | awk -F, '{print NF}')"
           echo "Building $([ "$NX_RELEASE" = true ] && echo release || echo validation) APK for $GAME_COUNT profile-backed games"
-          ./gradlew --no-daemon \\
-            -PnxApp=peanuts \\
-            -PnxRelease="$NX_RELEASE" \\
-            -PnxGames="$GAMES" \\
-            -PnxGenericHost=true \\
-            -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \\
-            apk
+          ./gradlew --no-daemon -PnxApp=peanuts -PnxRelease="$NX_RELEASE" -PnxGames="$GAMES" -PnxGenericHost=true -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" apk
 
       - name: Find APK and calculate checksum
         id: apk

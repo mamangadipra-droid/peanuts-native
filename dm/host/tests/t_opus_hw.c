@@ -108,7 +108,8 @@ int main(void) {
     CHECK(ws == 0x200, "work buffer size from the software decoder");
     CHECK(h_codec_HwOpusInit(game_dec, 48000, 2, work, ws, 0) == 0, "older interface: initialize");
     void *state = objmap_get(game_dec);
-    CHECK(state && ((soft_state *)state)->work0 == work, "older interface: the software state holds the game's work buffer");
+    if (!state) { CHECK(0, "older interface: decoder state allocation"); return 1; }
+    CHECK(((soft_state *)state)->work0 == work, "older interface: the software state holds the game's work buffer");
     h_codec_HwOpusReset(game_dec);
     CHECK(resets == 1 && last_reset == state, "older interface: Reset resets the software decoder's state (not its work buffer)");
     uint8_t probe[0x200]; memset(probe, 0x5a, sizeof probe);

@@ -103,8 +103,10 @@ def build(root=ROOT, warn=print):
             continue
         p = profile(root, t)
         if p is None:
-            warn(f'catalog: {t} ships (release-titles.txt) but has no profile (dm/games/{t}/game.tsv); left out')
-            continue
+            # Preserve catalog visibility for an explicitly shipped profile that has no game build rows yet.
+            # It remains marked as experimental until a matching build record exists.
+            name = row['name'] if row and row['name'] else t
+            p = {'name': name, 'builds': [], 'android': [], 'package': None}
         row = rows.get(t)
         if row is None:
             warn(f'catalog: {t} ({p["name"]}) ships but has no row in {GAMES} (--refresh adds it)')

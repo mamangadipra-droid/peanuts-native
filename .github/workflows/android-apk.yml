@@ -88,7 +88,7 @@ jobs:
           python3 - <<'PY'
           import os, pathlib, sys
           raw = os.environ.get("PN_PREWARM_AGE_IDENTITY", "")
-          normalized = raw.replace("\\r\\n", "\\n").replace("\\r", "\\n").strip("\\n")
+          normalized = raw.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
           lines = normalized.splitlines()
           if len(lines) != 1 or not lines[0].startswith("AGE-SECRET-KEY-"):
               print("::error::PN_PREWARM_AGE_IDENTITY must contain exactly one AGE-SECRET-KEY- private identity line.")
@@ -98,7 +98,7 @@ jobs:
           if any(ch.isspace() for ch in identity):
               print("::error::PN_PREWARM_AGE_IDENTITY contains whitespace inside the identity.")
               sys.exit(1)
-          pathlib.Path(os.environ["IDENTITY_FILE"]).write_text(identity + "\\n", encoding="ascii")
+          pathlib.Path(os.environ["IDENTITY_FILE"]).write_text(identity + "\n", encoding="ascii")
           print(f"Age identity input validated safely (one line, {len(identity)} characters).")
           PY
           if ! age-keygen -y "$IDENTITY_FILE" >/dev/null 2>"$RUNNER_TEMP/peanuts-age-identity-check.log"; then

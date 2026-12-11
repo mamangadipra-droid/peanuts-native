@@ -1150,7 +1150,7 @@ __attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) 
 static module_t *xmod_named(const char *name) { for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, name)) return &g_mod[i]; return NULL; }
 // ptrs 0: the table's b / bl rows, before relocation; 1: its ptr rows, after it. into: rows applied, by target module
 static unsigned xmod_apply(module_t *m, const char *dir, unsigned *into, int ptrs) {
-    if (!dir || !m || !m->name || !into) { die("cross-module table arguments are incomplete"); return 0; }
+    if (!dir || !m || !into) { die("cross-module table arguments are incomplete"); return 0; }
     char path[1024]; snprintf(path, sizeof path, "%s/%s.xmod.tsv", dir, m->name);
     FILE *f = fopen(path, "r");
     if (!f) return 0;

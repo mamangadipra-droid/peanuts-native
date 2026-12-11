@@ -21,6 +21,7 @@ picked with the system file picker, which the app may not open by any path; the 
 Usage: nup.py <file>.nup [packages | ls [<name>] | cat <name> | verify [<name>]]   (exit 1 on a bad file; <name> is a selector with a path)
 """
 import errno, functools, hashlib, io, os, re, stat as _stat, struct, sys, tempfile
+from typing import Tuple, Union
 
 MAGIC, TOC_MAGIC = b'NUP\x01', b'TOC\x01'
 SB = struct.Struct('<4sHHQQ32sQQII16s32s')     # superblock, 0x80 bytes (SPEC §2)
@@ -289,7 +290,7 @@ class Nup:
             else: hi = mid
         return kids[lo] if lo < len(kids) and self.name(kids[lo]) == want else None
 
-    def find(self, inner, start: str | int | tuple[str, int]=''):   # PEANUTS(upstream-candidate): virtual package roots are ('pkg', index).
+    def find(self, inner, start: Union[str, int, Tuple[str, int]]=''):   # PEANUTS(upstream-candidate): virtual package roots are ('pkg', index).
         """The node of a path inside the container ('' its root; 'update/458752/romfs/a/b', 'base/exefs/main'); FileNotFoundError when there is none"""
         k = start
         for part in inner.split('/'):

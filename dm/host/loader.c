@@ -313,7 +313,7 @@ static void oot_patches_apply(void) {
 // The settings in the state page, written when the game starts (main.c, after host loading): on iOS the loading runs at app launch, before the launcher has set DM_FPS_TARGET and
 // DM_RENDER_SCALE (Launcher.swift), and nothing reads the page before the game runs
 __attribute__((weak)) void dm_fps_step_fold(void) {}   // hle_fpslock.c; tests that link the loader alone have no limiter
-static int fpslocker_clock_selected(void);   // PEANUTS: defined below for every platform (the Mac host had a second definition here)
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void);   // PEANUTS: shared with the iOS host link; the Mac host had a second definition here
 void dm_fps_state_apply(void) {
     oot_patches_apply();
     if (!dm_fps_state) return;
@@ -939,7 +939,9 @@ void *dm_module_arena_tail(size_t size) {
 // PEANUTS begin: a run with an exlaunch-style hook module (dm.h g_hook_pack). The test is ModdedBuild.exlaunchWarning's: a module a mod supplied (pack.tsv's mod_build
 // rows; main never counts) whose bytes hold "exlaunch" or "exl::" in any case, or a subsdk9 from a mod (exlaunch's own default). Only such a run changes; every other
 // pack maps and answers exactly as before
-int g_hook_pack; uint8_t *g_rtld; static char g_hook_name[32];
+__attribute__((used, visibility("default"))) int g_hook_pack = 0;
+__attribute__((used, visibility("default"))) uint8_t *g_rtld = NULL;
+static char g_hook_name[32];
 // The profile's own module list (game.tsv modules row, copied into the pack), for the subsdk9 test below; 1 when it names subsdk9, 0 when it does not, -1 when there is no list to read
 static int profile_has(const char *dir, const char *name) {
     char path[1100], line[512]; snprintf(path, sizeof path, "%s/game.tsv", dir);
@@ -1085,7 +1087,7 @@ static void fpslocker_seal(module_t *m) {
     plat_icache_invalidate(m->base+m->fpslocker_code_off,FPW_AUX_PAGE);
 }
 int dm_fpslocker_plan_active(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_active) return 1;return 0; }
-static int fpslocker_clock_selected(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_clock) return 1;return 0; }
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_clock) return 1;return 0; }
 
 // Seal the code area immediately after copying into anonymous pages (16 KB pages): [0, text_end) and the patch area are read-only+execute, and from then on any write to the code area crashes on the spot;
 // what lies between (ro and data on the same page can only go together) is writable

@@ -638,7 +638,7 @@ static uint32_t process_view(int num, uint64_t *regs) {
         }
     } else {
         int k = pmap_find(dst, size);
-        if (!k || g_pmap[k - 1].dst != dst || g_pmap[k - 1].size != size || g_pmap[k - 1].src != src) r = 0xD401;
+        if (k <= 0 || k > g_npmap || g_pmap[k - 1].dst != dst || g_pmap[k - 1].size != size || g_pmap[k - 1].src != src) r = 0xD401;
         else {
             if (g_pmap[k - 1].before) {
                 dm_hook_guard(m, src - (uintptr_t)m->base, (uint8_t *)(uintptr_t)dst, g_pmap[k - 1].before, g_pmap[k - 1].blen);

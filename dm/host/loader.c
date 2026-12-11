@@ -1047,7 +1047,7 @@ static uint64_t fpslocker_reserve(module_t *m,uint64_t size) {
     struct fpw_plan *p=calloc(1,sizeof *p);if (!p) die("FPSLocker plan allocation");
     int n=fpw_plan_parse(spec,m->build_id,p);if (n<0) die("FPSLocker plan is malformed");
     if (!n) { free(p);die("FPSLocker code plan does not match main build %s",m->build_id); }
-    int owned=getenv("DM_FPSLOCKER_OWNED") && !strcmp(getenv("DM_FPSLOCKER_OWNED"),"1");
+    const char *owned_env = getenv("DM_FPSLOCKER_OWNED"); int owned = owned_env && !strcmp(owned_env, "1");
     m->fpslocker_plan=p;m->fpslocker_active=!owned;m->fpslocker_clock=p->clock;
     if (!owned && p->aux) { m->fpslocker_code_off=size;m->fpslocker_data_off=size+FPW_AUX_PAGE;size+=2*FPW_AUX_PAGE; }
     return size;
@@ -1150,6 +1150,7 @@ __attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) 
 static module_t *xmod_named(const char *name) { for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, name)) return &g_mod[i]; return NULL; }
 // ptrs 0: the table's b / bl rows, before relocation; 1: its ptr rows, after it. into: rows applied, by target module
 static unsigned xmod_apply(module_t *m, const char *dir, unsigned *into, int ptrs) {
+    if (!dir || !m || !m->name || !into) { die("cross-module table arguments are incomplete"); return 0; }
     char path[1024]; snprintf(path, sizeof path, "%s/%s.xmod.tsv", dir, m->name);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
@@ -1216,7 +1217,7 @@ static void xmod_apply_all(const char **mdir, int ptrs) {
     char log[1024] = ""; size_t at = 0;
     for (int i = 0; i < g_nmod && i < 64; i++) {
         unsigned into[64] = {0};
-        if (!mdir || !mdir[i]) die("cross-module table directory missing for %s", g_mod[i].name);
+        if (!mdir) { die("cross-module table directory list is missing"); return; }
         xmod_apply(&g_mod[i], mdir[i], ptrs ? into : g_xmod_b[i], ptrs);
         for (int k = 0; ptrs && k < g_nmod && k < 64; k++) if ((g_xmod_b[i][k] || into[k]) && at < sizeof log - 1) {
             at += (size_t)snprintf(log + at, sizeof log - at, "%s%s", at ? "; " : "", g_mod[i].name);
@@ -1306,7 +1307,9 @@ void run_module_inits(void) {
         // PEANUTS begin: DM_MOD_INIT_ARRAY=1 (a test switch, off by default): a module without DT_INIT that has an init_array (a mod's own module built with
         // devkitA64, such as Luminescent Platinum's subsdk1: 5 entries, static constructors) gets its entries called here in order. rtld calls DT_INIT only,
         // so by default they do not run, as far as is known on the console either; the switch is for a mod whose globals read as zero without them
-        if (!m->init && !m->nro && m->init_arraysz >= 8 && getenv("DM_MOD_INIT_ARRAY") && *getenv("DM_MOD_INIT_ARRAY") == '1') {
+        const char *init_array_env = getenv("DM_MOD_INIT_ARRAY");
+        if (!m->init && !m->nro && m->init_arraysz >= 8 && init_array_env && *init_array_env == '1') {
+            if (!m->base) { die("%s: init_array has no mapped module base", m->name); continue; }
             LOG("%s: no DT_INIT: its %llu init_array entries are called (DM_MOD_INIT_ARRAY=1)", m->name, (unsigned long long)(m->init_arraysz / 8));
             for (uint64_t k = 0; k < m->init_arraysz / 8; k++) {
                 uint64_t f; memcpy(&f, m->base + m->init_array + 8 * k, 8);

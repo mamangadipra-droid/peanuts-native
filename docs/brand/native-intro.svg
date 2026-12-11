@@ -1,36 +1,63 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 820" role="img" aria-labelledby="title desc">
-<title id="title">Native Geometric N Play animated logo</title>
-<desc id="desc">Circuit traces glow, the layered cyan and navy geometric N assembles, the Play triangle pops in, and Native fades into place.</desc>
+<title id="title">Native Geometric N / Play — smooth light-sweep animation</title>
+<desc id="desc">The finished Native emblem remains intact while a soft cyan-white highlight glides across it, the circuit traces gently breathe, and the wordmark fades in.</desc>
 <defs>
-<clipPath id="badge"><rect x="60" y="36" width="600" height="600" rx="138"/></clipPath>
-<filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <clipPath id="badgeClip"><rect x="60" y="36" width="600" height="600" rx="138"/></clipPath>
+  <clipPath id="nClip">
+    <path d="M91 374 126 112 182 112 327 320 377 112 431 112 373 408 325 408 177 207 145 374Z"/>
+    <path d="M111 91 164 91 367 315 405 91 459 91 407 423 356 423 155 201Z"/>
+    <path d="M164 91 216 149 369 319 353 423 302 365 155 201Z"/>
+  </clipPath>
+  <linearGradient id="sweep" x1="-500" y1="0" x2="-100" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+    <stop offset=".42" stop-color="#fff" stop-opacity="0"/>
+    <stop offset=".5" stop-color="#fff" stop-opacity=".56"/>
+    <stop offset=".58" stop-color="#b9f5ff" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    <animate attributeName="x1" values="-500;720" dur="6.4s" repeatCount="indefinite"/>
+    <animate attributeName="x2" values="-100;1120" dur="6.4s" repeatCount="indefinite"/>
+  </linearGradient>
+  <radialGradient id="ambient">
+    <stop offset="0" stop-color="#8beaff" stop-opacity=".28"/>
+    <stop offset="1" stop-color="#8beaff" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="softShadow" x="-20%" y="-20%" width="140%" height="150%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="10" result="blur"/>
+    <feOffset dy="8" result="offset"/>
+    <feComponentTransfer><feFuncA type="linear" slope=".12"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
 </defs>
+<style>
+  .intro { opacity:0; animation:introIn 1.25s cubic-bezier(.22,.8,.25,1) .12s forwards; }
+  .breath { transform-box:fill-box; transform-origin:center; animation:breath 6.8s ease-in-out 1.4s infinite; }
+  .word { opacity:0; transform:translateY(10px); animation:wordIn 1.1s cubic-bezier(.2,.75,.25,1) .7s forwards; }
+  .circuit { animation:trace 5.8s ease-in-out infinite; }
+  @keyframes introIn { from {opacity:0; transform:translateY(12px) scale(.985)} to {opacity:1; transform:translateY(0) scale(1)} }
+  @keyframes breath { 0%,100% { transform:scale(1) } 50% { transform:scale(1.012) } }
+  @keyframes wordIn { to {opacity:1; transform:translateY(0)} }
+  @keyframes trace { 0%,100% {opacity:.42} 50% {opacity:.82} }
+  @media (prefers-reduced-motion: reduce) {
+    .intro,.breath,.word,.circuit { animation:none !important; opacity:1 !important; transform:none !important; }
+  }
+</style>
 <rect width="720" height="820" fill="#FFFFFF"/>
-<rect x="60" y="36" width="600" height="600" rx="138" fill="#EAF8FD"/>
-<g clip-path="url(#badge)" fill="none" stroke="#A9D8E9" stroke-width="9" stroke-linecap="round" opacity=".65">
-<path d="M20 180h88l30 30v55H82v55H20M20 390h72v-42h45v-40M700 140h-78l-38 38v52h-42M700 440h-70v-52h-42v-40M150 10v68h48l28 28M520 10v58h-46l-30 30M150 670v-70h48l28-28M560 670v-78h-45l-32-32"/>
-<path d="M32 235h45m-45 22h32M685 265h-42m42 22h-32M260 20h50m-50 22h32M460 650h-48m48-22h-32"/>
-<animate attributeName="opacity" values=".2;.9;.45;.8;.2" dur="3.8s" repeatCount="indefinite"/>
+<g class="intro">
+  <rect x="60" y="36" width="600" height="600" rx="138" fill="#EAF8FD"/>
+  <ellipse cx="360" cy="334" rx="255" ry="230" fill="url(#ambient)" opacity=".72"/>
+  <g clip-path="url(#badgeClip)" class="circuit" fill="none" stroke="#A9D8E9" stroke-width="9" stroke-linecap="round" opacity=".58">
+    <path d="M20 180h88l30 30v55H82v55H20M20 390h72v-42h45v-40M700 140h-78l-38 38v52h-42M700 440h-70v-52h-42v-40M150 10v68h48l28 28M520 10v58h-46l-30 30M150 670v-70h48l28-28M560 670v-78h-45l-32-32"/>
+    <path d="M32 235h45m-45 22h32M685 265h-42m42 22h-32M260 20h50m-50 22h32M460 650h-48m48-22h-32"/>
+  </g>
+  <g class="breath" filter="url(#softShadow)">
+    <g transform="translate(92 86)">
+      <path d="M91 374 126 112 182 112 327 320 377 112 431 112 373 408 325 408 177 207 145 374Z" fill="#06234A"/>
+      <path d="M111 91 164 91 367 315 405 91 459 91 407 423 356 423 155 201Z" fill="#00BFE8"/>
+      <path d="M164 91 216 149 369 319 353 423 302 365 155 201Z" fill="#0879D8" opacity=".94"/>
+      <path d="M211 286 211 355Q211 371 227 362L281 332Q296 323 281 314L227 280Q211 271 211 286Z" fill="#06234A"/>
+      <rect x="0" y="0" width="512" height="512" fill="url(#sweep)" clip-path="url(#nClip)" opacity=".88"/>
+    </g>
+  </g>
 </g>
-<g transform="translate(92 86)">
-<path d="M91 390 132 74 199 74 374 324 434 74 499 74 429 432 370 432 193 190 154 390Z" fill="#06234A" opacity="0">
-<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.12;.42;.88;1" dur="3.8s" repeatCount="indefinite"/>
-<animateTransform attributeName="transform" type="translate" values="0 22;0 22;0 0;0 0;0 0" keyTimes="0;.12;.42;.88;1" dur="3.8s" repeatCount="indefinite"/>
-</path>
-<path d="M111 48 174 48 418 317 464 48 529 48 468 452 407 452 164 186Z" fill="#00BFE8" opacity="0" filter="url(#glow)">
-<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.25;.55;.88;1" dur="3.8s" repeatCount="indefinite"/>
-<animateTransform attributeName="transform" type="translate" values="0 -20;0 -20;0 0;0 0;0 0" keyTimes="0;.25;.55;.88;1" dur="3.8s" repeatCount="indefinite"/>
-</path>
-<path d="M174 48 237 117 420 320 400 452 339 381 164 186Z" fill="#0879D8" opacity="0">
-<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.32;.58;.88;1" dur="3.8s" repeatCount="indefinite"/>
-</path>
-<path d="M246 294 246 366Q246 387 267 375L333 338Q352 327 333 316L267 278Q246 266 246 294Z" fill="#06234A" opacity="0">
-<animate attributeName="opacity" values="0;0;0;1;1" keyTimes="0;.48;.58;.7;1" dur="3.8s" repeatCount="indefinite"/>
-<animateTransform attributeName="transform" type="scale" additive="sum" values=".65;.65;1.08;1;1" keyTimes="0;.48;.7;.78;1" dur="3.8s" repeatCount="indefinite"/>
-</path>
-</g>
-<text x="360" y="760" text-anchor="middle" fill="#06234A" font-family="Arial, Helvetica, sans-serif" font-size="86" font-weight="750" letter-spacing="-2" opacity="0">Native
-<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.64;.82;.92;1" dur="3.8s" repeatCount="indefinite"/>
-<animateTransform attributeName="transform" type="translate" values="0 14;0 14;0 0;0 0;0 0" keyTimes="0;.64;.82;.92;1" dur="3.8s" repeatCount="indefinite"/>
-</text>
+<text class="word" x="360" y="758" text-anchor="middle" fill="#06234A" font-family="Arial, Helvetica, sans-serif" font-size="88" font-weight="750" letter-spacing="-2">Native</text>
 </svg>

@@ -121,6 +121,9 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('import android', (BUILD / 'ProfileManifest.java').read_text(encoding='utf-8'), 'ProfileManifest runs on a plain JVM')
         gradle = (APP / 'build.gradle').read_text(encoding='utf-8')
         self.assertNotIn('pso_manifest', gradle, 'tools.zip and the build kits carry pso_manifest.tsv (no exclude names it)')
+        native = (REPO / 'dm/gfx/vk_android/vka_pso.c').read_text(encoding='utf-8')
+        self.assertIn('pl_slurp(getenv("DM_PROFILE_MANIFEST")', native, 'Vulkan preparation must consume the manifest')
+        self.assertIn('memcpy(g_pairs + g_npairs, md, nm * sizeof(prec))', native, 'manifest records must join the preparation list')
 
 
 if __name__ == '__main__':

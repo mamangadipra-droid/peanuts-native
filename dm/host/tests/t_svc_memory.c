@@ -533,7 +533,7 @@ static void hook_tables(uint8_t *text) {   // main's rewriter tables: a site at 
     memcpy(text + 0x304, orig + 2, 8);   // the moved sequence's middle: the file's words, its copy runs
     *(uint32_t *)(text + 0x404) = 0x14000300;
     snprintf(hook_dir, sizeof hook_dir, "%s/t_svc_hooks.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
-    assert(mkdtemp(hook_dir));
+    char *created = mkdtemp(hook_dir); assert(created);
     char p[300]; snprintf(p, sizeof p, "%s/main.changed.tsv", hook_dir);
     FILE *f = fopen(p, "w"); assert(f);
     fprintf(f, "# BUILD_ID\t%s\n0x200\t0x4\n0x300\t0xc\n0x404\t0x4\n", g_mod[0].build_id); fclose(f);
@@ -554,8 +554,9 @@ static void hook_run(void) {
       assert(calls < 1000); }
     assert(!call4(0x74, rw, H, 0, PG) && !g_npmap);                // and the placeholder answer
     uint8_t *raw = plat_mem_reserve_shared(3 * RTLD_PAGE + 0x1c000);   // (16 KiB-aligned inside: a 4 KiB phone runs the 16 KiB build too)
+    assert(raw);
     uint8_t *a = (uint8_t *)(((uintptr_t)raw + 0x3fff) & ~(uintptr_t)0x3fff), *b = a + 3 * RTLD_PAGE;
-    assert(raw && !mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE));
+    assert(!mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE));
     g_rtld = a; g_hook_pack = 1;
     assert(info(65001) == H && !info(65000));
     { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] && r[0] == r[1]); }   // in a hook run the tick is in x0 as well

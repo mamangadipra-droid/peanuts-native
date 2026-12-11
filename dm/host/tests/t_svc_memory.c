@@ -556,7 +556,7 @@ static void hook_run(void) {
     uint8_t *raw = plat_mem_reserve_shared(3 * RTLD_PAGE + 0x1c000);   // (16 KiB-aligned inside: a 4 KiB phone runs the 16 KiB build too)
     assert(raw);
     uint8_t *a = (uint8_t *)(((uintptr_t)raw + 0x3fff) & ~(uintptr_t)0x3fff), *b = a + 3 * RTLD_PAGE;
-    assert(!mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE));
+    if (mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE)) { perror("mprotect stand-in rtld"); exit(1); }
     g_rtld = a; g_hook_pack = 1;
     assert(info(65001) == H && !info(65000));
     { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] && r[0] == r[1]); }   // in a hook run the tick is in x0 as well

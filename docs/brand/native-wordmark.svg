@@ -2,6 +2,15 @@
 <title id="title">Native Geometric N Play wordmark</title>
 <desc id="desc">The cyan and navy geometric N Play emblem beside the Native wordmark.</desc>
 <rect width="1180" height="420" rx="28" fill="#FFFFFF"/>
-<g transform="translate(16 12) scale(.76)"><image href="native-mark.svg" width="512" height="512"/></g>
+<g transform="translate(8 8) scale(.78)">
+<rect x="18" y="18" width="476" height="476" rx="112" fill="#EAF8FD"/>
+<g fill="none" stroke="#A9D8E9" stroke-width="8" stroke-linecap="round" opacity=".68">
+<path d="M0 142h65l28 28v48H60v42H0M0 300h54v-34h36v-34M512 112h-58l-30 30v44h-30M512 354h-55v-42h-34v-40M90 0v54h38l22 22M360 0v45h-36l-25 25M112 512v-58h40l22-22M400 512v-65h-34l-22-22"/>
+</g>
+<path d="M91 374 126 112 182 112 327 320 377 112 431 112 373 408 325 408 177 207 145 374Z" fill="#06234A"/>
+<path d="M111 91 164 91 367 315 405 91 459 91 407 423 356 423 155 201Z" fill="#00BFE8"/>
+<path d="M164 91 216 149 369 319 353 423 302 365 155 201Z" fill="#0879D8"/>
+<path d="M211 286 211 355Q211 371 227 362L281 332Q296 323 281 314L227 280Q211 271 211 286Z" fill="#06234A"/>
+</g>
 <text x="430" y="267" fill="#06234A" font-family="Arial, Helvetica, sans-serif" font-size="164" font-weight="750" letter-spacing="-7">Native</text>
 </svg>

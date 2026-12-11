@@ -1,14 +1,18 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import struct
-import tempfile
+import sys
 import unittest
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "la_noire_main_crash_context.py"
 SPEC = importlib.util.spec_from_file_location("la_noire_main_crash_context", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
+sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 
@@ -25,7 +29,11 @@ class MainCrashContextTests(unittest.TestCase):
         image = bytearray(0x100)
         struct.pack_into("<I", image, 0x40, 0xF9400008)
         struct.pack_into("<I", image, 0x44, 0xB9400262)
-        MODULE.print_window(bytes(image), "crash", 0x40, 4)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            MODULE.print_window(bytes(image), "crash", 0x40, 4)
+        self.assertIn(">>> main+00000040: f9400008", out.getvalue())
+        self.assertIn("main+00000044: b9400262", out.getvalue())
 
     def test_window_rejects_unaligned_offset(self):
         with self.assertRaises(ValueError):
@@ -35,21 +43,29 @@ class MainCrashContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.print_window(bytes(0x100), "bad", 0x100, 4)
 
-    def test_load_nso_rejects_non_matching_build_id(self):
-        # Construct a minimal fake module parser result without a real NSO.
+    def test_main_rejects_wrong_build_id(self):
         class FakeImage:
-            image = bytearray(0x100)
+            image = bytearray(MODULE.EXPECTED_TEXT_BYTES)
             build_id = bytes.fromhex("00" * 32)
-            segments = ((0, 0x80), (0x1000, 0x20), (0x2000, 0x20))
+            segments = ((0, MODULE.EXPECTED_TEXT_BYTES), (0xEDF000, 0x1000), (0xEF0000, 0x1000))
 
-        original = MODULE.load_nso
-        try:
-            MODULE.load_nso = lambda repo, path: (FakeImage.image, FakeImage.build_id, FakeImage.segments)
-            image, build_id, segments = MODULE.load_nso(REPO, pathlib.Path("unused"))
-            self.assertNotEqual(build_id[:16].hex(), MODULE.EXPECTED_BUILD_ID)
-            self.assertEqual(segments[0], (0, 0x80))
-        finally:
-            MODULE.load_nso = original
+        with (
+            mock.patch.object(MODULE, "load_nso", return_value=(FakeImage.image, FakeImage.build_id, FakeImage.segments)),
+            mock.patch.object(sys, "argv", ["la_noire_main_crash_context.py", "not-used.nso"]),
+        ):
+            with self.assertRaisesRegex(SystemExit, "Build ID mismatch"):
+                MODULE.main()
+
+    def test_main_rejects_wrong_text_segment(self):
+        build_id = bytes.fromhex(MODULE.EXPECTED_BUILD_ID) + bytes(16)
+        fake_image = bytearray(MODULE.EXPECTED_TEXT_BYTES)
+        wrong_segments = ((0, MODULE.EXPECTED_TEXT_BYTES - 4), (0xEDF000, 0x1000), (0xEF0000, 0x1000))
+        with (
+            mock.patch.object(MODULE, "load_nso", return_value=(fake_image, build_id, wrong_segments)),
+            mock.patch.object(sys, "argv", ["la_noire_main_crash_context.py", "not-used.nso"]),
+        ):
+            with self.assertRaisesRegex(SystemExit, "text segment mismatch"):
+                MODULE.main()
 
 
 if __name__ == "__main__":

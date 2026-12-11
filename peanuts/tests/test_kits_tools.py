@@ -346,7 +346,13 @@ class ReleaseProfiles(unittest.TestCase):
         """game.tsv (a name and a build row) for every release game, and shader_map.tsv unless the profile says the game has no NVN shaders
         (pack_android.py no_nvn_shaders: a shader_note saying so, or a vk_capture.tsv or gl_capture.tsv)"""
         games = kits.release_games(REPO)
-        self.assertEqual(sorted(games), sorted((REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()))
+        shipped = (REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()
+        self.assertEqual(sorted(games), sorted(shipped))
+        self.assertEqual(len(games), len(set(games)), 'duplicate build IDs')
+        self.assertIn('0100801011C3E000', games, 'Persona 5 Strikers must remain in the release APK')
+        self.assertNotIn('0100830004FB6000', games, 'L.A. Noire is experimental and must stay out of the release APK')
+        self.assertTrue(all((REPO / 'dm/games' / g / 'game.tsv').is_file() for g in games))
+        self.assertLess(len(games), len(shipped), 'release IDs without profiles must not be passed to Gradle')
         for g in games:
             d = REPO / 'dm/games' / g
             with self.subTest(game=g):

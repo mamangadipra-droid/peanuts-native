@@ -1126,6 +1126,16 @@ static void map_image(module_t *m, const char *dir) {
 }
 #endif
 
+// The Android loader owns hook-pack and FPSLocker runtime state. The iOS host
+// still links the shared SVC/loader code, but it never loads Android hook packs
+// or selects the Android FPSLocker clock. Provide explicit inert definitions on
+// non-Android hosts rather than leaving cross-platform references unresolved.
+#if !PLAT_ANDROID
+__attribute__((used, visibility("default"))) int g_hook_pack = 0;
+__attribute__((used, visibility("default"))) uint8_t *g_rtld = NULL;
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) { return 0; }
+#endif
+
 // PEANUTS begin: cross-module branches of a build with code mods (dm/tools/xmod.py, patch_nso.py --xmod). A mod made for the console may branch straight from one
 // module into another at the distance the two have there, each right after the one before it: Luminescent Platinum for Pokemon Brilliant Diamond 1.3.0 patches 106
 // b / bl into main that go to the subsdk1 it adds (at main+0x5708000 on the console), and that module calls main 1,228 times the same way. Here every module carries

@@ -340,10 +340,10 @@ $(B)/t_time: t_time.c ../hle_time.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_time.c
 $(B)/t_oe: t_oe.c t_bigstack_stub.c ../hle_oe.c ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -Wno-unused-function -I.. $(GINC) -o $@ t_oe.c
-$(B)/t_condvar: t_condvar.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
-	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c ../hle_thread.c
-$(B)/t_condvar_old: t_condvar.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
-	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -DDM_TEST_CV_OLD_ORDER -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c ../hle_thread.c
+$(B)/t_condvar: t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c
+$(B)/t_condvar_old: t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c ../dm.h $(GAME_H) | $(B)
+	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -DDM_TEST_CV_OLD_ORDER -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c
 # PEANUTS: ArbitrateLock's spin (PN_LOCK_SPIN, issue #392): guest threads through dm_thread_enter (DM_TEST_THREAD_ENTER)
 $(B)/t_lockspin: t_lockspin.c t_condvar_stub.c ../hle_thread.c ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -DDM_TEST_THREAD_ENTER -I.. $(GINC) -o $@ t_lockspin.c t_condvar_stub.c ../hle_thread.c

@@ -17,7 +17,7 @@
 typedef Result (*sf_answer)(unsigned cmd, uint32_t *copy);
 static struct { char name[16]; int used, domain; uint64_t seen; sf_answer answer; sf_serve serve; unsigned next_obj; } g_sf[SF_MAX];   // PEANUTS: seen is a 64-bit set of the objects / commands logged; serve, next_obj: services that read their requests (hle.h sf_req)
 static pthread_mutex_t g_sf_mu = PTHREAD_MUTEX_INITIALIZER;
-static const char *const sf_served[] = {"olsc:u", "caps:su", "caps:u", "caps:a", "caps:c", "caps:sc", "caps:ss", "bt", "btm:u"};   // PEANUTS(upstream-candidate): offline Bluetooth
+static const char *const sf_served[] = {"olsc:u", "caps:su", "caps:u", "caps:a", "caps:c", "caps:sc", "caps:ss", "bt", "btm:u", "irs"};   // PEANUTS(upstream-candidate): offline Bluetooth and IR camera
 // PEANUTS: services that read their requests and answer with data (hle.h sf_req), each only when its condition holds (the audio renderer service: an SDK with no renderer of its own)
 Result dm_audren_serve(sf_req *r); int dm_audren_served(void);   // hle_audren_svc.c
 static struct { const char *name; sf_serve serve; int (*when)(void); } const sf_serving[] = {{"audren:u", dm_audren_serve, dm_audren_served}};
@@ -70,6 +70,16 @@ static Result bluetooth_answer(const char *name, int domain, unsigned object, un
     }
 }
 // PEANUTS end
+
+// The SDK 1.3 IR camera service is unavailable on the Android host. Keep requests
+// successful but report the camera as unconnected (status 2) instead of aborting
+// the game with ResultNotRegistered.
+static Result irs_answer(unsigned cmd, uint32_t *copy, uint32_t *value) {
+    (void)cmd;
+    (void)copy;
+    *value = 2;
+    return RES_OK;
+}
 
 // A host session the host hands out itself, not through sm: answered like the served services
 uint32_t dm_sf_host_session(const char *name) { uint32_t h = sf_new(name, 0, NULL); LOG("sf: %s → host session %#x (every request succeeds with zeroed output)", name, h); return h; }
@@ -211,6 +221,8 @@ HLE_FORCE_BIG("_ZN2nn2sf4hipc15SendSyncRequestENS_3svc6HandleEPvm", "send a requ
     } else
     // PEANUTS end
     if (g_sf[i].answer) res = g_sf[i].answer(cmd & 0xffff, &copy);
+    else if (!strcmp(name, "irs"))
+        res = irs_answer(cmd & 0xffff, &copy, &value);
     else if (!strcmp(name, "bt") || !strcmp(name, "btm:u") || !strcmp(name, "btm:core"))
         res = bluetooth_answer(name, dom, obj, cmd, &copy, &move, &child, &value);
     if (first || trace) LOG("sf: %s object %u command %u (%u data words in): result %#x", name, obj, cmd, ndw, res);

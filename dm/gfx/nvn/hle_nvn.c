@@ -103,10 +103,17 @@ static void nvn_init_slots(void) {
     g_nsem = hit;
 }
 
+static NVNqueueGetErrorResult h_nvnDeviceWaitForError(void) {
+    return NVN_QUEUE_GET_ERROR_RESULT_GPU_NO_ERROR;
+}
+
 static void *nvn_lookup(const char *name) {
     nvn_init_slots();
     for (unsigned i = 0; i < NVN_NFUNC; i++)
         if (!strcmp(nvn_names[i], name)) return nvn_counting() ? nvn_thunk[i] : nvn_thunk_fast[i];
+    // SDK 1.3.1 can request this symbol before the queue error API is used.
+    // No GPU error is pending in the host replay, so report success/no error.
+    if (!strcmp(name, "nvnDeviceWaitForError")) return (void *)h_nvnDeviceWaitForError;
     LOG("[RED] NVN address lookup of an unknown name: %s", name ? name : "(null)");
     return NULL;
 }

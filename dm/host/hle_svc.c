@@ -787,10 +787,10 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         uint64_t ab = (uintptr_t)g_alias, ae = ab + g_alias_cap, rb = 0, rn = 0;
         int mapped = 0, in_alias = addr >= ab && addr < ae;
         if (in_alias) alias_query(addr, &rb, &rn, &mapped);
+        if (in_alias && mapped) { base=rb; size=rn; state=5; perm=3; }
         else if (g_heap && ai >= (uintptr_t)g_heap && ai - (uintptr_t)g_heap < g_heap_cur) { base=(uint64_t)(uintptr_t)g_heap; size=g_heap_cur; state=5/*Heap*/; perm=3; }
         else if ((k = map_find(addr, 1))) { base=g_map[k-1].base; size=g_map[k-1].size; state=g_map[k-1].state; perm=3; }
         else if ((k = pmap_find(addr, 1))) { base=g_pmap[k-1].dst; size=g_pmap[k-1].size; state=0x0F/*SharedCode*/; perm=3; }   // PEANUTS: a view of code
-        else if (in_alias && mapped) { base=rb; size=rn; state=5; perm=3; }
         else if (g_as && ai >= (uintptr_t)g_as && ai - (uintptr_t)g_as < g_reserve) {   // free: up to the adjacent mapping/heap boundary
             uint64_t lo = (uint64_t)g_as, hi = (uint64_t)g_as + g_reserve;
             if (g_heap && ai >= (uintptr_t)g_heap) lo = (uint64_t)(uintptr_t)g_heap + g_heap_cur;

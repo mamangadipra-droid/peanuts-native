@@ -120,7 +120,7 @@ def rules(repo):
     try:
         tools, kits = block(g, "tasks.register('nxPackTools', Zip)"), block(g, "tasks.register('nxKits')")
     except ValueError as e:
-        raise Problem(f'android/app/build.gradle: {e}')
+        raise Problem(f'android/app/build.gradle: {e}') from e
     for want in ('''nxGames.each { include nxKits == 'remote' ? "dm/games/$it/game.tsv" : "dm/games/$it/**" }''', "include 'dm/games/*/patches.py'", "exclude 'dm/games/*/mod_ports/**'"):
         if want not in tools:
             raise Problem(f"build.gradle's nxPackTools no longer has {want}: kits.py's tools_files models a game's includes after it")
@@ -248,7 +248,7 @@ def read_kit(path):
             infos = z.infolist()
             return infos, {i.filename: z.read(i) for i in infos}
     except (zipfile.BadZipFile, OSError, EOFError) as e:
-        raise Problem(f'{Path(path).name}: not a zip ({e})')
+        raise Problem(f'{Path(path).name}: not a zip ({e})') from e
 
 
 def kit_tsv(g, files, hashes=None):
@@ -711,8 +711,8 @@ def published(new, old, history=None, repo=REPO):
 def openssl(*args):
     try:
         r = subprocess.run(['openssl', *[str(a) for a in args]], capture_output=True, text=True)
-    except FileNotFoundError:
-        raise Problem('signing needs openssl, which is not installed')
+    except FileNotFoundError as e:
+        raise Problem('signing needs openssl, which is not installed') from e
     if r.returncode:
         raise Problem(f'openssl {args[0]}: {r.stderr.strip()}')
 
@@ -740,9 +740,9 @@ def sign(repo, private, files):
         openssl('dgst', '-sha256', '-sign', private, '-out', f'{f}.sig', f)
         try:
             openssl('dgst', '-sha256', '-verify', pub, '-signature', f'{f}.sig', f)
-        except Problem:
+        except Problem as e:
             Path(f'{f}.sig').unlink(missing_ok=True)
-            raise Problem(f'{f}: the signature does not check with {SIGNING_KEY}, so the private key is not its pair and no app would take the file')
+            raise Problem(f'{f}: the signature does not check with {SIGNING_KEY}, so the private key is not its pair and no app would take the file') from e
     return len(files)
 
 

@@ -43,6 +43,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config
+          AGE_VERSION="1.4.0"
+          AGE_ARCHIVE="$RUNNER_TEMP/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" -o "$AGE_ARCHIVE"
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $AGE_ARCHIVE" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/age-release"
+          tar -xzf "$AGE_ARCHIVE" -C "$RUNNER_TEMP/age-release"
+          AGE_BIN="$(find "$RUNNER_TEMP/age-release" -type f -name age -perm -u+x | head -n 1)"
+          AGE_KEYGEN_BIN="$(find "$RUNNER_TEMP/age-release" -type f -name age-keygen -perm -u+x | head -n 1)"
+          test -n "$AGE_BIN" && test -n "$AGE_KEYGEN_BIN"
+          sudo install -m 0755 "$AGE_BIN" /usr/local/bin/age
+          sudo install -m 0755 "$AGE_KEYGEN_BIN" /usr/local/bin/age-keygen
+          age --version
           python3 -m pip install --user --break-system-packages fonttools
 
       - name: Install Android SDK components
@@ -59,6 +71,91 @@ jobs:
 
       - name: Build native on-device stage
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
+
+      - name: Check private release prewarm seeds
+        shell: bash
+        env:
+          PN_PREWARM_AGE_IDENTITY: ${{ secrets.PN_PREWARM_AGE_IDENTITY }}
+        run: |
+          set -euo pipefail
+          MANIFEST="peanuts/prewarm-sha256.tsv"
+          SEED_DIR="$RUNNER_TEMP/peanuts-prewarm-seeds"
+          if [ ! -s "$MANIFEST" ]; then
+            echo "::error::Release prewarm manifest is missing or empty."
+            exit 1
+          fi
+          ENCRYPTED_ARCHIVE="peanuts/private/prewarm-seeds.zip.age"
+          if [ ! -s "$ENCRYPTED_ARCHIVE" ]; then
+            echo "::error::Encrypted prewarm archive is missing: $ENCRYPTED_ARCHIVE"
+            exit 1
+          fi
+          if [ -z "${PN_PREWARM_AGE_IDENTITY}" ]; then
+            echo "::error::Missing PN_PREWARM_AGE_IDENTITY Actions secret. Add the age private identity; never add plaintext seed files or the private identity to Git."
+            exit 1
+          fi
+          ARCHIVE="$RUNNER_TEMP/peanuts-prewarm-seeds.zip"
+          IDENTITY_FILE="$RUNNER_TEMP/peanuts-prewarm-age-identity"
+          umask 077
+          export IDENTITY_FILE
+          python3 - <<'PY'
+          import os, pathlib, sys
+          raw = os.environ.get("PN_PREWARM_AGE_IDENTITY", "")
+          normalized = raw.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+          lines = normalized.splitlines()
+          if len(lines) != 1 or not lines[0].startswith("AGE-SECRET-KEY-"):
+              print("::error::PN_PREWARM_AGE_IDENTITY must contain exactly one AGE-SECRET-KEY- private identity line.")
+              print(f"Safe diagnostics: chars={len(raw)}, lines={len(lines)}, prefix_ok={bool(lines and lines[0].startswith('AGE-SECRET-KEY-'))}")
+              sys.exit(1)
+          identity = lines[0]
+          if any(ch.isspace() for ch in identity):
+              print("::error::PN_PREWARM_AGE_IDENTITY contains whitespace inside the identity.")
+              sys.exit(1)
+          pathlib.Path(os.environ["IDENTITY_FILE"]).write_text(identity + "\n", encoding="ascii")
+          print(f"Age identity input validated safely (one line, {len(identity)} characters).")
+          PY
+          if ! age-keygen -y "$IDENTITY_FILE" >/dev/null 2>"$RUNNER_TEMP/peanuts-age-identity-check.log"; then
+            echo "::error::PN_PREWARM_AGE_IDENTITY is not a valid age private identity; secret transport/value is malformed."
+            tail -n 3 "$RUNNER_TEMP/peanuts-age-identity-check.log"
+            exit 1
+          fi
+          age --decrypt --identity "$IDENTITY_FILE" --output "$ARCHIVE" "$ENCRYPTED_ARCHIVE"
+          rm -f "$IDENTITY_FILE" "$RUNNER_TEMP/peanuts-age-identity-check.log"
+          mkdir -p "$SEED_DIR"
+          python3 - "$ARCHIVE" "$SEED_DIR" "$MANIFEST" <<'PY'
+          import hashlib, pathlib, re, sys, zipfile
+          archive, destination, manifest = map(pathlib.Path, sys.argv[1:])
+          rows = {}
+          for line_no, line in enumerate(manifest.read_text(encoding="utf-8").splitlines(), 1):
+              if not line:
+                  continue
+              fields = line.split("\t")
+              if len(fields) != 2 or not re.fullmatch(r"[0-9A-F]{16}", fields[0]) or not re.fullmatch(r"[0-9a-f]{64}", fields[1]):
+                  raise SystemExit(f"Invalid prewarm manifest row {line_no}")
+              if fields[0] in rows:
+                  raise SystemExit(f"Duplicate prewarm manifest title ID {fields[0]}")
+              rows[fields[0]] = fields[1]
+          expected = {f"{title}.seed" for title in rows}
+          with zipfile.ZipFile(archive) as z:
+              entries = [i for i in z.infolist() if not i.is_dir()]
+              names = [pathlib.PurePosixPath(i.filename).name for i in entries]
+              if len(names) != len(set(names)):
+                  raise SystemExit("Seed archive contains duplicate basenames")
+              actual = set(names)
+              missing, extra = expected - actual, actual - expected
+              if missing or extra:
+                  raise SystemExit(f"Seed archive mismatch; missing={sorted(missing)}, extra={sorted(extra)}")
+              for info in entries:
+                  name = pathlib.PurePosixPath(info.filename).name
+                  data = z.read(info)
+                  digest = hashlib.sha256(data).hexdigest()
+                  title = name[:-5]
+                  if digest != rows[title]:
+                      raise SystemExit(f"{name} SHA-256 mismatch: got {digest}, expected {rows[title]}")
+                  (destination / name).write_bytes(data)
+          print(f"Verified {len(rows)} private release prewarm seeds against {manifest}")
+          PY
+          chmod 600 "$SEED_DIR"/*.seed
+          echo "PN_PREWARM_SEEDS=$SEED_DIR" >> "$GITHUB_ENV"
 
       - name: Configure persistent Android signing key
         shell: bash

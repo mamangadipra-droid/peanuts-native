@@ -127,6 +127,10 @@ static memory_info query(uintptr_t a) {
     assert(!r[0] && !r[1] && out[0] == 0xa7);
     for (unsigned i = 41; i < sizeof out; ++i) assert(out[i] == 0xa7);
     memory_info m; memcpy(&m, out + 1, sizeof m);
+    if (m.ipc || m.device || m.reserved || !m.size || a < m.base || a - m.base >= m.size)
+        fprintf(stderr, "QueryMemory invalid: addr=%#llx base=%#llx size=%#llx state=%#x attr=%#x perm=%#x ipc=%u device=%u reserved=%u\\n",
+                (unsigned long long)a, (unsigned long long)m.base, (unsigned long long)m.size,
+                m.state, m.attr, m.perm, m.ipc, m.device, m.reserved);
     assert(!m.ipc && !m.device && !m.reserved && m.size && a >= m.base && a - m.base < m.size);
     return m;
 }

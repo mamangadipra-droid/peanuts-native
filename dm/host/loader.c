@@ -1216,7 +1216,8 @@ static void xmod_apply_all(const char **mdir, int ptrs) {
     char log[1024] = ""; size_t at = 0;
     for (int i = 0; i < g_nmod && i < 64; i++) {
         unsigned into[64] = {0};
-        if (!mdir || !mdir[i]) die("cross-module table directory missing for %s", g_mod[i].name);\n        xmod_apply(&g_mod[i], mdir[i], ptrs ? into : g_xmod_b[i], ptrs);
+        if (!mdir || !mdir[i]) die("cross-module table directory missing for %s", g_mod[i].name);
+        xmod_apply(&g_mod[i], mdir[i], ptrs ? into : g_xmod_b[i], ptrs);
         for (int k = 0; ptrs && k < g_nmod && k < 64; k++) if ((g_xmod_b[i][k] || into[k]) && at < sizeof log - 1) {
             at += (size_t)snprintf(log + at, sizeof log - at, "%s%s", at ? "; " : "", g_mod[i].name);
             if (g_xmod_b[i][k] && at < sizeof log - 1) at += (size_t)snprintf(log + at, sizeof log - at, " %u branches", g_xmod_b[i][k]);
@@ -1316,7 +1317,8 @@ void run_module_inits(void) {
         // PEANUTS end
         if (!m->init || m->nro) continue;   // an NRO's init runs when the game loads it (hle_ro.c)
         LOG("%s: DT_INIT +%#llx (init_array %llu entries)", m->name, m->init, m->init_arraysz / 8);
-        if (!m->base) die("%s: DT_INIT has no mapped module base", m->name);\n        ((void (*)(void))(m->base + m->init))();
+        if (!m->base) die("%s: DT_INIT has no mapped module base", m->name);
+        ((void (*)(void))(m->base + m->init))();
         if (g_hook_pack) svc_hook_views_check();   // PEANUTS: a hook module writes its hooks in its init, through views it may keep (hle_svc.c)
     }
 }

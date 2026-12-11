@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 300" role="img" aria-labelledby="title desc">
+  <title id="title">NATIVE wordmark</title>
+  <desc id="desc">A two-tone geometric N monogram followed by the word NATIVE in spaced uppercase lettering.</desc>
+  <g transform="translate(22 20) scale(.5)">
+    <path d="M112 374V138h75l139 168V138h74v236h-73L186 205v169z" fill="#29343D"/>
+    <path d="M256 312l70-84V138h74v236h-73l-71-86z" fill="#21D4C2"/>
+    <path d="M187 205l69 107 70-84" fill="none" stroke="#21D4C2" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="270" y="178" fill="#EAF2F5" font-family="Inter, Montserrat, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="18">NATIVE</text>
+</svg>

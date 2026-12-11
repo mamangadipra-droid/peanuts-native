@@ -479,16 +479,6 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 </details>
 
 <details>
-<summary><b>2435520275</b></summary>
-
-[github.com/2435520275](https://github.com/2435520275)
-
-- **Graphics:** A sampler table for every pool's span. (#1002)
-- **Tools:** LINKDATA archives with their own index. (#1004)
-
-</details>
-
-<details>
 <summary><b>elliott-groves</b></summary>
 
 [github.com/elliott-groves](https://github.com/elliott-groves)
@@ -833,6 +823,16 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 [github.com/vhoxha08](https://github.com/vhoxha08)
 
 - **Crash-safe saves:** A save is written in place with a recovery journal, and only changed files are copied. (#732, #733)
+
+</details>
+
+<details>
+<summary><b>2435520275</b></summary>
+
+[github.com/2435520275](https://github.com/2435520275)
+
+- **Graphics:** A sampler table for every pool's span. (#1002)
+- **Tools:** LINKDATA archives with their own index. (#1004)
 
 </details>
 

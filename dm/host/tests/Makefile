@@ -321,7 +321,7 @@ $(B)/t_pad_apple: t_pad_apple.m ../pad_apple.h ../dm_input.h | $(B)
 # PEANUTS begin(upstream-candidate): nxnative 84e63860, account::GetUserId takes any handle
 run: $(B)/t_account
 $(B)/t_account: t_account.c t_bigstack_stub.c ../hle_account.c ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
-	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(GINC) -o $@ t_account.c
+	$(CLANG) -O1 -g -Wall -Werror -Wno-unused-function $(GINC) -o $@ t_account.c t_bigstack_stub.c ../hle_bigstack.c $(WEAK_HOST)
 # PEANUTS end
 run: $(B)/t_motion_pro $(B)/t_motion_pro_mac
 $(B)/t_motion_pro: t_motion_pro.c ../motion_pro.h | $(B)
@@ -339,7 +339,7 @@ $(B)/t_haptics_apple: t_haptics_apple.m ../haptics_apple.m ../haptics_apple.h ..
 $(B)/t_time: t_time.c t_bigstack_stub.c ../hle_time.c ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -Wall -Werror -Wno-unused-function -I.. $(GINC) -o $@ t_time.c t_bigstack_stub.c ../hle_bigstack.c $(WEAK_HOST)
 $(B)/t_oe: t_oe.c t_bigstack_stub.c ../hle_oe.c ../hle_bigstack.c ../hle.h ../dm.h $(GAME_H) | $(B)
-	$(CLANG) -O1 -Wno-unused-function -I.. $(GINC) -o $@ t_oe.c
+	$(CLANG) -O1 -Wno-unused-function -I.. $(GINC) -o $@ t_oe.c t_bigstack_stub.c ../hle_bigstack.c $(WEAK_HOST)
 $(B)/t_condvar: t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c ../dm.h $(GAME_H) | $(B)
 	$(CLANG) -O1 -Wno-unused-function -DDM_TEST_HOOKS -I.. $(GINC) -o $@ t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c
 $(B)/t_condvar_old: t_condvar.c t_condvar_stub.c t_bigstack_stub.c ../hle_thread.c ../hle_bigstack.c ../dm.h $(GAME_H) | $(B)

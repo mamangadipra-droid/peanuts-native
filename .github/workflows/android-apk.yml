@@ -42,7 +42,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config
+          sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config age
           python3 -m pip install --user --break-system-packages fonttools
 
       - name: Install Android SDK components
@@ -63,7 +63,7 @@ jobs:
       - name: Check private release prewarm seeds
         shell: bash
         env:
-          PN_PREWARM_SEEDS_B64: ${{ secrets.PN_PREWARM_SEEDS_B64 }}
+          PN_PREWARM_AGE_IDENTITY: ${{ secrets.PN_PREWARM_AGE_IDENTITY }}
         run: |
           set -euo pipefail
           MANIFEST="peanuts/prewarm-sha256.tsv"
@@ -72,12 +72,21 @@ jobs:
             echo "::error::Release prewarm manifest is missing or empty."
             exit 1
           fi
-          if [ -z "${PN_PREWARM_SEEDS_B64}" ]; then
-            echo "::error::Missing PN_PREWARM_SEEDS_B64 Actions secret. Add a base64 ZIP containing one <TITLE_ID>.seed file for every row in peanuts/prewarm-sha256.tsv. Do not commit seeds to Git."
+          ENCRYPTED_ARCHIVE="peanuts/private/prewarm-seeds.zip.age"
+          if [ ! -s "$ENCRYPTED_ARCHIVE" ]; then
+            echo "::error::Encrypted prewarm archive is missing: $ENCRYPTED_ARCHIVE"
+            exit 1
+          fi
+          if [ -z "${PN_PREWARM_AGE_IDENTITY}" ]; then
+            echo "::error::Missing PN_PREWARM_AGE_IDENTITY Actions secret. Add the age private identity; never add plaintext seed files or the private identity to Git."
             exit 1
           fi
           ARCHIVE="$RUNNER_TEMP/peanuts-prewarm-seeds.zip"
-          printf '%s' "$PN_PREWARM_SEEDS_B64" | base64 --decode > "$ARCHIVE"
+          IDENTITY_FILE="$RUNNER_TEMP/peanuts-prewarm-age-identity"
+          umask 077
+          printf '%s\n' "$PN_PREWARM_AGE_IDENTITY" > "$IDENTITY_FILE"
+          age --decrypt --identity "$IDENTITY_FILE" --output "$ARCHIVE" "$ENCRYPTED_ARCHIVE"
+          rm -f "$IDENTITY_FILE"
           mkdir -p "$SEED_DIR"
           python3 - "$ARCHIVE" "$SEED_DIR" "$MANIFEST" <<'PY'
           import hashlib, pathlib, re, sys, zipfile

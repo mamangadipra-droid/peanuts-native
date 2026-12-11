@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-labelledby="title desc">
+  <title id="title">ProjectXV animated logo</title>
+  <desc id="desc">A cyan and violet XV monogram assembles with a light sweep above the ProjectXV wordmark.</desc>
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#72E6FF"/>
+      <stop offset=".52" stop-color="#A7B8FF"/>
+      <stop offset="1" stop-color="#8D72F5"/>
+    </linearGradient>
+    <linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#72E6FF" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#FFFFFF" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#8D72F5" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="markClip"><rect x="300" y="54" width="360" height="360" rx="82"/></clipPath>
+  </defs>
+
+  <rect width="960" height="600" rx="36" fill="#101626"/>
+  <g>
+    <rect x="300" y="54" width="360" height="360" rx="82" fill="#17243B" stroke="#344763" stroke-width="5"/>
+    <path d="M360 126 L430 126 L600 342 L530 342 Z" fill="url(#metal)" opacity="0">
+      <animate attributeName="opacity" values="0;1" keyTimes="0;.48" dur="1.4s" fill="freeze"/>
+    </path>
+    <path d="M600 126 L530 126 L360 342 L430 342 Z" fill="url(#metal)" opacity="0">
+      <animate attributeName="opacity" values="0;1" keyTimes="0;.62" dur="1.4s" fill="freeze"/>
+    </path>
+    <path d="M432 126 L482 126 L552 342 L502 342 Z" fill="#EAF7FF" opacity="0">
+      <animate attributeName="opacity" values="0;0;1" keyTimes="0;.42;.7" dur="1.5s" fill="freeze"/>
+    </path>
+    <path d="M482 126 L532 126 L462 342 L412 342 Z" fill="#718DF4" opacity="0">
+      <animate attributeName="opacity" values="0;0;1" keyTimes="0;.5;.76" dur="1.5s" fill="freeze"/>
+    </path>
+    <path d="M344 370 H616" stroke="#54D8F2" stroke-width="5" stroke-linecap="round" opacity="0">
+      <animate attributeName="opacity" values="0;0;.9;.45" keyTimes="0;.55;.78;1" dur="2s" repeatCount="indefinite"/>
+    </path>
+    <g clip-path="url(#markClip)" filter="url(#glow)">
+      <rect x="260" y="40" width="90" height="390" fill="url(#sweep)" opacity="0">
+        <animate attributeName="x" values="250;700" dur="2.6s" begin="1.2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;.75;0" dur="2.6s" begin="1.2s" repeatCount="indefinite"/>
+      </rect>
+    </g>
+    <circle cx="480" cy="92" r="5" fill="#72E6FF" filter="url(#glow)">
+      <animate attributeName="opacity" values=".25;1;.25" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <g text-anchor="middle" font-family="Inter, Montserrat, Arial, sans-serif">
+    <text x="480" y="500" fill="#F3F7FF" font-size="64" font-weight="750" letter-spacing="1.5" opacity="0">
+      ProjectXV
+      <animate attributeName="opacity" values="0;0;1" keyTimes="0;.58;1" dur="2s" fill="freeze"/>
+      <animate attributeName="y" values="520;500" keyTimes="0;1" dur="1s" begin=".7s" fill="freeze"/>
+    </text>
+    <text x="480" y="548" fill="#9DB3D2" font-size="18" font-weight="600" letter-spacing="5" opacity="0">
+      INDEPENDENT COMMUNITY BUILD
+      <animate attributeName="opacity" values="0;0;1" keyTimes="0;.75;1" dur="2s" fill="freeze"/>
+    </text>
+  </g>
+</svg>

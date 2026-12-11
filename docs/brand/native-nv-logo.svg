@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 760" role="img" aria-labelledby="title description">
+  <title id="title">NATIVE N/V logo</title>
+  <desc id="description">A geometric N/V monogram with pale circuit traces and a white uppercase wordmark.</desc>
+  <defs>
+    <linearGradient id="badge" x1="70" y1="70" x2="570" y2="580" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8fdff"/>
+      <stop offset="1" stop-color="#dff5fc"/>
+    </linearGradient>
+    <linearGradient id="vFill" x1="220" y1="166" x2="490" y2="458" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16afd0"/>
+      <stop offset=".52" stop-color="#117bb8"/>
+      <stop offset="1" stop-color="#104c91"/>
+    </linearGradient>
+    <filter id="circuitGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="markShadow" x="90" y="130" width="460" height="380" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+      <feOffset dy="8"/>
+      <feColorMatrix values="0 0 0 0 .025 0 0 0 0 .12 0 0 0 0 .25 0 0 0 .2 0"/>
+      <feBlend in2="SourceGraphic"/>
+    </filter>
+    <clipPath id="badgeClip">
+      <rect x="55" y="48" width="530" height="530" rx="126"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#badgeClip)">
+    <rect x="55" y="48" width="530" height="530" rx="126" fill="url(#badge)"/>
+    <g fill="none" stroke="#83cde1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".58" filter="url(#circuitGlow)">
+      <path d="M66 216h62q22 0 22 22v29q0 20 20 20h18"/>
+      <path d="M574 165h-46q-24 0-24 24v30q0 19-19 19h-21"/>
+      <path d="M77 434h51q21 0 21-21v-28q0-20 20-20h23"/>
+      <path d="M566 407h-48q-22 0-22 22v26q0 20-20 20h-27"/>
+      <path d="M221 62v41q0 20 20 20h21"/>
+      <path d="M413 565v-39q0-20-20-20h-22"/>
+      <circle cx="150" cy="216" r="8" fill="#83cde1"/>
+      <circle cx="507" cy="165" r="8" fill="#83cde1"/>
+      <circle cx="149" cy="434" r="8" fill="#83cde1"/>
+      <circle cx="496" cy="407" r="8" fill="#83cde1"/>
+      <circle cx="221" cy="103" r="7" fill="#83cde1"/>
+      <circle cx="413" cy="526" r="7" fill="#83cde1"/>
+    </g>
+    <g filter="url(#markShadow)">
+      <path d="M160 166h72v292h-72z" fill="#a0aab7"/>
+      <path d="M220 166h75l60 154 60-154h75L384 458h-61z" fill="url(#vFill)"/>
+    </g>
+  </g>
+  <text x="320" y="696" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="76" font-weight="700" letter-spacing="1">NATIVE</text>
+</svg>

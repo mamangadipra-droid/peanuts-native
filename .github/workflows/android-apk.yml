@@ -42,7 +42,19 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config age
+          sudo apt-get install -y zsh cmake ninja-build build-essential clang lld pkg-config
+          AGE_VERSION="1.4.0"
+          AGE_ARCHIVE="$RUNNER_TEMP/age-v${AGE_VERSION}-linux-amd64.tar.gz"
+          curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" -o "$AGE_ARCHIVE"
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $AGE_ARCHIVE" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/age-release"
+          tar -xzf "$AGE_ARCHIVE" -C "$RUNNER_TEMP/age-release"
+          AGE_BIN="$(find "$RUNNER_TEMP/age-release" -type f -name age -perm -u+x | head -n 1)"
+          AGE_KEYGEN_BIN="$(find "$RUNNER_TEMP/age-release" -type f -name age-keygen -perm -u+x | head -n 1)"
+          test -n "$AGE_BIN" && test -n "$AGE_KEYGEN_BIN"
+          sudo install -m 0755 "$AGE_BIN" /usr/local/bin/age
+          sudo install -m 0755 "$AGE_KEYGEN_BIN" /usr/local/bin/age-keygen
+          age --version
           python3 -m pip install --user --break-system-packages fonttools
 
       - name: Install Android SDK components

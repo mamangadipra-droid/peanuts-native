@@ -793,8 +793,8 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         else if (in_alias && mapped) { base=rb; size=rn; state=5; perm=3; }
         else if (g_as && ai >= (uintptr_t)g_as && ai - (uintptr_t)g_as < g_reserve) {   // free: up to the adjacent mapping/heap boundary
             uint64_t lo = (uint64_t)g_as, hi = (uint64_t)g_as + g_reserve;
-            if (a >= g_heap) lo = (uint64_t)g_heap + g_heap_cur;
-            else if (hi > (uint64_t)g_heap) hi = (uint64_t)g_heap;
+            if (g_heap && ai >= (uintptr_t)g_heap) lo = (uint64_t)(uintptr_t)g_heap + g_heap_cur;
+            else if (g_heap && hi > (uint64_t)(uintptr_t)g_heap) hi = (uint64_t)(uintptr_t)g_heap;
             if (in_alias) {
                 if (rb > ab && rb > lo) lo = rb;
                 if (rb + rn < ae && rb + rn < hi) hi = rb + rn;

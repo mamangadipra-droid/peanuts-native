@@ -897,6 +897,10 @@ class ReleaseChannels(unittest.TestCase):
         fixture.setUp()
         try:
             fixture.t.version = '0.2.0'
+            # Tree.build() creates the default-version manifest and index.
+            # A release build directory must contain only the requested version.
+            for path in fixture.t.d.glob('kits-*.tsv'):
+                path.unlink()
             fixture.t.manifest()
             fixture.t.index()
             (fixture.t.root / 'peanuts/VERSION').write_text('0.2.0\n')

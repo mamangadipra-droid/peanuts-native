@@ -273,7 +273,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(cm.count('DM_NSP_DIRECT PN_AMIIBO'), 2, 'both host kinds (per game, generic) define PN_AMIIBO')
         bridge = (ROOT / 'android/app/src/main/java/dev/peanuts/Bridge.java').read_text(encoding='utf-8')
         for name in ('amiiboStatus', 'amiiboPlace', 'amiiboRemove', 'amiiboWaitLib'):
-            self.assertIn(f'public static native', bridge)
+            self.assertIn('public static native', bridge)
             self.assertIn(f'Java_dev_peanuts_Bridge_{name}', SRC.read_text(encoding='utf-8'))
             self.assertRegex(bridge, rf'static native \w+ {name}\(')
 

@@ -16,11 +16,11 @@ The supplied reference image is the source of truth for this identity: a pale ic
 
 - `native-mark.svg`: square emblem with pale circuit-board background, layered angular N and Play triangle.
 - `native-wordmark.svg`: horizontal emblem + Native wordmark lockup.
-- `native-intro.svg`: self-contained animated reveal following the same silhouette and palette.
+- `native-intro.svg`: self-contained smooth reveal with a restrained breathing motion, a slow cyan-white light sweep across the N, softly pulsing circuit traces, and a gentle wordmark fade-in.
 
 ## Motion direction
 
-The circuit traces softly illuminate first, the cyan and navy N facets slide into their interlocking positions, the Play triangle pops into view, and the Native wordmark fades upward into place. Keep the loop calm and short. Honor reduced-motion preferences in app integration and use the static mark when motion is disabled.
+Keep the emblem fully assembled and recognizable throughout. Use a slow, continuous light sweep across the N, very subtle scale breathing, softly varying circuit-trace opacity, and a one-time gentle wordmark fade-in. Avoid abrupt part-by-part slides, bouncy scaling, sharp flashes, and excessive glow. The SVG includes a prefers-reduced-motion rule; Android integration should also honor the system animator/reduced-motion settings and use the static mark when motion is disabled.
 
 ## Usage
 

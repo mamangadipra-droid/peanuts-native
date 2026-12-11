@@ -1173,7 +1173,12 @@ static unsigned xmod_apply(module_t *m, const char *dir, unsigned *into, int ptr
             if ((off & 7) || off < m->text_end || off + 8 > end || toff >= t->key_page_off) die("%s: the pointer at %s+%#lx to %s+%#lx is outside the modules' data", path, m->name, off, to, toff);
         } else if ((off & 3) || off + 4 > m->text_end || (toff & 3) || toff >= t->text_end) die("%s: %s+%#lx to %s+%#lx is outside the code", path, m->name, off, to, toff);
         if (isptr != ptrs) continue;
-        if (n == cap && !(rows = realloc(rows, (cap = cap ? cap * 2 : 256) * sizeof *rows))) die("%s: out of memory", path);
+        if (n == cap) {
+            size_t next = cap ? cap * 2 : 256;
+            row_t *grown = realloc(rows, next * sizeof *rows);
+            if (!grown) die("%s: out of memory", path);
+            rows = grown; cap = next;
+        }
         rows[n++] = (row_t){off, toff, t, !strcmp(kind, "bl")};
         if (off < lo) lo = off;
         if (off + 4 > hi) hi = off + 4;

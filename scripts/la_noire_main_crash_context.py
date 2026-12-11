@@ -35,7 +35,7 @@ def load_nso(repo: pathlib.Path, path: pathlib.Path) -> tuple[bytearray, bytes]:
         image = module.read(str(path))
     except Exception as exc:
         raise RuntimeError(f"NSO validation/decompression failed: {exc}") from exc
-    return image.image, bytes(image.build_id)
+    return image.image, bytes(image.build_id), tuple(image.segments)
 
 
 def print_window(image: bytes, label: str, offset: int, radius: int) -> None:
@@ -61,15 +61,18 @@ def main() -> int:
     args = ap.parse_args()
 
     repo = pathlib.Path(__file__).resolve().parents[1]
-    image, build_id = load_nso(repo, args.main_nso)
+    image, build_id, segments = load_nso(repo, args.main_nso)
     got = build_id[:16].hex()
     print(f"NSO_BUILD_ID={got}")
     print(f"IMAGE_BYTES={len(image)}")
+    print(f"TEXT_SEGMENT={segments[0][0]:#x}+{segments[0][1]:#x}")
     print(f"IMAGE_SHA256={hashlib.sha256(image).hexdigest()}")
     if got != EXPECTED_BUILD_ID:
         raise SystemExit(f"[RED] Build ID mismatch; expected {EXPECTED_BUILD_ID}")
-    if len(image) < EXPECTED_TEXT_BYTES:
-        raise SystemExit("[RED] image is shorter than the v0 main text segment")
+    if segments[0] != (0, EXPECTED_TEXT_BYTES):
+        raise SystemExit(
+            f"[RED] text segment mismatch; expected (0, {EXPECTED_TEXT_BYTES:#x}), got {segments[0]}"
+        )
     print(f"BUILD_ID_MATCH=PASS ({EXPECTED_BUILD_ID})")
     print_window(image, "crash", args.crash, args.radius)
     print_window(image, "caller", args.caller, args.radius)

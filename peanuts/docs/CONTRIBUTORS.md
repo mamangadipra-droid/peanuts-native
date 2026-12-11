@@ -105,11 +105,6 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 - **Host:** Frame generation pacing, unmounting add-on content, an unfenced sync, and quieter logs. (#526, #528, #976, #1144)
 - **Games:** Hyrule Warriors: Age of Calamity finds its Expansion Pass.
 
-### [2435520275](https://github.com/2435520275)
-
-- **Graphics:** A sampler table for every pool's span. (#1002)
-- **Tools:** LINKDATA archives with their own index. (#1004)
-
 ### [elliott-groves](https://github.com/elliott-groves)
 
 - **Tools:** Development builds beside the app. (#60)
@@ -287,6 +282,11 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 ### [vhoxha08](https://github.com/vhoxha08)
 
 - **Crash-safe saves:** A save is written in place with a recovery journal, and only changed files are copied. (#732, #733)
+
+### [2435520275](https://github.com/2435520275)
+
+- **Graphics:** A sampler table for every pool's span. (#1002)
+- **Tools:** LINKDATA archives with their own index. (#1004)
 
 ### [bombastompa](https://github.com/bombastompa)
 

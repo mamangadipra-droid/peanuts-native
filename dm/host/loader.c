@@ -1040,7 +1040,7 @@ static void option_apply_patches(module_t *m) {
     LOG("%s: selected option code patches: %d words", m->name, n);
 }
 static uint64_t fpslocker_reserve(module_t *m,uint64_t size) {
-    if (!m || !m->name || strcmp(m->name,"main")) return size;
+    if (!m || strcmp(m->name,"main")) return size;
     // arena_reserve sizes the same allocation before map_image consumes it.
     if (m->fpslocker_plan) return size + (m->fpslocker_code_off ? 2 * FPW_AUX_PAGE : 0);
     const char *spec=getenv("DM_FPSLOCKER_PLAN");if (!spec || !*spec) return size;

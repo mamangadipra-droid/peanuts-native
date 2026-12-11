@@ -1,16 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" role="img" aria-labelledby="title desc">
-  <title id="title">NATIVE logo reveal</title>
-  <desc id="desc">A restrained animation that reveals the graphite left stem, then the turquoise continuous V-turn of the N, followed by the NATIVE wordmark.</desc>
-  <rect width="720" height="720" rx="112" fill="#101820"/>
-  <g transform="translate(104 78)">
-    <path d="M146 140h46v232h-46z" fill="#AAB4BC" opacity="0">
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.18;.82;1" dur="3.4s" repeatCount="indefinite"/>
-    </path>
-    <path d="M146 140h62l92 150 26-150h64l-60 232h-44z" fill="#28B9EE" opacity="0">
-      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.2;.48;.82;1" dur="3.4s" repeatCount="indefinite"/>
-    </path>
-  </g>
-  <text x="360" y="590" text-anchor="middle" fill="#EAF2F5" font-family="Inter, Montserrat, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="17" opacity="0">NATIVE
-    <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.5;.68;.86;1" dur="3.4s" repeatCount="indefinite"/>
-  </text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 820" role="img" aria-labelledby="title desc">
+<title id="title">Native Geometric N Play animated logo</title>
+<desc id="desc">Circuit traces glow, the layered cyan and navy geometric N assembles, the Play triangle pops in, and Native fades into place.</desc>
+<defs>
+<clipPath id="badge"><rect x="60" y="36" width="600" height="600" rx="138"/></clipPath>
+<filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="720" height="820" fill="#FFFFFF"/>
+<rect x="60" y="36" width="600" height="600" rx="138" fill="#EAF8FD"/>
+<g clip-path="url(#badge)" fill="none" stroke="#A9D8E9" stroke-width="9" stroke-linecap="round" opacity=".65">
+<path d="M20 180h88l30 30v55H82v55H20M20 390h72v-42h45v-40M700 140h-78l-38 38v52h-42M700 440h-70v-52h-42v-40M150 10v68h48l28 28M520 10v58h-46l-30 30M150 670v-70h48l28-28M560 670v-78h-45l-32-32"/>
+<path d="M32 235h45m-45 22h32M685 265h-42m42 22h-32M260 20h50m-50 22h32M460 650h-48m48-22h-32"/>
+<animate attributeName="opacity" values=".2;.9;.45;.8;.2" dur="3.8s" repeatCount="indefinite"/>
+</g>
+<g transform="translate(92 86)">
+<path d="M91 390 132 74 199 74 374 324 434 74 499 74 429 432 370 432 193 190 154 390Z" fill="#06234A" opacity="0">
+<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.12;.42;.88;1" dur="3.8s" repeatCount="indefinite"/>
+<animateTransform attributeName="transform" type="translate" values="0 22;0 22;0 0;0 0;0 0" keyTimes="0;.12;.42;.88;1" dur="3.8s" repeatCount="indefinite"/>
+</path>
+<path d="M111 48 174 48 418 317 464 48 529 48 468 452 407 452 164 186Z" fill="#00BFE8" opacity="0" filter="url(#glow)">
+<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.25;.55;.88;1" dur="3.8s" repeatCount="indefinite"/>
+<animateTransform attributeName="transform" type="translate" values="0 -20;0 -20;0 0;0 0;0 0" keyTimes="0;.25;.55;.88;1" dur="3.8s" repeatCount="indefinite"/>
+</path>
+<path d="M174 48 237 117 420 320 400 452 339 381 164 186Z" fill="#0879D8" opacity="0">
+<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.32;.58;.88;1" dur="3.8s" repeatCount="indefinite"/>
+</path>
+<path d="M246 294 246 366Q246 387 267 375L333 338Q352 327 333 316L267 278Q246 266 246 294Z" fill="#06234A" opacity="0">
+<animate attributeName="opacity" values="0;0;0;1;1" keyTimes="0;.48;.58;.7;1" dur="3.8s" repeatCount="indefinite"/>
+<animateTransform attributeName="transform" type="scale" additive="sum" values=".65;.65;1.08;1;1" keyTimes="0;.48;.7;.78;1" dur="3.8s" repeatCount="indefinite"/>
+</path>
+</g>
+<text x="360" y="760" text-anchor="middle" fill="#06234A" font-family="Arial, Helvetica, sans-serif" font-size="86" font-weight="750" letter-spacing="-2" opacity="0">Native
+<animate attributeName="opacity" values="0;0;1;1;1" keyTimes="0;.64;.82;.92;1" dur="3.8s" repeatCount="indefinite"/>
+<animateTransform attributeName="transform" type="translate" values="0 14;0 14;0 0;0 0;0 0" keyTimes="0;.64;.82;.92;1" dur="3.8s" repeatCount="indefinite"/>
+</text>
 </svg>

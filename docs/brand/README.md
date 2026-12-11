@@ -1,28 +1,29 @@
 # NATIVE visual identity
 
-## Core mark
+## Reference direction
 
-The symbol is a single, minimal geometric **N** based on the supplied reference: a straight left stem and one continuous turquoise stroke that travels diagonally down to a sharp central turn, then rises toward the upper right. The turn creates the V-like character; there is no separate V glyph.
+The supplied reference image is the source of truth for this identity: a pale ice-blue rounded-square circuit-board badge, a bold interlocking angular **N** in electric cyan and deep navy, a small dark navy Play triangle, and a large navy **Native** wordmark. Preserve this distinctive layered silhouette; do not simplify it into a plain single-stroke N.
 
-- Graphite: `#AAB4BC` — left stem.
-- Turquoise: `#28B9EE` — diagonal and rising right stroke.
-- Deep background: `#101820`.
-- Wordmark: `NATIVE`, uppercase, bold, with restrained tracking.
+## Palette
 
-The geometry is deliberately simple, with consistent visual weight, balanced spacing, and crisp flat colors. Avoid gradients, extra outlines, bevels, shadows, or decorative cuts in the static mark.
+- Electric cyan: `#00BFE8`
+- Bright blue: `#0879D8`
+- Deep navy: `#06234A`
+- Ice blue: `#DDF4FC`
+- White: `#FFFFFF`
 
 ## Assets
 
-- `native-mark.svg`: square icon mark on a deep background.
-- `native-wordmark.svg`: horizontal lockup.
-- `native-intro.svg`: self-contained, restrained animated reveal.
+- `native-mark.svg`: square emblem with pale circuit-board background, layered angular N and Play triangle.
+- `native-wordmark.svg`: horizontal emblem + Native wordmark lockup.
+- `native-intro.svg`: self-contained animated reveal following the same silhouette and palette.
 
 ## Motion direction
 
-The graphite stem appears first, the turquoise stroke follows as one continuous shape, and the NATIVE wordmark fades in last. Keep the motion calm and short. For product integration, honor reduced-motion preferences and use the static mark when motion is disabled.
+The circuit traces softly illuminate first, the cyan and navy N facets slide into their interlocking positions, the Play triangle pops into view, and the Native wordmark fades upward into place. Keep the loop calm and short. Honor reduced-motion preferences in app integration and use the static mark when motion is disabled.
 
 ## Usage
 
-Keep the N readable at small sizes. Do not add a standalone V, extra colors, gradients, outlines, or unrelated symbols. Use the square mark for launcher/icon contexts and the horizontal lockup where a wordmark is appropriate.
+Use the square mark for launcher/icon contexts and the horizontal lockup where a wordmark is appropriate. Keep the N and Play mark recognizable at small sizes. Do not substitute a different monogram, add unrelated symbols, or change the reference palette.
 
-These are vector brand assets only; they are not yet wired into the Android launcher, splash screen, or APK resources.
+These are vector brand assets. This PR does not yet wire them into Android launcher icons, splash screens, or APK resources; that integration should be a separately validated change.

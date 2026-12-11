@@ -1,7 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">NATIVE N mark</title>
-  <desc id="desc">A clean geometric N formed by a graphite left stem and one continuous turquoise diagonal that turns into a sharp V-shaped base and rises to the right.</desc>
-  <rect width="512" height="512" rx="112" fill="#101820"/>
-  <path d="M146 140h46v232h-46z" fill="#AAB4BC"/>
-  <path d="M146 140h62l92 150 26-150h64l-60 232h-44z" fill="#28B9EE"/>
+<title id="title">Native Geometric N Play emblem</title>
+<desc id="desc">An angular layered cyan and navy N with a navy Play triangle on a pale blue circuit-board badge.</desc>
+<defs><clipPath id="badge"><rect x="18" y="18" width="476" height="476" rx="112"/></clipPath></defs>
+<rect x="18" y="18" width="476" height="476" rx="112" fill="#EAF8FD"/>
+<g clip-path="url(#badge)" fill="none" stroke="#A9D8E9" stroke-width="8" stroke-linecap="round" opacity=".68">
+<path d="M0 142h65l28 28v48H60v42H0M0 300h54v-34h36v-34M512 112h-58l-30 30v44h-30M512 354h-55v-42h-34v-40M90 0v54h38l22 22M360 0v45h-36l-25 25M112 512v-58h40l22-22M400 512v-65h-34l-22-22"/>
+<path d="M25 192h38m-38 18h27M486 205h-38m38 18h-26M210 26h38m-38 18h24M285 486h-42m42-18h-27"/>
+</g>
+<g fill="#86BBD2" opacity=".75"><circle cx="94" cy="170" r="7"/><circle cx="60" cy="267" r="7"/><circle cx="421" cy="142" r="7"/><circle cx="423" cy="312" r="7"/><circle cx="150" cy="76" r="6"/><circle cx="354" cy="439" r="6"/><circle cx="246" cy="472" r="6"/></g>
+<!-- Deep navy rear facet -->
+<path d="M91 374 126 112 182 112 327 320 377 112 431 112 373 408 325 408 177 207 145 374Z" fill="#06234A"/>
+<!-- Electric cyan interlocking front facet -->
+<path d="M111 91 164 91 367 315 405 91 459 91 407 423 356 423 155 201Z" fill="#00BFE8"/>
+<!-- Blue highlight facet -->
+<path d="M164 91 216 149 369 319 353 423 302 365 155 201Z" fill="#0879D8" opacity=".92"/>
+<!-- Navy Play triangle -->
+<path d="M211 286 211 355Q211 371 227 362L281 332Q296 323 281 314L227 280Q211 271 211 286Z" fill="#06234A"/>
 </svg>

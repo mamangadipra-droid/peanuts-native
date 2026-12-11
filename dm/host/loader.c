@@ -1126,11 +1126,10 @@ static void map_image(module_t *m, const char *dir) {
 }
 #endif
 
-// The Android loader owns hook-pack and FPSLocker runtime state. The iOS host
-// still links the shared SVC/loader code, but it never loads Android hook packs
-// or selects the Android FPSLocker clock. Provide explicit inert definitions on
-// non-Android hosts rather than leaving cross-platform references unresolved.
-#if !PLAT_ANDROID
+// iOS links the shared loader but does not compile the Android-only hook-pack
+// and FPSLocker implementations above. Keep inert definitions limited to iOS;
+// macOS host builds already compile those implementations and must not redefine them.
+#if PLAT_IOS
 __attribute__((used, visibility("default"))) int g_hook_pack = 0;
 __attribute__((used, visibility("default"))) uint8_t *g_rtld = NULL;
 __attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) { return 0; }

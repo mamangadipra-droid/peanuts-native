@@ -672,7 +672,7 @@ def next_versions(repo, d, games, date=None):
         other = [x for x in stale(repo, d, {g: rows[g]} if g in rows else {}) if 'stands for' in x]
         if versions and (not commits and not other or git(repo, 'status', '--porcelain', '--', f'{GAME_NOTES}/{g}.tsv').strip()):
             continue   # nothing changed, or a version is being written already
-        show = lambda at: subprocess.run(['git', 'show', f'{at}:{folder}/game.tsv'], cwd=repo, capture_output=True).stdout
+        show = lambda at, folder=folder: subprocess.run(['git', 'show', f'{at}:{folder}/game.tsv'], cwd=repo, capture_output=True).stdout
         new = (repo / folder / 'game.tsv').read_bytes()
         if versions:
             last = version_key(versions[0]['version'])

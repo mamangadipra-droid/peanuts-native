@@ -1039,6 +1039,17 @@ def mods(repo, a):
         print(mod_install(d, a.serial))
 
 
+# ----- the release a line's kits are on
+
+def release_tag(version):
+    """Return the kit release channel for an app version: legacy kits through 0.1.x, then kits-MAJOR.MINOR."""
+    m = re.match(r'(\\d{1,6})\\.(\\d{1,6})(?!\\d)', version or '')
+    if not m:
+        return 'kits'
+    major, minor = int(m.group(1)), int(m.group(2))
+    return 'kits' if major == 0 and minor <= 1 else f'kits-{major}.{minor}'
+
+
 # ----- the command line
 
 def main(argv=None):
@@ -1063,6 +1074,7 @@ def main(argv=None):
     p = m.add_parser('install'); p.add_argument('dir', nargs='?'); p.add_argument('--serial', required=True)
     p = sub.add_parser('keygen'); p.add_argument('private')
     p = sub.add_parser('sign'); p.add_argument('private'); p.add_argument('files', nargs='+')
+    p = sub.add_parser('tag'); p.add_argument('version', nargs='?')
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(newline='\n', encoding='utf-8')   # release-kits.sh reads the output (a manifest, kit names): no CR LF on Windows
     repo = REPO
@@ -1122,6 +1134,8 @@ def main(argv=None):
             print(f'kits.py: the public key is in {keygen(repo, a.private)}: commit it. Keep {a.private} with whoever publishes the kits, never in git.')
         elif a.cmd == 'sign':
             print(f'signed {sign(repo, a.private, a.files)} files')
+        elif a.cmd == 'tag':
+            print(release_tag(a.version or version_of(repo)))
     except Problem as e:
         print(f'kits.py: {e}', file=sys.stderr)
         return 1

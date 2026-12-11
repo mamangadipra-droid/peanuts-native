@@ -9,6 +9,8 @@
 #include <sys/wait.h>   // PEANUTS
 #include <unistd.h>     // PEANUTS
 
+int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+
 static int checks, fails;
 #define CHECK(c, msg) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL: %s\n", msg); } } while (0)
 

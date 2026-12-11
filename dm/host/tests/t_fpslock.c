@@ -10,6 +10,9 @@
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <time.h>
+
+uint64_t now_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
 // PEANUTS: hle_nvn.c thermal_capped, controlled (thermal_check); each call counted
 static int g_hot, g_hot_calls;
 int dm_thermal_capped(void) { g_hot_calls++; return g_hot; }

@@ -1,10 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 320" role="img" aria-labelledby="title desc">
-  <title id="title">NATIVE wordmark</title>
-  <desc id="desc">A minimal two-tone geometric N followed by the NATIVE wordmark.</desc>
-  <rect width="1040" height="320" rx="24" fill="#101820"/>
-  <g transform="translate(42 20)">
-    <path d="M70 32h42v216H70z" fill="#AAB4BC"/>
-    <path d="M70 32h56l86 139 24-139h58l-53 216h-40z" fill="#28B9EE"/>
-  </g>
-  <text x="390" y="207" fill="#EAF2F5" font-family="Inter, Montserrat, Arial, sans-serif" font-size="112" font-weight="700" letter-spacing="16">NATIVE</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 420" role="img" aria-labelledby="title desc">
+<title id="title">Native Geometric N Play wordmark</title>
+<desc id="desc">The cyan and navy geometric N Play emblem beside the Native wordmark.</desc>
+<rect width="1180" height="420" rx="28" fill="#FFFFFF"/>
+<g transform="translate(16 12) scale(.76)"><image href="native-mark.svg" width="512" height="512"/></g>
+<text x="430" y="267" fill="#06234A" font-family="Arial, Helvetica, sans-serif" font-size="164" font-weight="750" letter-spacing="-7">Native</text>
 </svg>

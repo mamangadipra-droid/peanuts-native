@@ -132,6 +132,10 @@ static memory_info query(uintptr_t a) {
 }
 static void expect(uintptr_t a, uintptr_t base, size_t size, unsigned state, unsigned attr, unsigned perm) {
     memory_info m = query(a);
+    if (m.base != base || m.size != size || m.state != state || m.attr != attr || m.perm != perm)
+        fprintf(stderr, "QueryMemory mismatch at %#llx: got base=%#llx size=%#llx state=%#x attr=%#x perm=%#x; expected base=%#llx size=%#llx state=%#x attr=%#x perm=%#x\\n",
+                (unsigned long long)a, (unsigned long long)m.base, (unsigned long long)m.size, m.state, m.attr, m.perm,
+                (unsigned long long)base, (unsigned long long)size, state, attr, perm);
     assert(m.base == base && m.size == size && m.state == state && m.attr == attr && m.perm == perm);
 }
 static void fatal(unsigned svc, uint64_t x0, uint64_t x1, uint64_t x2) {

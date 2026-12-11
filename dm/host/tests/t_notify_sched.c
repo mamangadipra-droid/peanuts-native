@@ -23,6 +23,9 @@ static int observed_wait(pthread_cond_t *cv, pthread_mutex_t *mu) {
 // The notification scheduler test has no guest address space or audio renderer.
 int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
 void dm_audren_dump(void) {}
+// The notification scheduler test has no guest address space or audio renderer.
+int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+void dm_audren_dump(void) {}
 void dm_audio_suspend(int on) { (void)on; }
 void guest_clock_freeze_for(int reason, int on) { (void)reason; (void)on; }
 void dm_gfx_suspend(int on) { (void)on; }

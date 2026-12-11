@@ -347,12 +347,15 @@ class ReleaseProfiles(unittest.TestCase):
         (pack_android.py no_nvn_shaders: a shader_note saying so, or a vk_capture.tsv or gl_capture.tsv)"""
         games = kits.release_games(REPO)
         shipped = (REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()
-        self.assertEqual(sorted(games), sorted(shipped))
+        profile_backed = [g for g in shipped
+                          if (REPO / 'dm/games' / g / 'game.tsv').is_file()
+                          and not (int(g, 16) & 0xF and g[:-1] + '0' in shipped)]
         self.assertEqual(len(games), len(set(games)), 'duplicate build IDs')
+        self.assertEqual(set(games), set(profile_backed), 'nxGames must be exactly the primary release IDs with local profiles')
         self.assertIn('0100801011C3E000', games, 'Persona 5 Strikers must remain in the release APK')
         self.assertNotIn('0100830004FB6000', games, 'L.A. Noire is experimental and must stay out of the release APK')
         self.assertTrue(all((REPO / 'dm/games' / g / 'game.tsv').is_file() for g in games))
-        self.assertLess(len(games), len(shipped), 'release IDs without profiles must not be passed to Gradle')
+        self.assertLess(len(games), len(shipped), 'unprofiled upstream release IDs must not be passed to Gradle')
         for g in games:
             d = REPO / 'dm/games' / g
             with self.subTest(game=g):

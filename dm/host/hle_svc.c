@@ -168,6 +168,10 @@ static int map_find(uint64_t a, uint64_t n) {       // returns a 1-based index, 
     for (int i = 0; i < g_nmap; i++) if (a < g_map[i].base + g_map[i].size && g_map[i].base < a + n) return i + 1;
     return 0;
 }
+static int map_source_find(uint64_t a) {              // 1-based MapMemory source lookup; caller holds g_map_lock
+    for (int i = 0; i < g_nmap; i++) if (a >= g_map[i].src && a < g_map[i].src + g_map[i].size) return i + 1;
+    return 0;
+}
 static void map_add(uint64_t b, uint64_t n, uint64_t src, uint32_t st) {   // caller holds g_map_lock
     if (g_nmap >= MAX_MAP) die("mapping table full");
     g_map[g_nmap++] = (typeof(g_map[0])){b, n, src, st};
@@ -784,6 +788,7 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         if (in_alias) alias_query(addr, &rb, &rn, &mapped);
         if (a >= g_heap && a < g_heap + g_heap_cur) { base=(uint64_t)g_heap; size=g_heap_cur; state=5/*Heap*/; perm=3; }
         else if ((k = map_find(addr, 1))) { base=g_map[k-1].base; size=g_map[k-1].size; state=g_map[k-1].state; perm=3; }
+        else if ((k = map_source_find(addr))) { base=g_map[k-1].src; size=g_map[k-1].size; state=0x05; attr=0x01; perm=0; }
         else if ((k = pmap_find(addr, 1))) { base=g_pmap[k-1].dst; size=g_pmap[k-1].size; state=0x0F/*SharedCode*/; perm=3; }   // PEANUTS: a view of code
         else if (in_alias && mapped) { base=rb; size=rn; state=5; perm=3; }
         else if (a >= g_as && a < g_as + g_reserve) {   // free: up to the adjacent mapping/heap boundary

@@ -121,7 +121,7 @@ mod_publish() {
         run gh release upload "$kits_tag" "$moddir/$f" --repo "$repo"
         n=$((n + 1))
     done
-    run gh release upload kits "$mod_list" "$mod_list.sig" --repo "$repo" --clobber
+    run gh release upload "$kits_tag" "$mod_list" "$mod_list.sig" --repo "$repo" --clobber
     echo "mod kits on $repo: $n uploaded, and the list${dry:+ (dry run: nothing changed)}"
 }
 if [ -n "$mods" ]; then
@@ -183,10 +183,10 @@ new=0 kept=0 bytes=0
 for f in $(awk -F'\t' '!/^#/ { print $3 }' "$tmp/kits-$version.tsv"); do
     if grep -qx "$f" "$tmp/there"; then kept=$((kept + 1)); continue; fi
     [ -f "$dir/$f" ] || { echo "$f: the manifest names it, neither $dir nor the release has it" >&2; exit 1; }
-    run gh release upload kits "$dir/$f" --repo "$repo"
+    run gh release upload "$kits_tag" "$dir/$f" --repo "$repo"
     new=$((new + 1)); bytes=$((bytes + $(wc -c < "$dir/$f")))
 done
-for f in $signed; do run gh release upload kits "$f" "$f.sig" --repo "$repo" --clobber; done
+for f in $signed; do run gh release upload "$kits_tag" "$f" "$f.sig" --repo "$repo" --clobber; done
 
 # prune: the kits no manifest of the last three versions names (nor this one's)
 cp "$tmp/kits-$version.tsv" "$tmp/keep-$version.tsv"

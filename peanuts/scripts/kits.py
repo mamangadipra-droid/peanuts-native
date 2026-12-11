@@ -163,11 +163,12 @@ def compare(a, b, an, bn):
 
 
 def release_games(repo):
-    """The release APK's games: android/app/gradle.properties' nxGames (peanuts/release-titles.txt; test_android_games.py keeps the two the same)"""
-    for line in (repo / 'android/app/gradle.properties').read_text(encoding='utf-8').splitlines():
-        if line.startswith('nxGames='):
-            return [g.strip() for g in line[len('nxGames='):].split(',') if g.strip()]
-    raise Problem('android/app/gradle.properties has no nxGames row')
+    """The release APK's games: profile-backed IDs in the release input, peanuts/release-titles.txt."""
+    titles = [g.strip() for g in (repo / 'peanuts/release-titles.txt').read_text(encoding='utf-8').splitlines() if g.strip()]
+    missing = [g for g in titles if not (repo / 'dm/games' / g / 'game.tsv').is_file()]
+    if missing:
+        raise Problem('release-titles.txt contains IDs without profiles: ' + ', '.join(missing))
+    return titles
 
 
 def prewarm(repo):

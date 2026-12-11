@@ -313,8 +313,7 @@ static void oot_patches_apply(void) {
 // The settings in the state page, written when the game starts (main.c, after host loading): on iOS the loading runs at app launch, before the launcher has set DM_FPS_TARGET and
 // DM_RENDER_SCALE (Launcher.swift), and nothing reads the page before the game runs
 __attribute__((weak)) void dm_fps_step_fold(void) {}   // hle_fpslock.c; tests that link the loader alone have no limiter
-__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) __attribute__((weak));
-__attribute__((weak, used, visibility("default"))) int fpslocker_clock_selected(void) { return 0; }   // PEANUTS: shared with the iOS host link; the Mac host had a second definition here
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void);   // PEANUTS: supplied by hle_fpslock.c
 void dm_fps_state_apply(void) {
     oot_patches_apply();
     if (!dm_fps_state) return;

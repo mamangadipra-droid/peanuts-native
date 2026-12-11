@@ -866,5 +866,30 @@ class ReleaseDryRun(unittest.TestCase):
         self.assertNotIn('delete-asset', r.stdout)
 
 
+class ReleaseChannels(unittest.TestCase):
+    def test_release_tag_uses_legacy_channel_only_through_0_1(self):
+        cases = {
+            '0.1.0': 'kits',
+            '0.1.99': 'kits',
+            '0.2.0': 'kits-0.2',
+            '0.2.7': 'kits-0.2',
+            '1.0.0': 'kits-1.0',
+            '12.34.5': 'kits-12.34',
+            'not-a-version': 'kits',
+            '': 'kits',
+        }
+        for version, expected in cases.items():
+            with self.subTest(version=version):
+                self.assertEqual(kits.release_tag(version), expected)
+
+    def test_tag_cli_uses_explicit_version(self):
+        script = REPO / 'peanuts/scripts/kits.py'
+        for version, expected in (('0.1.10', 'kits'), ('0.2.0', 'kits-0.2'), ('1.3.4', 'kits-1.3')):
+            with self.subTest(version=version):
+                r = subprocess.run([sys.executable, str(script), 'tag', version], cwd=REPO, text=True, capture_output=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), expected)
+
+
 if __name__ == '__main__':
     unittest.main()

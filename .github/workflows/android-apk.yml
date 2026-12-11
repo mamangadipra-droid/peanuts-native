@@ -2,6 +2,15 @@ name: Peanuts Native Universal Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "Validation APK does not require private prewarm seeds; release keeps the strict seed/hash gate."
+        required: true
+        type: choice
+        options:
+          - validation
+          - release
+        default: validation
   push:
     branches:
       - main
@@ -22,6 +31,11 @@ jobs:
     name: Build Peanuts Native Universal APK
     runs-on: ubuntu-24.04
     timeout-minutes: 240
+    env:
+      # PRs and feature branches build a separately installable validation APK.
+      # Only a push to main or an explicit workflow_dispatch release selection
+      # enters the release path and enforces the private prewarm seed manifest.
+      NX_RELEASE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.build_mode == 'release') }}
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,6 +75,7 @@ jobs:
         run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-android"
 
       - name: Configure persistent Android signing key
+        if: ${{ env.NX_RELEASE == 'true' }}
         shell: bash
         env:
           NX_SIGN_KEYSTORE_BASE64: ${{ secrets.NX_SIGN_KEYSTORE_BASE64 }}
@@ -100,7 +115,10 @@ jobs:
       - name: Build universal APK
         working-directory: android/app
         shell: bash
+        env:
+          NX_RELEASE: ${{ env.NX_RELEASE }}
         run: |
+          set -euo pipefail
           TITLE_FILE="../../peanuts/release-titles.txt"
           PROFILE_ROOT="../../dm/games"
           if [ ! -f "$TITLE_FILE" ]; then
@@ -122,40 +140,46 @@ jobs:
               echo "Skipping $title: no local dm/games/$title/game.tsv profile"
             fi
           done < "$TITLE_FILE"
-          if ! printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100801011C3E000'; then
+          if ! printf '%s' "$GAMES" | tr ',' '\\n' | grep -qx '0100801011C3E000'; then
             echo "::error::Persona 5 Strikers has no build profile"
             exit 1
           fi
-          if printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100830004FB6000'; then
+          if printf '%s' "$GAMES" | tr ',' '\\n' | grep -qx '0100830004FB6000'; then
             echo "::error::L.A. Noire must remain experimental, not in the release APK"
             exit 1
           fi
           GAME_COUNT="$(printf '%s' "$GAMES" | awk -F, '{print NF}')"
-          echo "Building universal APK for $GAME_COUNT profile-backed release games"
-          ./gradlew --no-daemon \
-            -PnxApp=peanuts \
-            -PnxRelease=true \
-            -PnxGames="$GAMES" \
-            -PnxGenericHost=true \
-            -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \
+          echo "Building $([ "$NX_RELEASE" = true ] && echo release || echo validation) APK for $GAME_COUNT profile-backed games"
+          ./gradlew --no-daemon \\
+            -PnxApp=peanuts \\
+            -PnxRelease="$NX_RELEASE" \\
+            -PnxGames="$GAMES" \\
+            -PnxGenericHost=true \\
+            -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \\
             apk
 
       - name: Find APK and calculate checksum
         id: apk
         shell: bash
+        env:
+          NX_RELEASE: ${{ env.NX_RELEASE }}
         run: |
+          set -euo pipefail
           APK="$(find android/app/out -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           if [ -z "$APK" ]; then
             echo "::error::APK not found in android/app/out"
             exit 1
           fi
+          MODE=validation
+          if [ "$NX_RELEASE" = true ]; then MODE=release; fi
           echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           sha256sum "$APK"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: peanuts-native-universal-apk
+          name: peanuts-native-universal-apk-${{ steps.apk.outputs.mode }}
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14

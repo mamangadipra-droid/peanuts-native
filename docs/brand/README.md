@@ -2,25 +2,27 @@
 
 ## Core mark
 
-The symbol is **one letter N**, not an N-plus-V monogram. Its central diagonal changes direction once to create a restrained V-shaped cue. The cue is part of the N's construction, never a separate glyph.
+The symbol is a single, minimal geometric **N** based on the supplied reference: a straight left stem and one continuous turquoise stroke that travels diagonally down to a sharp central turn, then rises toward the upper right. The turn creates the V-like character; there is no separate V glyph.
 
-- Graphite: `#29343D` — structural left side.
-- Turquoise: `#21D4C2` — right side and the V-shaped turn.
+- Graphite: `#AAB4BC` — left stem.
+- Turquoise: `#28B9EE` — diagonal and rising right stroke.
 - Deep background: `#101820`.
-- Wordmark: `NATIVE`, uppercase, bold, generously tracked.
+- Wordmark: `NATIVE`, uppercase, bold, with restrained tracking.
+
+The geometry is deliberately simple, with consistent visual weight, balanced spacing, and crisp flat colors. Avoid gradients, extra outlines, bevels, shadows, or decorative cuts in the static mark.
 
 ## Assets
 
-- `native-mark.svg`: square app/icon mark on a deep background.
+- `native-mark.svg`: square icon mark on a deep background.
 - `native-wordmark.svg`: horizontal lockup.
-- `native-intro.svg`: self-contained animated reveal for browser previews and motion reference.
+- `native-intro.svg`: self-contained, restrained animated reveal.
 
 ## Motion direction
 
-The intro draws the graphite body first, reveals the turquoise half second, traces the V-shaped turn with a soft glow, then fades in NATIVE. The animation loops gently. For product integration, honor reduced-motion preferences and use a static mark when motion is disabled.
+The graphite stem appears first, the turquoise stroke follows as one continuous shape, and the NATIVE wordmark fades in last. Keep the motion calm and short. For product integration, honor reduced-motion preferences and use the static mark when motion is disabled.
 
 ## Usage
 
-Keep the mark single and legible at small sizes. Do not add a standalone V, outline the N with extra colors, or split the letter into unrelated symbols. Use the square mark for launcher/icon contexts and the horizontal lockup where a wordmark is appropriate.
+Keep the N readable at small sizes. Do not add a standalone V, extra colors, gradients, outlines, or unrelated symbols. Use the square mark for launcher/icon contexts and the horizontal lockup where a wordmark is appropriate.
 
-These are initial vector brand assets; they are not yet wired into the Android launcher, splash screen, or APK resources.
+These are vector brand assets only; they are not yet wired into the Android launcher, splash screen, or APK resources.

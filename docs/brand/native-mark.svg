@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Native monogram</title>
+  <desc id="desc">A single geometric letter N. Graphite forms the left half; turquoise forms the right half and reveals a subtle V-shaped turn in the central stroke.</desc>
+  <rect width="512" height="512" rx="112" fill="#101820"/>
+  <path d="M112 374V138h75l139 168V138h74v236h-73L186 205v169z" fill="#29343D"/>
+  <path d="M256 312l70-84V138h74v236h-73l-71-86z" fill="#21D4C2"/>
+  <path d="M187 205l69 107 70-84" fill="none" stroke="#21D4C2" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

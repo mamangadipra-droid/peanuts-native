@@ -102,17 +102,36 @@ jobs:
         shell: bash
         run: |
           TITLE_FILE="../../peanuts/release-titles.txt"
+          PROFILE_ROOT="../../dm/games"
           if [ ! -f "$TITLE_FILE" ]; then
             echo "::error::Release title catalog not found: $TITLE_FILE"
             exit 1
           fi
-          GAMES="$(paste -sd, "$TITLE_FILE")"
           if ! grep -qx '0100801011C3E000' "$TITLE_FILE"; then
             echo "::error::Persona 5 Strikers is missing from $TITLE_FILE"
             exit 1
           fi
-          GAME_COUNT="$(awk 'NF { count++ } END { print count+0 }' "$TITLE_FILE")"
-          echo "Building universal APK for $GAME_COUNT release titles"
+          # Upstream release IDs without an imported local profile remain in release-titles.txt
+          # for audit/history, but must never be passed to Gradle as runnable APK profiles.
+          GAMES=""
+          while IFS= read -r title; do
+            [ -n "$title" ] || continue
+            if [ -f "$PROFILE_ROOT/$title/game.tsv" ]; then
+              GAMES="${GAMES:+$GAMES,}$title"
+            else
+              echo "Skipping $title: no local dm/games/$title/game.tsv profile"
+            fi
+          done < "$TITLE_FILE"
+          if ! printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100801011C3E000'; then
+            echo "::error::Persona 5 Strikers has no build profile"
+            exit 1
+          fi
+          if printf '%s' "$GAMES" | tr ',' '\n' | grep -qx '0100830004FB6000'; then
+            echo "::error::L.A. Noire must remain experimental, not in the release APK"
+            exit 1
+          fi
+          GAME_COUNT="$(printf '%s' "$GAMES" | awk -F, '{print NF}')"
+          echo "Building universal APK for $GAME_COUNT profile-backed release games"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
             -PnxRelease=true \

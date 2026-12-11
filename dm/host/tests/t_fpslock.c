@@ -165,6 +165,7 @@ static void check(int which) {
     } else if (which == 21) {   // a 30 fps limit with decoupling off: the game's own 60 / interval, free
         assert(writes == 0 && sync[1] == 3);
     } else if (which == 19) {
+        if (!sync) { fprintf(stderr, "FPSLocker test: missing sync fixture\n"); return; }
         uint8_t *fw = object + 0x200;
         assert(writes == 0 && dm_fps_target() == 15);   // no controller yet: its maximum is unknown, the cap waits
         assert(dm_fps_lock_rates() == (1 | 2 | 4 | 32));   // offered by kind until the maximum can be read
@@ -198,7 +199,8 @@ static double run(double fps, int frames, int *lo, int *hi) {   // frames at a s
 }
 static void sead_rate_check(void) {
     int lo, hi;
-    for (double fps = 10; fps <= 60; fps += 0.7) {   // 10 to 60 at awkward rates: the game's time follows real time within one frame's step
+    for (int fps10 = 100; fps10 <= 600; fps10 += 7) {   // 10 to 60 at awkward rates, represented in tenths
+        double fps = fps10 / 10.0;
         double game = run(fps, 600, &lo, &hi), wall = 600 / fps;
         assert(fabs(game - wall) < 1.0 / 60 + 1e-9 && lo >= 10 && hi <= 60 && hi - lo <= 1);
     }

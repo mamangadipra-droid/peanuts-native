@@ -1043,7 +1043,7 @@ def mods(repo, a):
 
 def release_tag(version):
     """Return the kit release channel for an app version: legacy kits through 0.1.x, then kits-MAJOR.MINOR."""
-    m = re.match(r'(\\d{1,6})\\.(\\d{1,6})(?!\\d)', version or '')
+    m = re.match(r'(\d{1,6})\.(\d{1,6})(?!\d)', version or '')
     if not m:
         return 'kits'
     major, minor = int(m.group(1)), int(m.group(2))

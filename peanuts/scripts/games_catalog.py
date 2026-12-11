@@ -99,14 +99,13 @@ def build(root=ROOT, warn=print):
     games = []
     order = [t for t in rows if t in shipped] + [t for t in shipped if t not in rows]
     for t in order:
-        if int(t, 16) & 0xF and t[:-1] + '0' in shipped:   # another program of a listed game (peanuts-docs/development/android/NUP.md, Programs): it ships in the APK, its card is the application's
+        # Secondary program IDs are files inside the owning game's package, not standalone game cards.
+        if int(t, 16) & 0xF and t[:-1] + '0' in shipped:
             continue
         p = profile(root, t)
         if p is None:
-            # Preserve catalog visibility for an explicitly shipped profile that has no game build rows yet.
-            # It remains marked as experimental until a matching build record exists.
-            name = row['name'] if row and row['name'] else t
-            p = {'name': name, 'builds': [], 'android': [], 'package': None}
+            warn(f'catalog: {t} ships (release-titles.txt) but has no profile (dm/games/{t}/game.tsv); left out')
+            continue
         row = rows.get(t)
         if row is None:
             warn(f'catalog: {t} ({p["name"]}) ships but has no row in {GAMES} (--refresh adds it)')
@@ -136,7 +135,6 @@ def build(root=ROOT, warn=print):
     return {'about': f'Written by peanuts/scripts/games_catalog.py from peanuts/release-titles.txt, dm/games/<title ID>/game.tsv and {GAMES}. '
                      'Do not edit by hand.',
             'app_version': version, 'readme_order': table, 'games': games}
-
 
 def render(catalog):
     return json.dumps(catalog, ensure_ascii=False, indent=2) + '\n'

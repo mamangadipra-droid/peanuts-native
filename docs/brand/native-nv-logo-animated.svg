@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 760" role="img" aria-labelledby="title description">
+  <title id="title">Animated NATIVE N/V logo</title>
+  <desc id="description">A geometric N/V monogram with pale circuit traces and a white uppercase wordmark, revealed with subtle motion.</desc>
+  <defs>
+    <linearGradient id="badge" x1="70" y1="70" x2="570" y2="580" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f8fdff"/>
+      <stop offset="1" stop-color="#dff5fc"/>
+    </linearGradient>
+    <linearGradient id="nFill" x1="160" y1="170" x2="476" y2="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#16afd0"/>
+      <stop offset=".52" stop-color="#117bb8"/>
+      <stop offset="1" stop-color="#104c91"/>
+    </linearGradient>
+    <filter id="softShadow" x="90" y="115" width="460" height="470" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/>
+      <feOffset dy="9"/>
+      <feColorMatrix values="0 0 0 0 .025 0 0 0 0 .12 0 0 0 0 .25 0 0 0 .22 0"/>
+      <feBlend in2="SourceGraphic" result="shadow"/>
+      <feComposite in="shadow" in2="SourceAlpha" operator="over"/>
+    </filter>
+    <filter id="circuitGlow" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="badgeClip">
+      <rect x="55" y="48" width="530" height="530" rx="126"/>
+    </clipPath>
+  </defs>
+  <style>
+    .circuit { fill:none; stroke:#83cde1; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; opacity:.58; filter:url(#circuitGlow) }
+    .trace { stroke-dasharray:180; stroke-dashoffset:180; animation:trace 2s ease-out .1s forwards, current 2.5s linear 2.2s infinite }
+    .n-mark { transform-box:fill-box; transform-origin:center; animation:mark-in .65s cubic-bezier(.2,.8,.2,1) both }
+    .word { font:700 76px/1 system-ui,-apple-system,"Segoe UI",sans-serif; letter-spacing:1px; fill:#ffffff }
+    @keyframes trace { to { stroke-dashoffset:0 } }
+    @keyframes current { to { stroke-dashoffset:-180 } }
+    @keyframes mark-in { from { opacity:0; transform:translateY(15px) scale(.92) } to { opacity:1; transform:translateY(0) scale(1) } }
+    @media (prefers-reduced-motion: reduce) {
+      *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; animation-delay:0ms !important }
+    }
+  </style>
+  <g clip-path="url(#badgeClip)">
+    <rect x="55" y="48" width="530" height="530" rx="126" fill="url(#badge)"/>
+    <g class="circuit">
+      <path class="trace" d="M66 216h62q22 0 22 22v29q0 20 20 20h18"/>
+      <path class="trace" d="M574 165h-46q-24 0-24 24v30q0 19-19 19h-21"/>
+      <path class="trace" d="M77 434h51q21 0 21-21v-28q0-20 20-20h23"/>
+      <path class="trace" d="M566 407h-48q-22 0-22 22v26q0 20-20 20h-27"/>
+      <path class="trace" d="M221 62v41q0 20 20 20h21"/>
+      <path class="trace" d="M413 565v-39q0-20-20-20h-22"/>
+      <circle cx="150" cy="216" r="8" fill="#83cde1"/>
+      <circle cx="507" cy="165" r="8" fill="#83cde1"/>
+      <circle cx="149" cy="434" r="8" fill="#83cde1"/>
+      <circle cx="496" cy="407" r="8" fill="#83cde1"/>
+      <circle cx="221" cy="103" r="7" fill="#83cde1"/>
+      <circle cx="413" cy="526" r="7" fill="#83cde1"/>
+    </g>
+    <g class="n-mark" filter="url(#softShadow)">
+      <path d="M160 166h72v292h-72z" fill="#a0aab7"/>
+      <path d="M220 166h75l60 154 60-154h75L384 458h-61z" fill="url(#nFill)"/>
+    </g>
+  </g>
+  <text class="word" x="320" y="696" text-anchor="middle">NATIVE</text>
+</svg>

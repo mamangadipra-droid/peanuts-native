@@ -778,7 +778,8 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
     case 0x06: {  // QueryMemory(MemoryInfo* out, PageInfo* pout, addr) → x1 = pageinfo
         uint64_t mi = regs[0], addr = regs[2];
         // MemoryInfo: base(0) size(8) state(0x10) attr(0x14) perm(0x18) ...
-        uintptr_t a = (uintptr_t)addr;
+        uint8_t *a = (uint8_t *)(uintptr_t)addr;
+        uintptr_t ai = (uintptr_t)a;
         uint64_t base, size, state, perm;
         uint32_t attr = 0;
         int k;
@@ -786,11 +787,11 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         uint64_t ab = (uintptr_t)g_alias, ae = ab + g_alias_cap, rb = 0, rn = 0;
         int mapped = 0, in_alias = addr >= ab && addr < ae;
         if (in_alias) alias_query(addr, &rb, &rn, &mapped);
-        else if (g_heap && a >= (uintptr_t)g_heap && a - (uintptr_t)g_heap < g_heap_cur) { base=(uint64_t)(uintptr_t)g_heap; size=g_heap_cur; state=5/*Heap*/; perm=3; }
+        else if (g_heap && ai >= (uintptr_t)g_heap && ai - (uintptr_t)g_heap < g_heap_cur) { base=(uint64_t)(uintptr_t)g_heap; size=g_heap_cur; state=5/*Heap*/; perm=3; }
         else if ((k = map_find(addr, 1))) { base=g_map[k-1].base; size=g_map[k-1].size; state=g_map[k-1].state; perm=3; }
         else if ((k = pmap_find(addr, 1))) { base=g_pmap[k-1].dst; size=g_pmap[k-1].size; state=0x0F/*SharedCode*/; perm=3; }   // PEANUTS: a view of code
         else if (in_alias && mapped) { base=rb; size=rn; state=5; perm=3; }
-        else if (g_as && a >= (uintptr_t)g_as && a - (uintptr_t)g_as < g_reserve) {   // free: up to the adjacent mapping/heap boundary
+        else if (g_as && ai >= (uintptr_t)g_as && ai - (uintptr_t)g_as < g_reserve) {   // free: up to the adjacent mapping/heap boundary
             uint64_t lo = (uint64_t)g_as, hi = (uint64_t)g_as + g_reserve;
             if (a >= g_heap) lo = (uint64_t)g_heap + g_heap_cur;
             else if (hi > (uint64_t)g_heap) hi = (uint64_t)g_heap;
@@ -809,8 +810,8 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
             for (int i = 0; i < g_nmap; i++) span_edge(addr, &lo, &hi, g_map[i].base, g_map[i].size);
             for (int i = 0; i < g_npmap; i++) span_edge(addr, &lo, &hi, g_pmap[i].dst, g_pmap[i].size);   // PEANUTS
             base=lo; size=hi-lo; state=0; perm=0; }
-        else if (g_rtld && a >= (uintptr_t)g_rtld && a - (uintptr_t)g_rtld < 3 * RTLD_PAGE) {   // PEANUTS: the stand-in rtld (loader.c rtld_standin): Code+RX, Code+R, CodeData+RW, as a module
-            k = (int)((a - (uintptr_t)g_rtld) / RTLD_PAGE); base = (uint64_t)(uintptr_t)g_rtld + (uint64_t)k * RTLD_PAGE; size = RTLD_PAGE;
+        else if (g_rtld && ai >= (uintptr_t)g_rtld && ai - (uintptr_t)g_rtld < 3 * RTLD_PAGE) {   // PEANUTS: the stand-in rtld (loader.c rtld_standin): Code+RX, Code+R, CodeData+RW, as a module
+            k = (int)((ai - (uintptr_t)g_rtld) / RTLD_PAGE); base = (uint64_t)(uintptr_t)g_rtld + (uint64_t)k * RTLD_PAGE; size = RTLD_PAGE;
             state = k < 2 ? 3 : 4; perm = k == 0 ? 5 : k == 1 ? 1 : 3; }
         else if (module_of(a)) {
             // Loaded module: report the regions in Horizon's layout -- code [0, ro) Code+RX, read-only [ro, data) Code+R, data and bss [data, patch area) CodeData+RW.

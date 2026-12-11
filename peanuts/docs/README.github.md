@@ -446,7 +446,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 #### [tapionallanaire](https://github.com/tapionallanaire)
 
-- **Brought to Peanuts Native:** Batman: Arkham Knight, CRISIS CORE –FINAL FANTASY VII– REUNION, Double Dragon Revive, DRAGON QUEST VII Reimagined, FANTASIAN Neo Dimension, FANTASY LIFE i: The Girl Who Steals Time, Hogwarts Legacy, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release), The Legend of Heroes: Trails through Daybreak II, Trails in the Sky 1st Chapter, Trails in the Sky 2nd Chapter, Xenoblade Chronicles 2, Xenoblade Chronicles 3, Xenoblade Chronicles: Definitive Edition
+- **Brought to Peanuts Native:** Batman: Arkham Knight, CRISIS CORE –FINAL FANTASY VII– REUNION, Double Dragon Revive, DRAGON QUEST VII Reimagined, FANTASIAN Neo Dimension, FANTASY LIFE i: The Girl Who Steals Time, Hogwarts Legacy, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS, NARUTO X BORUTO Ultimate Ninja STORM CONNECTIONS (US release), The Legend of Heroes: Trails beyond the Horizon, The Legend of Heroes: Trails through Daybreak II, Trails in the Sky 1st Chapter, Trails in the Sky 2nd Chapter, Xenoblade Chronicles 2, Xenoblade Chronicles 3, Xenoblade Chronicles: Definitive Edition
 - **Load NSP and XCI directly:** Uncompressed files build and play in place, without a second copy. (#1183)
 - **Guest Vulkan:** The presentation path for games that bring their own Vulkan renderer. (#996)
 - **EGL and OpenGL ES:** Forwarded on Android and shared with NVN, for STORM CONNECTIONS. (#843, #844, #847, #850, #853)
@@ -468,6 +468,16 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 - **Controls:** Stick anti-deadzone. (#1055)
 - **Host:** Frame generation pacing, unmounting add-on content, an unfenced sync, and quieter logs. (#526, #528, #976, #1144)
 - **Games:** Hyrule Warriors: Age of Calamity finds its Expansion Pass.
+
+</details>
+
+<details>
+<summary><b>2435520275</b></summary>
+
+[github.com/2435520275](https://github.com/2435520275)
+
+- **Graphics:** A sampler table for every pool's span. (#1002)
+- **Tools:** LINKDATA archives with their own index. (#1004)
 
 </details>
 
@@ -618,7 +628,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 [github.com/Alliance-Sky](https://github.com/Alliance-Sky)
 
-- **Brought to Peanuts Native:** OCTOPATH TRAVELER, Sea of Stars, Untitled Goose Game
+- **Brought to Peanuts Native:** OCTOPATH TRAVELER, Persona 4 Golden, Sea of Stars, Untitled Goose Game
 - **Graphics:** Dynamic state and push descriptors on Qualcomm's driver before 512.800, and background pipelines as a recommended setting. (#767, #907, #981)
 - **Speed:** Frame rates up to 120 fps in Sea of Stars and up to 60 in OCTOPATH TRAVELER, memory given back without stalls, and the memory saving mode only where it is needed. (#886, #937, #1194, #1239)
 - **Games:** Persona 4 Golden's Android results.
@@ -701,7 +711,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 [github.com/Filip722](https://github.com/Filip722)
 
-- **Brought to Peanuts Native:** Bluey: The Videogame, K-Pop Rising - Dream to Shine, Mighty Morphin Power Rangers: Rita's Rewind, Paper Mario: The Thousand-Year Door
+- **Brought to Peanuts Native:** Bluey: The Videogame, Donkey Kong Country: Tropical Freeze, K-Pop Rising - Dream to Shine, Mario vs. Donkey Kong, Mighty Morphin Power Rangers: Rita's Rewind, Paper Mario: The Thousand-Year Door
 - **Speed:** Attachment checks reused within a draw, and descriptor updates only for what was removed. (#1054, #1059)
 
 </details>
@@ -820,20 +830,11 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 </details>
 
 <details>
-<summary><b>2435520275</b></summary>
-
-[github.com/2435520275](https://github.com/2435520275)
-
-- **Graphics:** A sampler table for every pool's span. (#1002)
-- **Tools:** LINKDATA archives with their own index. (#1004)
-
-</details>
-
-<details>
 <summary><b>bombastompa</b></summary>
 
 [github.com/bombastompa](https://github.com/bombastompa)
 
+- **Brought to Peanuts Native:** Monster Hunter Rise
 - **Graphics:** Combined-handle tables beyond 32 entries. (#1167)
 - **Tools:** Compressed Retro shader records (Metroid Prime). (#1163)
 
@@ -935,6 +936,7 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 
 [github.com/jhuerta27](https://github.com/jhuerta27)
 
+- **Brought to Peanuts Native:** Mario + Rabbids Kingdom Battle
 - **Games:** Mario + Rabbids Kingdom Battle's Android results. (#1238)
 
 </details>
@@ -990,6 +992,56 @@ Everyone who brought code, games and tools to Peanuts Native, with what they mad
 [github.com/virizar](https://github.com/virizar)
 
 - **Host:** Movies of older SDK 4 games. (#1302)
+
+</details>
+
+<details>
+<summary><b>Coolaaron88</b></summary>
+
+[github.com/Coolaaron88](https://github.com/Coolaaron88)
+
+- **Brought to Peanuts Native:** Rhythm Heaven Groove
+- **Games:** Rhythm Heaven Groove.
+
+</details>
+
+<details>
+<summary><b>KylerN45</b></summary>
+
+[github.com/KylerN45](https://github.com/KylerN45)
+
+- **Brought to Peanuts Native:** DRAGON QUEST I & II HD-2D Remake
+- **Games:** DRAGON QUEST I & II HD-2D Remake.
+
+</details>
+
+<details>
+<summary><b>Kyss007</b></summary>
+
+[github.com/Kyss007](https://github.com/Kyss007)
+
+- **Brought to Peanuts Native:** Mario vs. Donkey Kong
+- **Games:** DRAGON QUEST I & II HD-2D Remake and Mario vs. Donkey Kong.
+
+</details>
+
+<details>
+<summary><b>giftederic</b></summary>
+
+[github.com/giftederic](https://github.com/giftederic)
+
+- **Brought to Peanuts Native:** DRAGON QUEST I & II HD-2D Remake
+- **Games:** DRAGON QUEST I & II HD-2D Remake.
+
+</details>
+
+<details>
+<summary><b>stiben7</b></summary>
+
+[github.com/stiben7](https://github.com/stiben7)
+
+- **Brought to Peanuts Native:** Monster Hunter Rise
+- **Games:** Monster Hunter Rise.
 
 </details>
 

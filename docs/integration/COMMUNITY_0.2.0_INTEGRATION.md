@@ -34,3 +34,23 @@ A separate integration branch `integration/community-0.2.0` was created from loc
 - Upstream release: https://github.com/igawa6/peanuts-native/releases/tag/v0.2.0-1
 - Upstream tag: https://github.com/igawa6/peanuts-native/tree/v0.2.0-1
 - Build kits: https://github.com/igawa6/peanuts-native/releases/tag/kits-0.2
+
+
+## Tree reconciliation checkpoint (2026-12-11)
+
+A recursive tree comparison was performed between upstream tag `v0.2.0-1` (commit `24f42e1b109dde7fd6c86c4fa5b66fec12379739`) and local `main` snapshot `6d21ab422f5c53a4e7c1a158a80be8ab19fbe8b1`. It reports 7,616 upstream entries and 6,716 local entries: 4,689 identical paths/blobs, 1,469 same-path entries with different blob SHAs, 1,458 upstream-only entries, and 558 local-only entries. The profile inventory based on `dm/games/<16-hex-title-id>/game.tsv` is 259 upstream and 219 local. This is a substantial divergence; a blanket tree replacement is rejected.
+
+### Persona 5 Strikers preservation finding
+
+The upstream 0.2.0 source explicitly documents a rewriter case for Persona 5 Strikers 1.0.0 at `main+0x496f20`: the table base register is copied with a 64-bit `mov` between `ldrsw` and `add`. Upstream includes a regression test that accepts the copied-base sequence and refuses cases where either the copied or original base is clobbered.
+
+The local `dm/tools/patch_nso.py` is materially different from the upstream file: local code contains additional guarded base-register provenance checks and local game-specific logic. Do **not** replace the local file with upstream wholesale. The local `dm/tools/tests/test_jump_copies.py` also differs from the upstream test file. No Persona 5 Strikers title-ID profile was identified by path/name during this audit, so no guessed profile path or Title ID is being modified.
+
+### Safe next action
+
+- Preserve local `dm/tools/patch_nso.py` and all local `dm/games/*` profiles as the baseline.
+- Port the narrowly-scoped upstream copied-table-base recognition only after reconciling it with local control-flow/provenance checks; keep it as a separate commit on this integration branch.
+- Port the corresponding regression test into the local test class without replacing the test file.
+- Run focused jump-copy tests and the repository's full relevant Python/Android CI.
+- Before merging, explicitly resolve the Persona 5 Strikers Title ID from local game metadata and compare its profile/assets by blob SHA before and after integration.
+- L.A. Noire remains isolated in PR #20 and must not be included in the 0.2.0 release catalogue.

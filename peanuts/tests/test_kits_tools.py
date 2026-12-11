@@ -896,14 +896,14 @@ class ReleaseChannels(unittest.TestCase):
         self.t.version = '0.2.0'
         self.t.manifest()
         self.t.index()
-        (self.t.root / 'peanuts/VERSION').write_text('0.2.0\\n')
+        (self.t.root / 'peanuts/VERSION').write_text('0.2.0\n')
         self.git('add', '-A')
         self.git('commit', '-qm', 'prepare 0.2.0 kit fixture')
         r = self.run_script(version='0.2.0')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('would run: gh release create kits-0.2 ', r.stdout)
         self.assertIn('would run: gh release upload kits-0.2 ', r.stdout)
-        self.assertNotRegex(r.stdout, r'gh release (view|download|create|upload|delete-asset) kits(?:\\s|$)')
+        self.assertNotRegex(r.stdout, r'gh release (view|download|create|upload|delete-asset) kits(?:\s|$)')
 
 
 if __name__ == '__main__':

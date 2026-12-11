@@ -150,7 +150,28 @@ jobs:
           fi
           GAME_COUNT="$(printf '%s' "$GAMES" | awk -F, '{print NF}')"
           echo "Building $([ "$NX_RELEASE" = true ] && echo release || echo validation) APK for $GAME_COUNT profile-backed games"
-          ./gradlew --no-daemon -PnxApp=peanuts -PnxRelease="$NX_RELEASE" -PnxGames="$GAMES" -PnxGenericHost=true -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" apk
+          # Maven Central occasionally rate-limits GitHub-hosted runners (HTTP 429).
+          # Retry only that transient failure with bounded exponential backoff; do not
+          # hide compilation/configuration errors or weaken any build/release gates.
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew --no-daemon -PnxApp=peanuts -PnxRelease="$NX_RELEASE" -PnxGames="$GAMES" -PnxGenericHost=true -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" apk 2>&1 | tee "$RUNNER_TEMP/gradle-apk-build.log"
+            build_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$build_status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$RUNNER_TEMP/gradle-apk-build.log"; then
+              exit "$build_status"
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Gradle dependency downloads remained rate-limited after 3 attempts."
+              exit "$build_status"
+            fi
+            delay=$((30 * (2 ** (attempt - 1))))
+            echo "Maven Central returned HTTP 429; retrying Gradle build in ${delay}s (attempt $((attempt + 1))/3)."
+            sleep "$delay"
+          done
 
       - name: Find APK and calculate checksum
         id: apk

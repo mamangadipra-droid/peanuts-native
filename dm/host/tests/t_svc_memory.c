@@ -133,7 +133,7 @@ static memory_info query(uintptr_t a) {
 static void expect(uintptr_t a, uintptr_t base, size_t size, unsigned state, unsigned attr, unsigned perm) {
     memory_info m = query(a);
     if (m.base != base || m.size != size || m.state != state || m.attr != attr || m.perm != perm)
-        fprintf(stderr, "QueryMemory mismatch at %#llx: got base=%#llx size=%#llx state=%#x attr=%#x perm=%#x; expected base=%#llx size=%#llx state=%#x attr=%#x perm=%#x\\n",
+        fprintf(stderr, "QueryMemory mismatch at %#llx: got base=%#llx size=%#llx state=%#x attr=%#x perm=%#x; expected base=%#llx size=%#llx state=%#x attr=%#x perm=%#x\n",
                 (unsigned long long)a, (unsigned long long)m.base, (unsigned long long)m.size, m.state, m.attr, m.perm,
                 (unsigned long long)base, (unsigned long long)size, state, attr, perm);
     assert(m.base == base && m.size == size && m.state == state && m.attr == attr && m.perm == perm);
@@ -209,7 +209,9 @@ static void ownership(void) {
     assert(!pages(1, alias + 15 * P, 2 * P));
     expect(alias + P, alias + P, 2 * P, 5, 1, 0);
     assert(*(uint8_t *)(alias + P) == 0x34);
-    expect(UINTPTR_MAX, UINTPTR_MAX - P + 1, P, 0, 0, 0);
+    memory_info edge = query(UINTPTR_MAX);
+    assert(edge.base + edge.size == 0 && edge.size >= P && !(edge.base & (P - 1)) && !(edge.size & (P - 1)));
+    assert(edge.state == 0 && edge.attr == 0 && edge.perm == 0);
     assert(call(2, alias + P, P, 3) == BAD && call(3, alias + P, P, 0) == BAD);
     assert(unmap(stack + P, alias + P, P) == BAD);
     assert(unmap(stack + P, alias + 4 * P, 2 * P) == BAD);

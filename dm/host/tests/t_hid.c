@@ -12,6 +12,10 @@ static int hid_usleep(useconds_t usec);
 #undef usleep
 #include "../pad_slots.h"
 
+// hle_bigstack.c can ask whether an address belongs to a guest address space;
+// this controller-only test has no guest mapping, so every address is outside it.
+__attribute__((weak)) int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+
 static int checks, fails, g_mode = 1, g_signals;
 static void *g_signalled;
 static time_t rumble_second = 1;

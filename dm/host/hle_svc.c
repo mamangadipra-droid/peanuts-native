@@ -843,7 +843,6 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
             // host memory down to 0; a free answer of any size stops that walk). A walk of the whole address space from 0 answered a page at a time takes about 2^36 calls and the
             // game never starts: exlaunch's FindModules in a run with a hook module, and 010008301AA96000 at boot (about 9 million QueryMemory a second, no first frame)
             else { host_free_span(addr, &base, &size, top - ssz, ssz); state = 0; perm = 0; } }
-        map_source_query(addr, &base, &size, &attr, &perm);
         pthread_mutex_unlock(&g_map_lock);
         if (mi) {
             struct { uint64_t base, size; uint32_t state, attr, perm, ipc, device, reserved; }

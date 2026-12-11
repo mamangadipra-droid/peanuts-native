@@ -38,6 +38,11 @@ fi
 for id in $titles; do
     tsv="dm/games/$id/game.tsv"
     if [ ! -f "$tsv" ]; then
+        research_readme="dm/games/$id/README.md"
+        if [ -f "$research_readme" ] && grep -q '^Status: research only;' "$research_readme"; then
+            echo "SKIP $id: research-only notes, no runtime game.tsv"
+            continue
+        fi
         echo "MISMATCH $id: no $tsv"
         status=1
         continue

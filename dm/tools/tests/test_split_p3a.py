@@ -1,10 +1,12 @@
 """PEANUTS: read archived NVN shaders, not just GLSLC signatures in stored bytes."""
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import lz4.block
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_unity_text_glslc import glslc_output, ss
 
 

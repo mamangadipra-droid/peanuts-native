@@ -57,6 +57,7 @@ static int wait_for(int (*cond)(void), int ms) { for (int i = 0; i < ms / 10; i+
 static NfpDeviceHandle dev;
 static int state_is_removed(void) { return h_nfp_State(&dev) == ST_REMOVED; }
 static int state_is_found(void) { return h_nfp_State(&dev) == ST_FOUND; }
+static int deactivate_signalled(void) { return sig(1) == 1; }
 static char dir[512];
 static int file_size(const char *name) { char p[600]; struct stat st; snprintf(p, sizeof p, "%s/%s", dir, name); return stat(p, &st) == 0 ? (int)st.st_size : -1; }
 static int area_written(void) { return file_size("area-0a0b0c0d.bin") == 0xd8 && file_size("common.txt") > 0; }
@@ -192,7 +193,7 @@ int main(int argc, char **argv) {
     CHECK(h_nfp_Unmount(&dev) == RES_OK, "unmounted");
     CHECK(h_nfp_State(&dev) == ST_FOUND, "still on the stand at first");
     CHECK(wait_for(state_is_removed, 2500), "lifted off on its own");
-    CHECK(sig(1) == 1, "deactivate signalled once");
+    CHECK(wait_for(deactivate_signalled, 1000), "deactivate signalled once");
     nxhost_peanuts_amiibo_status(st, sizeof st);
     CHECK(strstr(st, "on=\n") && strstr(st, "reads=2\n") && strstr(st, "access=0a0b0c0d\n"), "status: nothing on the stand, two mounts, the area opened last");
 
@@ -272,7 +273,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(cm.count('DM_NSP_DIRECT PN_AMIIBO'), 2, 'both host kinds (per game, generic) define PN_AMIIBO')
         bridge = (ROOT / 'android/app/src/main/java/dev/peanuts/Bridge.java').read_text(encoding='utf-8')
         for name in ('amiiboStatus', 'amiiboPlace', 'amiiboRemove', 'amiiboWaitLib'):
-            self.assertIn(f'public static native', bridge)
+            self.assertIn('public static native', bridge)
             self.assertIn(f'Java_dev_peanuts_Bridge_{name}', SRC.read_text(encoding='utf-8'))
             self.assertRegex(bridge, rf'static native \w+ {name}\(')
 

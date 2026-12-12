@@ -127,11 +127,19 @@ static memory_info query(uintptr_t a) {
     assert(!r[0] && !r[1] && out[0] == 0xa7);
     for (unsigned i = 41; i < sizeof out; ++i) assert(out[i] == 0xa7);
     memory_info m; memcpy(&m, out + 1, sizeof m);
+    if (m.ipc || m.device || m.reserved || !m.size || a < m.base || a - m.base >= m.size)
+        fprintf(stderr, "QueryMemory invalid: addr=%#llx base=%#llx size=%#llx state=%#x attr=%#x perm=%#x ipc=%u device=%u reserved=%u\\n",
+                (unsigned long long)a, (unsigned long long)m.base, (unsigned long long)m.size,
+                m.state, m.attr, m.perm, m.ipc, m.device, m.reserved);
     assert(!m.ipc && !m.device && !m.reserved && m.size && a >= m.base && a - m.base < m.size);
     return m;
 }
 static void expect(uintptr_t a, uintptr_t base, size_t size, unsigned state, unsigned attr, unsigned perm) {
     memory_info m = query(a);
+    if (m.base != base || m.size != size || m.state != state || m.attr != attr || m.perm != perm)
+        fprintf(stderr, "QueryMemory mismatch at %#llx: got base=%#llx size=%#llx state=%#x attr=%#x perm=%#x; expected base=%#llx size=%#llx state=%#x attr=%#x perm=%#x\n",
+                (unsigned long long)a, (unsigned long long)m.base, (unsigned long long)m.size, m.state, m.attr, m.perm,
+                (unsigned long long)base, (unsigned long long)size, state, attr, perm);
     assert(m.base == base && m.size == size && m.state == state && m.attr == attr && m.perm == perm);
 }
 static void fatal(unsigned svc, uint64_t x0, uint64_t x1, uint64_t x2) {
@@ -205,7 +213,10 @@ static void ownership(void) {
     assert(!pages(1, alias + 15 * P, 2 * P));
     expect(alias + P, alias + P, 2 * P, 5, 1, 0);
     assert(*(uint8_t *)(alias + P) == 0x34);
-    expect(UINTPTR_MAX, UINTPTR_MAX - P + 1, P, 0, 0, 0);
+    // The highest known host region, not necessarily the guest AS, bounds the free span ending at UINTPTR_MAX.
+    // query() also verifies that UINTPTR_MAX is inside the returned (possibly wrapping) free range.
+    memory_info edge = query(UINTPTR_MAX);
+    assert(edge.state == 0 && edge.attr == 0 && edge.perm == 0);
     assert(call(2, alias + P, P, 3) == BAD && call(3, alias + P, P, 0) == BAD);
     assert(unmap(stack + P, alias + P, P) == BAD);
     assert(unmap(stack + P, alias + 4 * P, 2 * P) == BAD);
@@ -524,7 +535,7 @@ static void hook_tables(uint8_t *text) {   // main's rewriter tables: a site at 
     memcpy(text + 0x304, orig + 2, 8);   // the moved sequence's middle: the file's words, its copy runs
     *(uint32_t *)(text + 0x404) = 0x14000300;
     snprintf(hook_dir, sizeof hook_dir, "%s/t_svc_hooks.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
-    assert(mkdtemp(hook_dir));
+    char *created = mkdtemp(hook_dir); assert(created);
     char p[300]; snprintf(p, sizeof p, "%s/main.changed.tsv", hook_dir);
     FILE *f = fopen(p, "w"); assert(f);
     fprintf(f, "# BUILD_ID\t%s\n0x200\t0x4\n0x300\t0xc\n0x404\t0x4\n", g_mod[0].build_id); fclose(f);
@@ -535,7 +546,7 @@ static void hook_run(void) {
     enum { PG = 0x4000, H = 0xFFFF8001 };
     g_hook_pack = 0;
     assert(!info(65001) && !info(65000));                        // without a hook module: unknown, as before
-    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(!r[0] && r[1]); }   // GetSystemTick: x0 = Result 0, the tick in x1
+    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(!r[0] && r[1] == guest_ticks()); }   // without hook pack: x0 is Result 0, x1 carries the tick
     uintptr_t rw = (uintptr_t)g_as + 0x100000, some = 0x10000;   // free ASLR space before the alias region; a host address below every region
     g_hook_pack = 0;
     // PEANUTS(upstream-candidate): without a hook module too, host memory is one free span from 0 up to the first region the guest knows (it was a page at a time)
@@ -545,11 +556,12 @@ static void hook_run(void) {
       assert(calls < 1000); }
     assert(!call4(0x74, rw, H, 0, PG) && !g_npmap);                // and the placeholder answer
     uint8_t *raw = plat_mem_reserve_shared(3 * RTLD_PAGE + 0x1c000);   // (16 KiB-aligned inside: a 4 KiB phone runs the 16 KiB build too)
+    assert(raw);
     uint8_t *a = (uint8_t *)(((uintptr_t)raw + 0x3fff) & ~(uintptr_t)0x3fff), *b = a + 3 * RTLD_PAGE;
-    assert(raw && !mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE));
+    if (mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE)) { perror("mprotect stand-in rtld"); exit(1); }
     g_rtld = a; g_hook_pack = 1;
     assert(info(65001) == H && !info(65000));
-    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] && r[0] == r[1]); }   // in a hook run the tick is in x0 as well
+    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] == guest_ticks() && r[1] == guest_ticks()); }   // hook pack mirrors the fixture tick into x0
     g_mod[0] = (module_t){.name="main", .base=b, .size=0x18000, .text_end=0x8000, .ro_off=0x8000, .data_off=0xc000, .patch_off=0x14000,
                           .key_page_off=0x10000, .key_page_size=0x4000, .build_id="00112233445566778899aabbccddeeff", .loaded=1};
     g_nmod = 1;

@@ -63,7 +63,7 @@ def main():
 
     config = run(sys.executable, ios / 'tools/gen_build.py', REPO / 'dm/host', gen, capture=True).stdout
     flags = run(sys.executable, ios / 'tools/gen_embed.py', patched, gen / 'embed.S', *modules, capture=True).stdout.strip()
-    (gen / 'dm.xcconfig').write_text(config + f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) {flags}\n')
+    (gen / 'dm.xcconfig').write_text(config + f'OTHER_LDFLAGS = $(inherited) $(DM_FRAMEWORKS) $(DM_LINKER_FLAGS) {flags}\n')
     run('xcodegen', 'generate')
 
     # Exercise the real resource-copy phase with tiny, clearly synthetic data.
@@ -80,12 +80,22 @@ def main():
     derived = root / 'derived'
     run(sys.executable, ios / 'tools/gen_resources.py', project, romfs, marker,
         shaders, f'b-{chain}', '', derived, chain_h)
-    run('xcodebuild', '-project', project / 'DmIOS.xcodeproj', '-scheme', 'DmIOS',
-        '-configuration', 'Release', '-destination', 'generic/platform=iOS',
-        '-derivedDataPath', derived, '-jobs', '3',
-        'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=',
-        f'DM_XCODE_OUTPUT_ROOT={derived}', f'SYMROOT={derived}/Build/Products',
-        f'OBJROOT={derived}/Build/Intermediates.noindex', 'build')
+    try:
+        run('xcodebuild', '-project', project / 'DmIOS.xcodeproj', '-scheme', 'DmIOS',
+            '-configuration', 'Release', '-destination', 'generic/platform=iOS',
+            '-derivedDataPath', derived, '-jobs', '3',
+            'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=',
+            f'DM_XCODE_OUTPUT_ROOT={derived}', f'SYMROOT={derived}/Build/Products',
+            f'OBJROOT={derived}/Build/Intermediates.noindex', 'build')
+    except subprocess.CalledProcessError:
+        # Preserve the exact object-symbol evidence for unresolved loader references in CI.
+        for obj in derived.glob('Build/Intermediates.noindex/**/host__loader.o'):
+            nm = subprocess.run(['xcrun', 'nm', '-a', str(obj)], capture_output=True, text=True)
+            print('host__loader.o symbol diagnostics:', flush=True)
+            for line in nm.stdout.splitlines():
+                if any(name in line for name in ('fpslocker_clock_selected', 'g_hook_pack', 'g_rtld')):
+                    print(line, flush=True)
+        raise
 
     app = derived / 'Build/Products/Release-iphoneos/DmIOS.app'
     info = plistlib.loads((app / 'Info.plist').read_bytes())

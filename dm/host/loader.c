@@ -313,7 +313,7 @@ static void oot_patches_apply(void) {
 // The settings in the state page, written when the game starts (main.c, after host loading): on iOS the loading runs at app launch, before the launcher has set DM_FPS_TARGET and
 // DM_RENDER_SCALE (Launcher.swift), and nothing reads the page before the game runs
 __attribute__((weak)) void dm_fps_step_fold(void) {}   // hle_fpslock.c; tests that link the loader alone have no limiter
-static int fpslocker_clock_selected(void);   // PEANUTS: defined below for every platform (the Mac host had a second definition here)
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void);   // PEANUTS: supplied by hle_fpslock.c
 void dm_fps_state_apply(void) {
     oot_patches_apply();
     if (!dm_fps_state) return;
@@ -939,7 +939,9 @@ void *dm_module_arena_tail(size_t size) {
 // PEANUTS begin: a run with an exlaunch-style hook module (dm.h g_hook_pack). The test is ModdedBuild.exlaunchWarning's: a module a mod supplied (pack.tsv's mod_build
 // rows; main never counts) whose bytes hold "exlaunch" or "exl::" in any case, or a subsdk9 from a mod (exlaunch's own default). Only such a run changes; every other
 // pack maps and answers exactly as before
-int g_hook_pack; uint8_t *g_rtld; static char g_hook_name[32];
+__attribute__((used, visibility("default"))) int g_hook_pack = 0;
+__attribute__((used, visibility("default"))) uint8_t *g_rtld = NULL;
+static char g_hook_name[32];
 // The profile's own module list (game.tsv modules row, copied into the pack), for the subsdk9 test below; 1 when it names subsdk9, 0 when it does not, -1 when there is no list to read
 static int profile_has(const char *dir, const char *name) {
     char path[1100], line[512]; snprintf(path, sizeof path, "%s/game.tsv", dir);
@@ -1038,14 +1040,14 @@ static void option_apply_patches(module_t *m) {
     LOG("%s: selected option code patches: %d words", m->name, n);
 }
 static uint64_t fpslocker_reserve(module_t *m,uint64_t size) {
-    if (strcmp(m->name,"main")) return size;
+    if (!m || strcmp(m->name,"main")) return size;
     // arena_reserve sizes the same allocation before map_image consumes it.
     if (m->fpslocker_plan) return size + (m->fpslocker_code_off ? 2 * FPW_AUX_PAGE : 0);
     const char *spec=getenv("DM_FPSLOCKER_PLAN");if (!spec || !*spec) return size;
     struct fpw_plan *p=calloc(1,sizeof *p);if (!p) die("FPSLocker plan allocation");
     int n=fpw_plan_parse(spec,m->build_id,p);if (n<0) die("FPSLocker plan is malformed");
     if (!n) { free(p);die("FPSLocker code plan does not match main build %s",m->build_id); }
-    int owned=getenv("DM_FPSLOCKER_OWNED") && !strcmp(getenv("DM_FPSLOCKER_OWNED"),"1");
+    const char *owned_env = getenv("DM_FPSLOCKER_OWNED"); int owned = owned_env && !strcmp(owned_env, "1");
     m->fpslocker_plan=p;m->fpslocker_active=!owned;m->fpslocker_clock=p->clock;
     if (!owned && p->aux) { m->fpslocker_code_off=size;m->fpslocker_data_off=size+FPW_AUX_PAGE;size+=2*FPW_AUX_PAGE; }
     return size;
@@ -1085,7 +1087,7 @@ static void fpslocker_seal(module_t *m) {
     plat_icache_invalidate(m->base+m->fpslocker_code_off,FPW_AUX_PAGE);
 }
 int dm_fpslocker_plan_active(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_active) return 1;return 0; }
-static int fpslocker_clock_selected(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_clock) return 1;return 0; }
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) { for (int i=0;i<g_nmod;i++) if (g_mod[i].fpslocker_clock) return 1;return 0; }
 
 // Seal the code area immediately after copying into anonymous pages (16 KB pages): [0, text_end) and the patch area are read-only+execute, and from then on any write to the code area crashes on the spot;
 // what lies between (ro and data on the same page can only go together) is writable
@@ -1124,6 +1126,15 @@ static void map_image(module_t *m, const char *dir) {
 }
 #endif
 
+// iOS links the shared loader but does not compile the Android-only hook-pack
+// and FPSLocker implementations above. Keep inert definitions limited to iOS;
+// macOS host builds already compile those implementations and must not redefine them.
+#if PLAT_IOS
+__attribute__((used, visibility("default"))) int g_hook_pack = 0;
+__attribute__((used, visibility("default"))) uint8_t *g_rtld = NULL;
+__attribute__((used, visibility("default"))) int fpslocker_clock_selected(void) { return 0; }
+#endif
+
 // PEANUTS begin: cross-module branches of a build with code mods (dm/tools/xmod.py, patch_nso.py --xmod). A mod made for the console may branch straight from one
 // module into another at the distance the two have there, each right after the one before it: Luminescent Platinum for Pokemon Brilliant Diamond 1.3.0 patches 106
 // b / bl into main that go to the subsdk1 it adds (at main+0x5708000 on the console), and that module calls main 1,228 times the same way. Here every module carries
@@ -1139,6 +1150,7 @@ static void map_image(module_t *m, const char *dir) {
 static module_t *xmod_named(const char *name) { for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, name)) return &g_mod[i]; return NULL; }
 // ptrs 0: the table's b / bl rows, before relocation; 1: its ptr rows, after it. into: rows applied, by target module
 static unsigned xmod_apply(module_t *m, const char *dir, unsigned *into, int ptrs) {
+    if (!dir || !m || !into) { die("cross-module table arguments are incomplete"); return 0; }
     char path[1024]; snprintf(path, sizeof path, "%s/%s.xmod.tsv", dir, m->name);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
@@ -1162,7 +1174,12 @@ static unsigned xmod_apply(module_t *m, const char *dir, unsigned *into, int ptr
             if ((off & 7) || off < m->text_end || off + 8 > end || toff >= t->key_page_off) die("%s: the pointer at %s+%#lx to %s+%#lx is outside the modules' data", path, m->name, off, to, toff);
         } else if ((off & 3) || off + 4 > m->text_end || (toff & 3) || toff >= t->text_end) die("%s: %s+%#lx to %s+%#lx is outside the code", path, m->name, off, to, toff);
         if (isptr != ptrs) continue;
-        if (n == cap && !(rows = realloc(rows, (cap = cap ? cap * 2 : 256) * sizeof *rows))) die("%s: out of memory", path);
+        if (n == cap) {
+            size_t next = cap ? cap * 2 : 256;
+            row_t *grown = realloc(rows, next * sizeof *rows);
+            if (!grown) die("%s: out of memory", path);
+            rows = grown; cap = next;
+        }
         rows[n++] = (row_t){off, toff, t, !strcmp(kind, "bl")};
         if (off < lo) lo = off;
         if (off + 4 > hi) hi = off + 4;
@@ -1200,6 +1217,7 @@ static void xmod_apply_all(const char **mdir, int ptrs) {
     char log[1024] = ""; size_t at = 0;
     for (int i = 0; i < g_nmod && i < 64; i++) {
         unsigned into[64] = {0};
+        if (!mdir) { die("cross-module table directory list is missing"); return; }
         xmod_apply(&g_mod[i], mdir[i], ptrs ? into : g_xmod_b[i], ptrs);
         for (int k = 0; ptrs && k < g_nmod && k < 64; k++) if ((g_xmod_b[i][k] || into[k]) && at < sizeof log - 1) {
             at += (size_t)snprintf(log + at, sizeof log - at, "%s%s", at ? "; " : "", g_mod[i].name);
@@ -1289,7 +1307,9 @@ void run_module_inits(void) {
         // PEANUTS begin: DM_MOD_INIT_ARRAY=1 (a test switch, off by default): a module without DT_INIT that has an init_array (a mod's own module built with
         // devkitA64, such as Luminescent Platinum's subsdk1: 5 entries, static constructors) gets its entries called here in order. rtld calls DT_INIT only,
         // so by default they do not run, as far as is known on the console either; the switch is for a mod whose globals read as zero without them
-        if (!m->init && !m->nro && m->init_arraysz >= 8 && getenv("DM_MOD_INIT_ARRAY") && *getenv("DM_MOD_INIT_ARRAY") == '1') {
+        const char *init_array_env = getenv("DM_MOD_INIT_ARRAY");
+        if (!m->init && !m->nro && m->init_arraysz >= 8 && init_array_env && *init_array_env == '1') {
+            if (!m->base) { die("%s: init_array has no mapped module base", m->name); continue; }
             LOG("%s: no DT_INIT: its %llu init_array entries are called (DM_MOD_INIT_ARRAY=1)", m->name, (unsigned long long)(m->init_arraysz / 8));
             for (uint64_t k = 0; k < m->init_arraysz / 8; k++) {
                 uint64_t f; memcpy(&f, m->base + m->init_array + 8 * k, 8);
@@ -1300,6 +1320,7 @@ void run_module_inits(void) {
         // PEANUTS end
         if (!m->init || m->nro) continue;   // an NRO's init runs when the game loads it (hle_ro.c)
         LOG("%s: DT_INIT +%#llx (init_array %llu entries)", m->name, m->init, m->init_arraysz / 8);
+        if (!m->base) die("%s: DT_INIT has no mapped module base", m->name);
         ((void (*)(void))(m->base + m->init))();
         if (g_hook_pack) svc_hook_views_check();   // PEANUTS: a hook module writes its hooks in its init, through views it may keep (hle_svc.c)
     }

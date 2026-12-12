@@ -12,6 +12,10 @@ static int hid_usleep(useconds_t usec);
 #undef usleep
 #include "../pad_slots.h"
 
+// hle_bigstack.c can ask whether an address belongs to a guest address space;
+// this controller-only test has no guest mapping, so every address is outside it.
+__attribute__((weak)) int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+
 static int checks, fails, g_mode = 1, g_signals;
 static void *g_signalled;
 static time_t rumble_second = 1;
@@ -33,6 +37,7 @@ void dm_touch_set(const dm_touch *t, int n) { touch_to(t, n); void (*o)(const dm
 void dm_touch_script(const dm_touch *t, int n) { touch_to(t, n); }
 int touch_fill_n(void *out, int max, uint64_t now) { (void)out; (void)max; (void)now; return 0; }
 int gesture_fill(void *out, int n, uint64_t now) { (void)out; (void)n; (void)now; return 0; }
+int touch_history(void *state, int N, int n, void (*read)(void *, int)) { (void)state; (void)N; (void)n; (void)read; return 0; }
 void dm_gfx_shot_at(long frame, const char *path) { (void)frame; (void)path; }
 void hle_bind_system_event(void *g, int autoclear) { (void)g; (void)autoclear; }
 void hle_signal_system_event(void *g) { g_signalled = g; g_signals++; }

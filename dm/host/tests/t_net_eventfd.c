@@ -15,6 +15,14 @@ static int checks, fails;
 static uint64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
 static int g_wfd;
 static void *late_write(void *p) { (void)p; dm_guest_sleep_ns(50000000); h_sk_EventFdWrite(g_wfd, 3); return NULL; }
+static void *slice_edge_write(void *p) {
+    (void)p;
+    // The poller's first timed wait expires at about 100 ms. Race the writer
+    // against the timeout/unlock/native-wait/relock boundary.
+    dm_guest_sleep_ns(100000000);
+    h_sk_EventFdWrite(g_wfd, 7);
+    return NULL;
+}
 
 int main(void) {
     uint64_t v = 0;
@@ -51,6 +59,16 @@ int main(void) {
     CHECK(got == 1 && p[0].revents == SK_POLLIN && now_ms() - t0 < 1000, "a write from another thread wakes the poll");
     pthread_join(th, NULL);
     CHECK(h_sk_EventFdRead(fd, &v) == 0 && v == 3, "and its value is read");
+
+    // A write at the edge of the first 100 ms poll slice must not be lost
+    // when timedwait returns ETIMEDOUT and the native-wait bracket is exited.
+    g_wfd = fd; pthread_create(&th, NULL, slice_edge_write, NULL);
+    t0 = now_ms();
+    got = dm_sk_poll(p, 2, 1000);
+    CHECK(got == 1 && p[0].revents == SK_POLLIN && now_ms() - t0 < 500,
+          "a write at the eventfd poll timeout-slice boundary wakes the poll");
+    pthread_join(th, NULL);
+    CHECK(h_sk_EventFdRead(fd, &v) == 0 && v == 7, "the boundary write value is read");
     // PEANUTS(upstream-candidate) begin: a Poll's waits are native waits, so a stop of all threads need not catch the poller in game code (FINAL FANTASY RESONANCE's
     // HttpManagerThread, a Poll of its eventfd every 100 ms, kept a companion's load plan from being installed)
     int in0 = g_native_in;

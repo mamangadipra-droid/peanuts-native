@@ -26,6 +26,8 @@ class CompileTrace(unittest.TestCase):
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+/* The production wrapper is Android-only; supply its Linux thread-id primitive in this portable host harness. */
+static long gettid(void) { return 123; }
 static int guest, fpcr, calls, logs, clocks;
 static char last[512];
 static uint64_t now_ns(void) { return (uint64_t)++clocks * 100; }

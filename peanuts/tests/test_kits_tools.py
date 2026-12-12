@@ -247,7 +247,7 @@ class Verify(unittest.TestCase):
         row = lambda g: f'{g}\tGame\t2\tunknown\t1 @1.0.0 main=00'
         for kw, part in ((dict(rows=[row(A)]), f'{B}: no row in kits-index-{V}.tsv'), (dict(rows=[row(A), row(B), row(C)]), f'{C}: a row in kits-index-{V}.tsv, no kit'),
                          (dict(rows=[row(A), f'{B}\tGame\t2']), 'at least 5 columns'), (dict(rows=[row(A), row(B), row(A)]), 'has a row already'),
-                         (dict(head=f'# build kit index\tformat 1\tapp 0.1.9'), 'is of 0.1.9'), (dict(head='# build kit index\tformat 2\tapp x'), 'not a format 1 game index')):
+                         (dict(head='# build kit index\tformat 1\tapp 0.1.9'), 'is of 0.1.9'), (dict(head='# build kit index\tformat 2\tapp x'), 'not a format 1 game index')):
             with self.subTest(part=part):
                 self.t.index(**kw)
                 self.assertProblem(part)
@@ -346,7 +346,16 @@ class ReleaseProfiles(unittest.TestCase):
         """game.tsv (a name and a build row) for every release game, and shader_map.tsv unless the profile says the game has no NVN shaders
         (pack_android.py no_nvn_shaders: a shader_note saying so, or a vk_capture.tsv or gl_capture.tsv)"""
         games = kits.release_games(REPO)
-        self.assertEqual(sorted(games), sorted((REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()))
+        shipped = (REPO / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()
+        profile_backed = [g for g in shipped
+                          if (REPO / 'dm/games' / g / 'game.tsv').is_file()
+                          and not (int(g, 16) & 0xF and g[:-1] + '0' in shipped)]
+        self.assertEqual(len(games), len(set(games)), 'duplicate build IDs')
+        self.assertEqual(set(games), set(profile_backed), 'nxGames must be exactly the primary release IDs with local profiles')
+        self.assertIn('0100801011C3E000', games, 'Persona 5 Strikers must remain in the release APK')
+        self.assertNotIn('0100830004FB6000', games, 'L.A. Noire is experimental and must stay out of the release APK')
+        self.assertTrue(all((REPO / 'dm/games' / g / 'game.tsv').is_file() for g in games))
+        self.assertLess(len(games), len(shipped), 'unprofiled upstream release IDs must not be passed to Gradle')
         for g in games:
             d = REPO / 'dm/games' / g
             with self.subTest(game=g):
@@ -855,6 +864,55 @@ class ReleaseDryRun(unittest.TestCase):
         self.assertRegex(r.stdout, rf'would run: gh release upload kits \S+/kits-index-{re.escape(H)}\.tsv \S+/kits-index-{re.escape(H)}\.tsv\.sig')
         self.assertIn('0 uploaded', r.stdout, 'the kits are the release\'s already')
         self.assertNotIn('delete-asset', r.stdout)
+
+
+class ReleaseChannels(unittest.TestCase):
+    def test_release_tag_uses_legacy_channel_only_through_0_1(self):
+        cases = {
+            '0.1.0': 'kits',
+            '0.1.99': 'kits',
+            '0.2.0': 'kits-0.2',
+            '0.2.7': 'kits-0.2',
+            '1.0.0': 'kits-1.0',
+            '12.34.5': 'kits-12.34',
+            'not-a-version': 'kits',
+            '': 'kits',
+        }
+        for version, expected in cases.items():
+            with self.subTest(version=version):
+                self.assertEqual(kits.release_tag(version), expected)
+
+    def test_tag_cli_uses_explicit_version(self):
+        script = REPO / 'peanuts/scripts/kits.py'
+        for version, expected in (('0.1.10', 'kits'), ('0.2.0', 'kits-0.2'), ('1.3.4', 'kits-1.3')):
+            with self.subTest(version=version):
+                r = subprocess.run([sys.executable, str(script), 'tag', version], cwd=REPO, text=True, capture_output=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), expected)
+
+    def test_release_script_routes_020_to_its_own_channel(self):
+        # Reuse the real isolated release fixture; this test class only checks
+        # the pure version resolver and intentionally has no Tree/git helpers.
+        fixture = ReleaseDryRun(methodName='test_first_publish')
+        fixture.setUp()
+        try:
+            fixture.t.version = '0.2.0'
+            # Tree.build() creates the default-version manifest and index.
+            # A release build directory must contain only the requested version.
+            for path in fixture.t.d.glob('kits-*.tsv'):
+                path.unlink()
+            fixture.t.manifest()
+            fixture.t.index()
+            (fixture.t.root / 'peanuts/VERSION').write_text('0.2.0\n')
+            fixture.git('add', '-A')
+            fixture.git('commit', '-qm', 'prepare 0.2.0 kit fixture')
+            r = fixture.run_script(version='0.2.0')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('would run: gh release create kits-0.2 ', r.stdout)
+            self.assertIn('would run: gh release upload kits-0.2 ', r.stdout)
+            self.assertNotRegex(r.stdout, r'gh release (view|download|create|upload|delete-asset) kits(?:\s|$)')
+        finally:
+            fixture.tearDown()
 
 
 if __name__ == '__main__':

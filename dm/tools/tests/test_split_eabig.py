@@ -1,6 +1,8 @@
 """PEANUTS: EA BIG4 archives (eabig.py, shader_split.py ea_big_shaders): the table, then only members named .big or .fxo, through chunkzip, down to the GLSLC output
 of an NXSHADER effect. Synthetic archives; no game files. EASF (the encrypted layer) needs main's code for its key and is not covered here."""
 import struct
+from types import ModuleType
+from typing import cast
 import sys
 import tempfile
 import unittest
@@ -91,7 +93,8 @@ class Big4(unittest.TestCase):
         zst = bytearray(chunkzip(b'z' * 3000)); zst[:8] = b'chunzstd'; zst[0x28 + 4:0x28 + 8] = struct.pack('>I', 1)
         saved = dict(sys.modules)
         try:   # neither compression.zstd nor backports.zstd: ImportError, not an abort
-            sys.modules['compression'] = None; sys.modules['backports'] = None
+            modules = cast(dict[str, ModuleType | None], sys.modules)
+            modules['compression'] = None; modules['backports'] = None
             _, keys, _, _ = self.scan(big4([('a.big', bytes(zst))]))
             self.assertEqual(keys, {})
         finally:

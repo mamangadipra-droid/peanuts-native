@@ -152,16 +152,15 @@ int main(void) {
         o = vka_memu_fs_flat(MEMU_MESH_TRI, sizeof MEMU_MESH_TRI / 4, &on, err, sizeof err);
         CHECK(!o && !err[0], "a module without per-primitive inputs: nothing to do");
 
-        // Keep one valid PerPrimitive decoration before an out-of-bound target:
-        // pass one sees a valid target, while pass two must reject the second one.
-        uint32_t bad_fs[sizeof MEMU_FS_PRIM / 4 + 6];
-        memcpy(bad_fs, MEMU_FS_PRIM, sizeof MEMU_FS_PRIM);
-        bad_fs[3] = 16;   // IDs 0..15 are within the declared bound.
-        size_t bad_n = sizeof MEMU_FS_PRIM / 4;
-        uint32_t perprim_dec = 3u << 16 | 71u;   // OpDecorate, target, DecPerPrimitive
-        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 1; bad_fs[bad_n++] = 5271;
-        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 16; bad_fs[bad_n++] = 5271;
-        o = vka_memu_fs_flat(bad_fs, bad_n, &on, err, sizeof err);
+        // A minimal fragment module: ID 1 is a valid PerPrimitive target and ID 2
+        // equals the bound. Pass one sees ID 1; pass two must reject ID 2.
+        const uint32_t bad_fs[] = {
+            0x07230203, 0x00010400, 0, 2, 0,
+            3u << 16 | 15u, 4, 1, 0x6e69616d, 0,   // OpEntryPoint Fragment %1 "main"
+            3u << 16 | 71u, 1, 5271,                // OpDecorate %1 PerPrimitiveEXT
+            3u << 16 | 71u, 2, 5271                 // OpDecorate %2 PerPrimitiveEXT (out of bound)
+        };
+        o = vka_memu_fs_flat(bad_fs, sizeof bad_fs / 4, &on, err, sizeof err);
         CHECK(!o && strstr(err, "exceeds SPIR-V bound") != NULL,
               "an out-of-bound PerPrimitive target after a valid one is rejected (%s)", err);
         free(o);

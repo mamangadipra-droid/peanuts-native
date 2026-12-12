@@ -86,6 +86,7 @@ enum { SK_POLLIN = 1, SK_POLLOUT = 4, SK_POLLNVAL = 0x20, SK_POLLRDNORM = 0x40, 
 static struct { int used, nonblock, sem; uint64_t count; } g_efd[EFD_MAX];
 static pthread_mutex_t g_efd_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_efd_cv = PTHREAD_COND_INITIALIZER;   // broadcast on every change of a counter
+static uint64_t g_efd_generation;   // incremented under g_efd_mu before every broadcast
 static int efd_slot(int fd) { int i = fd - EFD_BASE; return i >= 0 && i < EFD_MAX && g_efd[i].used ? i : -1; }   // caller holds g_efd_mu
 static int efd_err(int sk, int libc) {   // -1 with the socket error code and the guest's errno
     static int *(*loc)(void); t_skerr = sk;
@@ -94,10 +95,11 @@ static int efd_err(int sk, int libc) {   // -1 with the socket error code and th
     return -1;
 }
 void dm_sk_seterr(int e) { efd_err(e, e); }   // PEANUTS(upstream-candidate): a failed co-op socket call sets the C library's errno too, as the eventfds do (Linux numbers both)
-static int efd_wait(int64_t ms) {   // waits for a change of any counter, at most ms (< 0: 100 ms, as an endless wait, sk_idle); 0 when the time is up. Caller holds g_efd_mu
+static int efd_wait(int64_t ms) {   // waits for a change of any counter, at most one 100 ms slice; 0 when the slice is up. Caller holds g_efd_mu
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     int64_t ns = ts.tv_nsec + (ms < 0 || ms > 100 ? 100 : ms) * 1000000;
     ts.tv_sec += ns / 1000000000; ts.tv_nsec = ns % 1000000000;
+    uint64_t generation = g_efd_generation;
     dm_thread_native_wait(1);   // PEANUTS(upstream-candidate): a native wait (sk_sleep_ns above)
     int r = pthread_cond_timedwait(&g_efd_cv, &g_efd_mu, &ts);
     // PEANUTS(upstream-candidate) begin: leave the native wait without holding g_efd_mu so a pause wait cannot block other eventfd callers
@@ -105,7 +107,9 @@ static int efd_wait(int64_t ms) {   // waits for a change of any counter, at mos
     dm_thread_native_wait(0);
     pthread_mutex_lock(&g_efd_mu);
     // PEANUTS(upstream-candidate) end
-    return r != ETIMEDOUT;
+    // A writer can acquire the mutex after ETIMEDOUT released it. Recheck the generation
+    // after reacquiring the mutex so that a concurrent write is observed as a wakeup.
+    return r != ETIMEDOUT || g_efd_generation != generation;
 }
 static int efd_close(int fd) {   // 1 when fd was an eventfd (now closed)
     pthread_mutex_lock(&g_efd_mu); int i = efd_slot(fd); if (i >= 0) g_efd[i].used = 0; pthread_mutex_unlock(&g_efd_mu);
@@ -134,7 +138,7 @@ HLE_FORCE("_ZN2nn6socket11EventFdReadEiPm", "eventfd: takes the counter (or 1 wi
     pthread_mutex_lock(&g_efd_mu); int i;
     while ((i = efd_slot(fd)) >= 0 && !g_efd[i].count && !g_efd[i].nonblock) efd_wait(-1);
     int r = i < 0 ? -2 : !g_efd[i].count ? -1 : 0;
-    if (!r) { uint64_t take = g_efd[i].sem ? 1 : g_efd[i].count; g_efd[i].count -= take; if (v) *v = take; pthread_cond_broadcast(&g_efd_cv); }
+    if (!r) { uint64_t take = g_efd[i].sem ? 1 : g_efd[i].count; g_efd[i].count -= take; if (v) *v = take; g_efd_generation++; pthread_cond_broadcast(&g_efd_cv); }
     pthread_mutex_unlock(&g_efd_mu);
     return r == -2 ? efd_err(SK_EBADF, LIBC_EBADF) : r ? efd_err(dm_coop_node_made() ? SK_EAGAIN : SK_EAGAIN_OFF, LIBC_EAGAIN) : 0;   // PEANUTS: 35 without a co-op node, the C errno 11 either way
 }
@@ -143,7 +147,7 @@ HLE_FORCE("_ZN2nn6socket12EventFdWriteEim", "eventfd: adds to the counter", int,
     if (v == UINT64_MAX) { pthread_mutex_unlock(&g_efd_mu); return efd_err(SK_EINVAL, LIBC_EINVAL); }
     while ((i = efd_slot(fd)) >= 0 && g_efd[i].count > UINT64_MAX - 1 - v && !g_efd[i].nonblock) efd_wait(-1);
     int r = i < 0 ? -2 : g_efd[i].count > UINT64_MAX - 1 - v ? -1 : 0;
-    if (!r) { g_efd[i].count += v; pthread_cond_broadcast(&g_efd_cv); }
+    if (!r) { g_efd[i].count += v; g_efd_generation++; pthread_cond_broadcast(&g_efd_cv); }
     pthread_mutex_unlock(&g_efd_mu);
     return r == -2 ? efd_err(SK_EBADF, LIBC_EBADF) : r ? efd_err(dm_coop_node_made() ? SK_EAGAIN : SK_EAGAIN_OFF, LIBC_EAGAIN) : 0;   // PEANUTS: 35 without a co-op node, the C errno 11 either way
 }

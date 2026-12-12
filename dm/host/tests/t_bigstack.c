@@ -28,8 +28,8 @@ __asm__(".text\n.p2align 2\n.globl " PLAT_ASM_SYM(call_on) "\n" PLAT_ASM_SYM(cal
         "    cbz x2, 1f\n    mov sp, x2\n"
         "1:  sub sp, sp, #16\n"   // the big-stack entry reads the caller's first two stack slots
         "    blr x3\n"
-        "    add sp, sp, #16\n"
         ".globl " PLAT_ASM_SYM(call_on_site) "\n" PLAT_ASM_SYM(call_on_site) ":\n"
+        "    add sp, sp, #16\n"
         "    mov sp, x29\n    ldp x29, x30, [sp], #16\n    ret\n");
 
 // PEANUTS begin: a take-over with ten integer arguments, the last two passed on the caller's stack (AAPCS64), as a GL wrapper of glTexImage2D gets them

@@ -546,7 +546,7 @@ static void hook_run(void) {
     enum { PG = 0x4000, H = 0xFFFF8001 };
     g_hook_pack = 0;
     assert(!info(65001) && !info(65000));                        // without a hook module: unknown, as before
-    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(!r[0] && r[1]); }   // GetSystemTick: x0 = Result 0, the tick in x1
+    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(!r[0] && r[1] == guest_ticks()); }   // without hook pack: x0 is Result 0, x1 carries the tick
     uintptr_t rw = (uintptr_t)g_as + 0x100000, some = 0x10000;   // free ASLR space before the alias region; a host address below every region
     g_hook_pack = 0;
     // PEANUTS(upstream-candidate): without a hook module too, host memory is one free span from 0 up to the first region the guest knows (it was a page at a time)

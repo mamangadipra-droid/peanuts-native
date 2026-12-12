@@ -13,7 +13,7 @@ static const char *val(const vka_auto_rule *r, int n, const char *key) {
 }
 
 int main(void) {
-    vka_auto_rule r[16]; int n;
+    vka_auto_rule r[16] = {0}; int n;
     const char *v;
     char b0[256];   // PEANUTS: push_desc_qcom_old line
 

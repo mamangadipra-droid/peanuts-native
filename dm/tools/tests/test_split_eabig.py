@@ -7,6 +7,7 @@ import unittest
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_unity_text_glslc import glslc_output, ss
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'gfx/tools'))

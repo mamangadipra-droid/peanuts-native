@@ -2,6 +2,7 @@
 """Tracing forwards all compile arguments/results and preserves both host and guest FPCR modes."""
 from pathlib import Path
 import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -27,6 +28,7 @@ class CompileTrace(unittest.TestCase):
 #include <string.h>
 #include <unistd.h>
 static int guest, fpcr, calls, logs, clocks;
+static long gettid(void) { return 123; }
 static char last[512];
 static uint64_t now_ns(void) { return (uint64_t)++clocks * 100; }
 static uint64_t vka_fp_host(const char *s) { (void)s; int old=fpcr; if(!guest)fpcr=0; return (uint64_t)old; }

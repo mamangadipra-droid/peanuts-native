@@ -336,7 +336,7 @@ int main(int argc, char **argv) {
 
 def delta_code():
     s = PLAT.read_text()
-    code = s[s.index('// No copy-on-write clone on ext4'):s.index('// Linux keeps an application')]
+    code = s[s.index('// No copy-on-write clone on ext4'):s.index('// ---- Device ----')]
     rm = 'static int swap_rm_tree(const char *p) { return nftw(p, swap_rm_cb, 16, FTW_DEPTH | FTW_PHYS); }'
     assert rm in code
     return 'int plat_rename_swap(const char *a, const char *b);\n' + code.replace(rm, 'static int swap_rm_tree(const char *p) { struct stat st; if (!lstat(p, &st) && !S_ISDIR(st.st_mode)) return unlink(p); '

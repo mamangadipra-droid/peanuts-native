@@ -95,7 +95,7 @@ static int efd_err(int sk, int libc) {   // -1 with the socket error code and th
     return -1;
 }
 void dm_sk_seterr(int e) { efd_err(e, e); }   // PEANUTS(upstream-candidate): a failed co-op socket call sets the C library's errno too, as the eventfds do (Linux numbers both)
-static int efd_wait(int64_t ms) {   // waits for a change of any counter, at most one 100 ms slice; 0 when the slice is up. Caller holds g_efd_mu
+static int efd_wait(int64_t ms) {   // waits for a change of any counter, at most min(ms, 100) ms; ms < 0 means one 100 ms slice. Caller holds g_efd_mu
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     int64_t ns = ts.tv_nsec + (ms < 0 || ms > 100 ? 100 : ms) * 1000000;
     ts.tv_sec += ns / 1000000000; ts.tv_nsec = ns % 1000000000;

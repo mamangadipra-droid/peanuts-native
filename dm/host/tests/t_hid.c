@@ -244,7 +244,7 @@ static void t_fill(void) {
     pad_slot_free(&fs, &c);
     CHECK(pad_slot_take(&fs, &d, "Pro Controller") == 2, "another controller passes player 2, kept for the one that went");
     dm_pad_players(pad_slot_mask(&fs));   // a front end that did not fill at once
-    int32_t info[2]; int8_t arg[8] = {2, 2};
+    int32_t info[2]; int8_t arg[CTRL_ARG_SIZE] = {2, 2};
     CHECK(h_hid_ShowCtrl(info, arg) == RES_OK && info[0] == 2 && fill_calls == 2 && pad_slot_of(&fs, &d) == 1, "the controller applet assigns the unused controller first: two players, OK");
     ids((const uint32_t[]){0, NPAD_HANDHELD}, 2);
     CHECK(dm_pad_usable() == 0xff, "a one-player game: nothing to move (further controllers feed player 1)");

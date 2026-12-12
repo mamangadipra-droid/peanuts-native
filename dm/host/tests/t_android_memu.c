@@ -151,6 +151,20 @@ int main(void) {
         free(o);
         o = vka_memu_fs_flat(MEMU_MESH_TRI, sizeof MEMU_MESH_TRI / 4, &on, err, sizeof err);
         CHECK(!o && !err[0], "a module without per-primitive inputs: nothing to do");
+
+        // Keep one valid PerPrimitive decoration before an out-of-bound target:
+        // pass one sees a valid target, while pass two must reject the second one.
+        uint32_t bad_fs[sizeof MEMU_FS_PRIM / 4 + 3];
+        memcpy(bad_fs, MEMU_FS_PRIM, sizeof MEMU_FS_PRIM);
+        bad_fs[3] = 2;   // IDs 0..1 are within the bound.
+        size_t bad_n = sizeof MEMU_FS_PRIM / 4;
+        uint32_t perprim_dec = 3u << 16 | 71u;   // OpDecorate, target, DecPerPrimitive
+        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 1; bad_fs[bad_n++] = 5271;
+        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 2; bad_fs[bad_n++] = 5271;
+        o = vka_memu_fs_flat(bad_fs, bad_n, &on, err, sizeof err);
+        CHECK(!o && strstr(err, "exceeds SPIR-V bound") != NULL,
+              "an out-of-bound PerPrimitive target after a valid one is rejected (%s)", err);
+        free(o);
     }
     // A real library (DM_VK_MEMU_LIB)
     const char *lp = getenv("DM_VK_MEMU_LIB"); g_out = getenv("DM_VK_MEMU_OUT");

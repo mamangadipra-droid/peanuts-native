@@ -99,14 +99,17 @@ int main(void) {
     mprotect(m, guard, PROT_NONE);
     g_lo = (uintptr_t)m; g_hi = (uintptr_t)m + guard + size;
 
+    // Keep the caller's 16-byte AAPCS64 outgoing argument area mapped above SP;
+    // dm_bigstack_enter copies the first two stack argument slots from that area.
+    uintptr_t guest_sp = g_hi - 16;
     // on the guest stack: switched to the host stack, arguments kept, call site given back
-    uint64_t r = call_on(5, 7, 2.0, g_hi, probe_bs);
+    uint64_t r = call_on(5, 7, 2.0, guest_sp, probe_bs);
     CHECK(r == 5 * 3 + 7 + 2 + 3, "arguments carried over through the switch");
     CHECK(g_fp && !dm_guest_as_contains(g_fp), "the implementation ran off the guest stack");
     CHECK(g_site == (void *)call_on_site, "dm_bigstack_caller gives the call site back after a switch");
 
     // a second call on the same thread reuses the thread's host stack
-    g_site = NULL; r = call_on(1, 1, 1.0, g_hi, probe_bs);
+    g_site = NULL; r = call_on(1, 1, 1.0, guest_sp, probe_bs);
     CHECK(r == 3 + 1 + 1 + 3 && g_site == (void *)call_on_site, "second switched call");
 
     // off the guest block: jumped to straight, the return address is already the caller's
@@ -117,7 +120,7 @@ int main(void) {
     // PEANUTS begin: stack-passed arguments, through the switch and on the direct path
     const uint64_t a10[10] = {11, 22, 33, 44, 55, 66, 77, 88, 0x9999999999999999ull, 0xaaaaaaaaaaaaaaaaull};
     memset(g_args, 0, sizeof g_args); g_fp = 0;
-    r = call_on10(a10, g_hi, probe10_bs);
+    r = call_on10(a10, guest_sp, probe10_bs);
     CHECK(r == 3 && args_are(a10), "a 9th and 10th integer argument carried over through the switch");
     CHECK(g_fp && !dm_guest_as_contains(g_fp), "the ten-argument implementation ran off the guest stack");
     memset(g_args, 0, sizeof g_args);
@@ -132,7 +135,7 @@ int main(void) {
     };
     uint64_t exp_sp = 0, exp_fp = 0;
     g_ctx_ok = 0; memset(g_ctx_x, 0, sizeof g_ctx_x);
-    r = call_ctx(regs_in, g_hi, probe_ctx_bs, &exp_sp, &exp_fp);
+    r = call_ctx(regs_in, guest_sp, probe_ctx_bs, &exp_sp, &exp_fp);
     int regs_match = 1;
     for (int i = 0; i < 10; i++) if (g_ctx_x[i] != regs_in[i]) regs_match = 0;
     CHECK(r == 55 && g_ctx_ok == 1 && g_ctx_sp == exp_sp && g_ctx_fp == exp_fp && g_ctx_lr == (uint64_t)(uintptr_t)call_ctx_site && regs_match,

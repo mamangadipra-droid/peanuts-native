@@ -1,10 +1,21 @@
+#include <sched.h>
 // eventfd unit test (hle_net.c): the counter's read / write semantics, the semaphore flag, nonblocking reads and their errno (the socket error code and the C library's),
 // poll and select readiness, a poll woken by a write from another thread, fcntl's O_NONBLOCK, close, and that other descriptors are offline sockets (a poll on one reports nothing ready).
 // gRPC's poller (The Legend of Zelda: Ocarina of Time) checks for an eventfd, then drains one with EAGAIN and EINTR handled as on Linux. Expected values are written by hand.
+static _Atomic int g_boundary_arm, g_boundary_open, g_boundary_done;
 #include "../hle_net.c"
 // PEANUTS(upstream-candidate) begin: the native waits (hle_thread.c dm_thread_native_wait) a Poll's waits are bracketed with: entries, and the sleeps and eventfd waits made inside one
 static __thread int t_native; static _Atomic int g_native_in, g_slept_in, g_slept_out;
-void dm_thread_native_wait(int entering) { if (entering) { t_native++; g_native_in++; } else if (t_native > 0) t_native--; else abort(); }
+void dm_thread_native_wait(int entering) {
+    if (entering) { t_native++; g_native_in++; }
+    else if (t_native > 0) {
+        t_native--;
+        if (atomic_exchange(&g_boundary_arm, 0)) {
+            atomic_store(&g_boundary_open, 1);
+            while (!atomic_load(&g_boundary_done)) sched_yield();
+        }
+    } else abort();
+}
 void dm_guest_sleep_ns(int64_t ns) { if (t_native) g_slept_in++; else g_slept_out++; struct timespec t = {ns / 1000000000, ns % 1000000000}; nanosleep(&t, NULL); }
 // PEANUTS(upstream-candidate) end
 static int g_errno;
@@ -15,12 +26,11 @@ static int checks, fails;
 static uint64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000; }
 static int g_wfd;
 static void *late_write(void *p) { (void)p; dm_guest_sleep_ns(50000000); h_sk_EventFdWrite(g_wfd, 3); return NULL; }
-static void *slice_edge_write(void *p) {
+static void *boundary_write(void *p) {
     (void)p;
-    // The poller's first timed wait expires at about 100 ms. Race the writer
-    // against the timeout/unlock/native-wait/relock boundary.
-    dm_guest_sleep_ns(100000000);
+    while (!atomic_load(&g_boundary_open)) sched_yield();
     h_sk_EventFdWrite(g_wfd, 7);
+    atomic_store(&g_boundary_done, 1);
     return NULL;
 }
 
@@ -60,9 +70,10 @@ int main(void) {
     pthread_join(th, NULL);
     CHECK(h_sk_EventFdRead(fd, &v) == 0 && v == 3, "and its value is read");
 
-    // A write at the edge of the first 100 ms poll slice must not be lost
-    // when timedwait returns ETIMEDOUT and the native-wait bracket is exited.
-    g_wfd = fd; pthread_create(&th, NULL, slice_edge_write, NULL);
+    // Force the writer to run after pthread_cond_timedwait has timed out and efd_wait
+    // has released g_efd_mu, but before it reacquires the mutex: no scheduler timing.
+    g_wfd = fd; atomic_store(&g_boundary_open, 0); atomic_store(&g_boundary_done, 0); atomic_store(&g_boundary_arm, 1);
+    pthread_create(&th, NULL, boundary_write, NULL);
     t0 = now_ms();
     got = dm_sk_poll(p, 2, 1000);
     CHECK(got == 1 && p[0].revents == SK_POLLIN && now_ms() - t0 < 500,

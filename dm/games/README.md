@@ -187,6 +187,7 @@ One row per profile; the notes are each profile's `README.md`.
 | [Patrick's Parabox](0100E44016C22000/README.md) | `0100E44016C22000` | 1.0.1 | 13.3.7 | Unity 2020.3.30f1 IL2CPP | NVN |
 | [Pepper Grinder](0100B98019068000/README.md) | `0100B98019068000` | 1.0.4 | 16.2.4 | Construct 2 game on MP2 Games' runtime (Chowdren) | NVN <!-- PEANUTS: a Peanuts profile, run on Android only --> |
 | [Persona 4 Golden](010062B01525C000/README.md) | `010062B01525C000` | 1.0.2 | 14.3.0 | Atlus in-house (CRI middleware) | NVN |
+| [Persona 5 Strikers](0100801011C3E000/README.md) | `0100801011C3E000` | 1.0.0 (base) | — | Atlus / Omega Force (experimental profile) | NVN <!-- PEANUTS: experimental; memory layout provisional -->
 | [Persona 5 Royal](01005CA01580E000/README.md) | `01005CA01580E000` | 1.0.2 | 13.3.2 | Atlus GFD / Needle (CRI middleware) | NVN |
 | [PICROSS S](0100BA0003EEA000/README.md) | `0100BA0003EEA000` | 1.6.2 | 13.3.2 | Unity 2019.4.35f1 IL2CPP | NVN <!-- PEANUTS: Peanuts-only profile, provisional --> |
 | [PICROSS S GENESIS & Master System edition](010089701567A000/README.md) | `010089701567A000` | 1.1.0 | 10.4.1 | Unity 2019.4.8f1 IL2CPP | NVN <!-- PEANUTS: Peanuts-only profile, provisional --> |

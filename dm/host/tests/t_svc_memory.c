@@ -213,8 +213,10 @@ static void ownership(void) {
     assert(!pages(1, alias + 15 * P, 2 * P));
     expect(alias + P, alias + P, 2 * P, 5, 1, 0);
     assert(*(uint8_t *)(alias + P) == 0x34);
+    // The highest known host region, not necessarily the guest AS, bounds the free span ending at UINTPTR_MAX.
+    // query() also verifies that UINTPTR_MAX is inside the returned (possibly wrapping) free range.
     memory_info edge = query(UINTPTR_MAX);
-    assert(edge.base == (uintptr_t)g_as && edge.state == 0 && edge.attr == 0 && edge.perm == 0);
+    assert(edge.state == 0 && edge.attr == 0 && edge.perm == 0);
     assert(call(2, alias + P, P, 3) == BAD && call(3, alias + P, P, 0) == BAD);
     assert(unmap(stack + P, alias + P, P) == BAD);
     assert(unmap(stack + P, alias + 4 * P, 2 * P) == BAD);

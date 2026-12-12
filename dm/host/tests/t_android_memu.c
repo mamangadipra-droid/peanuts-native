@@ -156,7 +156,7 @@ int main(void) {
         // equals the bound. Pass one sees ID 1; pass two must reject ID 2.
         const uint32_t bad_fs[] = {
             0x07230203, 0x00010400, 0, 2, 0,
-            3u << 16 | 15u, 4, 1, 0x6e69616d, 0,   // OpEntryPoint Fragment %1 "main"
+            5u << 16 | 15u, 4, 1, 0x6e69616d, 0,   // OpEntryPoint Fragment %1 "main"
             3u << 16 | 71u, 1, 5271,                // OpDecorate %1 PerPrimitiveEXT
             3u << 16 | 71u, 2, 5271                 // OpDecorate %2 PerPrimitiveEXT (out of bound)
         };

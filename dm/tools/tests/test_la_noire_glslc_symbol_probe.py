@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "la_noire_glslc_symbol_probe.py"
+SCRIPT = REPO / "dm/tools/scripts/la_noire_glslc_symbol_probe.py"
 
 
 def load_probe():

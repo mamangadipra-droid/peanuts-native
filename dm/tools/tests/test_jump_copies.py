@@ -537,9 +537,10 @@ class ScheduledOffsets(unittest.TestCase):
     def test_scheduled_copied_base(self):
         # Original table base x7 is copied into x12 after the load.
         # The loaded signed entry and copied base are used before either dies.
+        # Persona 5 Strikers 1.0.0 main+0x496f20: ldrsw; mov x12,x7; mov w7,wzr; add x18,x18,x12.
         self.words[7:13] = [
             0xb8a07800 | 10 << 16 | 7 << 5 | 9,
-            mov(12, 7), NOP, ADDR(18, 9, 12),
+            mov(12, 7), mov(7, 31, False), ADDR(18, 9, 12),
             mov(7, 0, False), mov(12, 0, False),
         ]
         self.assertEqual(self.resolve(), ([96, 100, 104], 0))

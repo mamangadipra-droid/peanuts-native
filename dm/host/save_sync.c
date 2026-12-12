@@ -140,6 +140,7 @@ static int pack_entry(void *c, const char *abs, const char *rel, const struct st
     uint64_t left = size; ssize_t got = 0;
     while (left && (got = read(fd, k->buf, left < CHUNK ? (size_t)left : CHUNK)) != 0) {
         if (got < 0) { if (errno == EINTR) continue; break; }
+        if ((size_t)got > sizeof k->buf) { errno = EOVERFLOW; break; }
         plat_sha256_update(&k->sha, k->buf, (size_t)got);
         if (k->out && fwrite(k->buf, 1, (size_t)got, k->out) != (size_t)got) break;
         left -= (uint64_t)got;

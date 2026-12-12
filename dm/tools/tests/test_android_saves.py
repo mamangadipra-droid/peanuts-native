@@ -384,7 +384,6 @@ class HostDelta(unittest.TestCase):
     def test_folder_guest_name_and_mode_reach_the_save(self):
         s, w = self.save_and_work()
         setx(w / 'sub', 'foo'); (w / 'sub').chmod(0o700)
-        x = (s / 'sub/x.bin').stat().st_ino
         r = self.run_delta('commit', w, s); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(getx(s / 'sub'), 'foo')
         self.assertEqual((s / 'sub').stat().st_mode & 0o777, 0o700)
@@ -400,7 +399,6 @@ class HostDelta(unittest.TestCase):
     def test_mount_update_brings_folder_mode(self):
         s, w = self.save_and_work()
         (s / 'sub').chmod(0o700)
-        x = (w / 'sub/x.bin').stat().st_ino
         r = self.run_delta('update', s, w); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((w / 'sub').stat().st_mode & 0o777, 0o700)
         self.assertEqual(getx(w / 'sub'), 'Foo')

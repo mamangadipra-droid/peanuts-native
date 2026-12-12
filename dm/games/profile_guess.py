@@ -457,7 +457,7 @@ def heap_signals(log, g):
             out['mem_reserve'] = (f'{0x10000000 + have + stack + heap:#x}', f'the game asked for a {max(req) / 2**30:.2f} GB heap: a {heap / 2**30:.3f} GB heap region beside a {have / 2**30:.3f} GB alias region')
             if have != int(g.get('mem_alias'), 0): out['mem_alias'] = (f'{have:#x}', 'the smallest alias region the heap check leaves')
     top = [float(x) for x in re.findall(r'\[mem\] alias region mapped up to \+([0-9.]+) GB', log)]
-    alias = int(g.get('mem_alias'), 0) / 2**30
+    alias = int(g.get('mem_alias') or '0', 0) / 2**30
     if not req and '[mem] heap ' not in log and int(g.get('sys_resource', '0'), 0) and top and max(top) > alias - 0.25 and int(g.get('app_pool'), 0) > 0x40000000:
         # no heap, and the alias region nearly full within seconds: nninitStartup handed pool − used to StandardAllocator as one address region and the game reserves regions of its own
         # beside it (Unity 2020 / 2022: Ace Attorney Investigations Collection, Brain Memory Training Academy, Patrick's Parabox, Monster Train 2, AI: THE SOMNIUM FILES - nirvanA Initiative,

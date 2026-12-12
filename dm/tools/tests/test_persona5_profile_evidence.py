@@ -52,7 +52,7 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("0x9fff30", text)
         self.assertIn("main+0x4c3d40", text)
         self.assertIn("does **not** establish", text)
-        self.assertIn("not the helper's `SetHeapSize OOM:", text)
+        self.assertIn("This line is **not** the helper's `SetHeapSize OOM:", text)
         self.assertIn("0xc9400000 + modules 0x4200000 > app pool 0xcd500000", text)
         self.assertIn("mem_used=0x4600000", text)
         self.assertIn("not the host heap-check result", text)

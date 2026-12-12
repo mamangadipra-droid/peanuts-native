@@ -561,7 +561,7 @@ static void hook_run(void) {
     if (mprotect(a, 3 * RTLD_PAGE + 0x18000, PROT_READ | PROT_WRITE)) { perror("mprotect stand-in rtld"); exit(1); }
     g_rtld = a; g_hook_pack = 1;
     assert(info(65001) == H && !info(65000));
-    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] && r[0] == r[1]); }   // in a hook run the tick is in x0 as well
+    { uint64_t r[31] = {0xdead}; svc_dispatch(0x1E, r, 0); assert(r[0] == guest_ticks() && r[1] == guest_ticks()); }   // hook pack mirrors the fixture tick into x0
     g_mod[0] = (module_t){.name="main", .base=b, .size=0x18000, .text_end=0x8000, .ro_off=0x8000, .data_off=0xc000, .patch_off=0x14000,
                           .key_page_off=0x10000, .key_page_size=0x4000, .build_id="00112233445566778899aabbccddeeff", .loaded=1};
     g_nmod = 1;

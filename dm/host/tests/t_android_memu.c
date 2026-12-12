@@ -154,13 +154,13 @@ int main(void) {
 
         // Keep one valid PerPrimitive decoration before an out-of-bound target:
         // pass one sees a valid target, while pass two must reject the second one.
-        uint32_t bad_fs[sizeof MEMU_FS_PRIM / 4 + 3];
+        uint32_t bad_fs[sizeof MEMU_FS_PRIM / 4 + 6];
         memcpy(bad_fs, MEMU_FS_PRIM, sizeof MEMU_FS_PRIM);
-        bad_fs[3] = 2;   // IDs 0..1 are within the bound.
+        bad_fs[3] = 16;   // IDs 0..15 are within the declared bound.
         size_t bad_n = sizeof MEMU_FS_PRIM / 4;
         uint32_t perprim_dec = 3u << 16 | 71u;   // OpDecorate, target, DecPerPrimitive
         bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 1; bad_fs[bad_n++] = 5271;
-        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 2; bad_fs[bad_n++] = 5271;
+        bad_fs[bad_n++] = perprim_dec; bad_fs[bad_n++] = 16; bad_fs[bad_n++] = 5271;
         o = vka_memu_fs_flat(bad_fs, bad_n, &on, err, sizeof err);
         CHECK(!o && strstr(err, "exceeds SPIR-V bound") != NULL,
               "an out-of-bound PerPrimitive target after a valid one is rejected (%s)", err);

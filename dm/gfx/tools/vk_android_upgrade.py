@@ -222,6 +222,24 @@ def has_stage(stage):
     return refuse
 
 
+def hop_split_input_arrays(ent, rewritten):
+    """327c6383b614 -> this tree: vk_android_build.py finish applies split_input_arrays to each translated vertex module.
+    A library stores that translated module as MOD_BASE, so reproduce the same deterministic SPIR-V rewrite; non-vertex entries are unchanged."""
+    if ent[1][16] != VK['STAGE_VS']: return set()
+    base = ent[4][0]
+    if base[0] != VK['MOD_BASE']: raise NoPath(f'{ent[0]}: base module is not MOD_BASE')
+    try:
+        module = spv.Module(spirv_of(base))
+        locations = spv.split_input_arrays(module)
+    except (ValueError, IndexError, KeyError) as e:
+        raise NoPath(f'{ent[0]}: cannot reproduce vertex input-array split: {e}') from e
+    if not locations: return set()
+    data = module.data()
+    rewritten.append((f'{ent[0]}_{VK["MOD_BASE"]}', data))
+    ent[4][0] = [VK['MOD_BASE'], *packed(data)]
+    return {'input-array'}
+
+
 def pure_restamp(ent, rewritten): return set()   # a hop whose libraries differ in the header only (once its refusal passed)
 
 
@@ -234,7 +252,8 @@ HOPS = [('c679ddfbc5db', 'c9337a3f4e01', '3d4e8bb1e1e8', '3d4e8bb1e1e8', hop_dua
         # bb3158fb: a domain shader's tessellation mode (primitive, spacing, vertex order) from its control section (+0x738/+0x73c/+0x744), which no library keeps (not in
         # the entry, the c1 bytes or the module: the old module holds the translator's default modes). Only domain modules change (finish, tess_modes_set), so a library
         # without a domain shader is this version's but for the header; one with any is refused
-        ('68162be2976c', '327c6383b614', '288a138fa7d1', '288a138fa7d1', pure_restamp, has_stage(VK['STAGE_TES']))]
+        ('68162be2976c', '327c6383b614', '288a138fa7d1', '288a138fa7d1', pure_restamp, has_stage(VK['STAGE_TES'])),
+        ('327c6383b614', '67daf7a35f16', '288a138fa7d1', '288a138fa7d1', hop_split_input_arrays, None)]
 
 
 def path_of(version, abi, target=None, hops_table=None):
@@ -300,7 +319,7 @@ def upgrade(old, new, nj=None, target=None):
             with _plock: done[0] += 1; d = done[0]
             say(f'progress: {d}/{total}', 0.5)
             return what, bad
-        counts, n_rewritten, bad = {'dual': 0, 'sampler': 0}, 0, []
+        counts, n_rewritten, bad = {'dual': 0, 'sampler': 0, 'input-array': 0}, 0, []
         with cf.ThreadPoolExecutor(nj) as ex:
             for what, b in ex.map(one, ents, chunksize=64):
                 for w in what: counts[w] += 1
@@ -350,7 +369,7 @@ def main(argv):
             print(' '.join([hops[0][0]] + [h[1] for h in hops])); return 0
         if len(argv) == 2 and not argv[0].startswith('-'):
             game, a, b, n, counts, nr, secs = upgrade(argv[0], argv[1])
-            print(f'upgraded {game} v-{a} -> v-{b}: {n} entries, {nr} rewritten ({counts["dual"]} dual, {counts["sampler"]} sampler), {secs:.1f} s', flush=True)
+            print(f'upgraded {game} v-{a} -> v-{b}: {n} entries, {nr} rewritten ({counts["dual"]} dual, {counts["sampler"]} sampler' + (f', {counts["input-array"]} input-array' if counts["input-array"] else '') + f'), {secs:.1f} s', flush=True)
             return 0
         print('usage: vk_android_upgrade.py --path <old dmsh_vk.lib> | <old dmsh_vk.lib> <new dmsh_vk.lib>', file=sys.stderr); return 1
     except NoPath as e:

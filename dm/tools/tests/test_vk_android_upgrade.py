@@ -137,8 +137,8 @@ class Upgrade(unittest.TestCase):
         return r.returncode, r.stdout
 
     def test_path_known_versions(self):
-        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {SPLIT} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {SPLIT} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
         samp_abi = NEW_ABI
         self.assertEqual(self.cli('--path', self.old_lib(SAMP, samp_abi, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
         self.assertEqual(self.cli('--path', self.old_lib(RESTAMP, NEW_ABI, name='restamp/dmsh_vk.lib')), (0, f'{RESTAMP} {NEW}\n'))

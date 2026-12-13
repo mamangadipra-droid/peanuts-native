@@ -45,13 +45,21 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin "${BASE_REF}"
           mapfile -t changed < <(git diff --name-only "${BASE_REF}...HEAD" -- '*.py')
-          if (("${#changed[@]}" == 0)); then
-            echo "No changed Python files; lint is not applicable."
+          existing=()
+          for file in "${changed[@]}"; do
+            if [[ -f "$file" ]]; then
+              existing+=("$file")
+            else
+              echo "Skipping deleted Python path: $file"
+            fi
+          done
+          if (("${#existing[@]}" == 0)); then
+            echo "No changed Python files remain; lint is not applicable."
             exit 0
           fi
-          python -m ruff check "${changed[@]}"
+          python -m ruff check "${existing[@]}"
           pyright_targets=()
-          for file in "${changed[@]}"; do
+          for file in "${existing[@]}"; do
             case "$file" in
               scripts/*|dm/tools/*|dm/gfx/tools/*|dm/games/*.py|dm/ios/tools/*|dm/mac/*)
                 pyright_targets+=("$file")

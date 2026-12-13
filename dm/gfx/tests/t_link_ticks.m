@@ -88,8 +88,10 @@ int main(void) { @autoreleasepool {
     CHECK(nvn_game_fps() == 60, "native 60 fps cap configures the display link");
     setenv("DM_FPS_TARGET", "0", 1); g_present_cap = -1;
     _Alignas(8) float state[10] = {60}; dm_fps_state = (uint8_t *)state;   // include the fixed-step flag at +0x24 read by rt_period_ns
+    atomic_store(&g_fs_k, 1);   // Model the frame step's selected one-vsync hold (fstep_tick runs at present, outside this acquire-only test).
     acquire_ticks(120, 1, 1, 2, "the 60 fps frame step keeps 60 Hz vsyncs");
     state[0] = 30;
+    atomic_store(&g_fs_k, 2);   // At 30 fps the frame step holds two 60 Hz vsyncs.
     acquire_ticks(120, 1, 1, 4, "the 30 fps frame step keeps two 60 Hz vsyncs");
     dm_fps_state = NULL;
     g_link_mode = 1;

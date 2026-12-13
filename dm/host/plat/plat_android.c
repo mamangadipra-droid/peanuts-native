@@ -616,7 +616,7 @@ static int update_tree(const char *from, const char *to) {
         char pf[4200], pt[4200]; struct stat sf, st;
         snprintf(pf, sizeof pf, "%s/%s", from, e->d_name); snprintf(pt, sizeof pt, "%s/%s", to, e->d_name);
         if (lstat(pt, &st)) continue;
-        if (lstat(pf, &sf) || S_ISDIR(sf.st_mode) != S_ISDIR(st.st_mode) || (S_ISDIR(st.st_mode) && !xattrs_same(pf, pt))) r = swap_rm_tree(pt);
+        if (lstat(pf, &sf) || S_ISDIR(sf.st_mode) != S_ISDIR(st.st_mode)) r = swap_rm_tree(pt);
     }
     closedir(d);
     if (r || !(d = opendir(from))) return -1;
@@ -625,7 +625,11 @@ static int update_tree(const char *from, const char *to) {
         char pf[4200], pt[4200]; struct stat sf, st;
         snprintf(pf, sizeof pf, "%s/%s", from, e->d_name); snprintf(pt, sizeof pt, "%s/%s", to, e->d_name);
         if (lstat(pf, &sf)) { r = -1; break; }
-        if (S_ISDIR(sf.st_mode)) r = lstat(pt, &st) ? plat_clone_tree(pf, pt) : (chmod(pt, sf.st_mode & 07777), update_tree(pf, pt));
+        if (S_ISDIR(sf.st_mode)) {
+            if (lstat(pt, &st)) r = plat_clone_tree(pf, pt);
+            else if (chmod(pt, sf.st_mode & 07777)) r = -1;
+            else { swap_dir_meta(pf, pt); r = update_tree(pf, pt); }
+        }
         else if (!file_same(pf, &sf, pt)) r = (unlink(pt) && errno != ENOENT) ? -1 : copy_entry(pf, &sf, pt);
     }
     int er = errno; closedir(d); errno = er; return r;

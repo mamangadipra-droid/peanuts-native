@@ -44,8 +44,8 @@ public final class BuiltWithJvmTest {
             BuiltWith.Result r = BuiltWith.of(c, CUR, DM);
             check(("Built with " + r.release).equals(BuiltWith.label(r)) && BuiltWith.warning(r) == null && note.equals(BuiltWith.note(r)), c + ": a plain line, no warning");
         }
-        check("Built with 0.1.8".equals(BuiltWith.label(BuiltWith.of(V18, CUR, DM))) && BuiltWith.warning(BuiltWith.of(V18, CUR, DM)) == null
-                && BuiltWith.note(BuiltWith.of(V18, CUR, DM)) == null, "a quick upgrade is quiet");
+        check("Built with 0.1.8".equals(BuiltWith.label(BuiltWith.of(V18, V19, DM18))) && BuiltWith.warning(BuiltWith.of(V18, V19, DM18)) == null
+                && BuiltWith.note(BuiltWith.of(V18, V19, DM18)) == null, "a quick upgrade is quiet");
         check("Built with this app version".equals(BuiltWith.label(BuiltWith.of(CUR, CUR, DM))) && BuiltWith.warning(BuiltWith.of(CUR, CUR, DM)) == null
                 && BuiltWith.note(BuiltWith.of(CUR, CUR, DM)) == null, "current is quiet");
         check(BuiltWith.label(BuiltWith.of("66d1dd2cd5ff", CUR, DM)) == null && BuiltWith.warning(BuiltWith.of("66d1dd2cd5ff", CUR, DM)) == null, "unknown says nothing");

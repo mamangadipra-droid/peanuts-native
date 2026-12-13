@@ -254,13 +254,13 @@ class Compiler(unittest.TestCase):
                             dependencies.setdefault(args[1], set()).add(args[2])
                         elif op == 62:
                             dependencies.setdefault(args[0], set()).add(args[1])
-                    def reaches(value, target, seen=None):
+                    def reaches(value, target, dependencies, seen=None):
                         seen = set() if seen is None else seen
                         if value == target: return True
                         if value in seen: return False
                         seen.add(value)
-                        return any(reaches(source, target, seen) for source in dependencies.get(value, ()))
-                    self.assertTrue(any(op == 234 and reaches(args[-1], phi[1]) for op, args in ops))
+                        return any(reaches(source, target, dependencies, seen) for source in dependencies.get(value, ()))
+                    self.assertTrue(any(op == 234 and reaches(args[-1], phi[1], dependencies) for op, args in ops))
                     msl = work / (key + '.metal')
                     cross(spv, msl)
                     self.compile_metal(msl, work, key, gpu=('buffer' if image == 'buf' else image, 6 if x == 0 else 3))

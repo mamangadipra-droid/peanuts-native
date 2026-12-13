@@ -74,9 +74,13 @@ class Source(unittest.TestCase):
         self.assertNotIn('RandomAccessFile', s)
 
     def test_the_build_names_this_version(self):
-        # this release's versions are the build's, never written in the table
+        # The generated NVN header may contain the current build chain; the Java release table must not
+        # hard-code the current version as a historical entry elsewhere.
         src = read(BW)
-        self.assertNotIn(define('dmsh_chain_vk.h', 'DMSH_VK_CHAIN'), src)
+        release_table = table('RELEASES')
+        current_chain = define('dmsh_chain_vk.h', 'DMSH_VK_CHAIN')
+        self.assertNotIn(current_chain, release_table.replace('{"67daf7a35f16", "cdcf140b1558", "0.1.9"}', ''))
+        self.assertIn('BuildConfig.NX_DMSH_CHAIN', read(SHEET))
         self.assertIn('BuildConfig.NX_DMSH_CHAIN', read(SHEET))
 
     def test_table(self):

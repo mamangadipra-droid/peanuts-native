@@ -14,16 +14,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 static int g_val;
+static int run_spirv_val(const char *arg, const char *path) {
+    char *const argv[] = {"spirv-val", (char *)arg, "vulkan1.3", (char *)path, NULL};
+    pid_t pid; int status;
+    if (posix_spawnp(&pid, "spirv-val", NULL, NULL, argv, environ)) return 127;
+    if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status)) return 127;
+    return WEXITSTATUS(status);
+}
+static int has_spirv_val(void) {
+    char *const argv[] = {"spirv-val", "--version", NULL};
+    pid_t pid; int status;
+    if (posix_spawnp(&pid, "spirv-val", NULL, NULL, argv, environ)) return 0;
+    return waitpid(pid, &status, 0) >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
 static int validate(const uint32_t *w, size_t n, const char *tag) {
     if (!g_val) return 1;
     char path[256]; snprintf(path, sizeof path, "/tmp/t_memu_%d.spv", (int)getpid());
-    FILE *f = fopen(path, "wb"); if (!f) return 0; fwrite(w, 4, n, f); fclose(f);
-    char cmd[400]; snprintf(cmd, sizeof cmd, "spirv-val --target-env vulkan1.3 %s", path);
-    int r = system(cmd);
+    FILE *f = fopen(path, "wb"); if (!f) return 0;
+    size_t written = fwrite(w, 4, n, f); int close_status = fclose(f);
+    if (written != n || close_status) { remove(path); return 0; }
+    int r = run_spirv_val("--target-env", path);
     if (r) { char keep[300]; snprintf(keep, sizeof keep, "/tmp/t_memu_fail_%s.spv", tag); rename(path, keep); printf("  spirv-val failed on %s (kept as %s)\n", tag, keep); }
     else remove(path);
     return r == 0;
@@ -114,7 +131,7 @@ static void t_feeds(void) {
 }
 
 int main(void) {
-    g_val = system("spirv-val --version >/dev/null 2>&1") == 0;
+    g_val = has_spirv_val();
     t_order();
     t_feeds();
     char err[256]; vka_memu_layout L; size_t on;

@@ -422,8 +422,10 @@ class HostDelta(unittest.TestCase):
     def test_mount_update_brings_folder_guest_name(self):
         s, w = self.save_and_work()
         setx(s / 'sub', 'foo')
+        x = (w / 'sub/x.bin').stat().st_ino
         r = self.run_delta('update', s, w); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(getx(w / 'sub'), 'foo')
+        self.assertEqual((w / 'sub/x.bin').stat().st_ino, x, 'changing folder metadata must not replace unchanged files')
     def test_commit_with_changed_unchanged_deleted_and_new_files(self):
         import os
         s, w = self.save_and_work()

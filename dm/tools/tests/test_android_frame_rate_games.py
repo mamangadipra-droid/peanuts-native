@@ -91,7 +91,7 @@ def release():
     release-titles.txt can also carry catalog entries that have no local profile yet;
     android_games.py independently checks that nxGames is exactly the profile-backed set.
     """
-    for line in GRADLE.read_text(encoding='utf-8').splitlines():
+    for line in (REPO / 'android/app/gradle.properties').read_text(encoding='utf-8').splitlines():
         if line.startswith('nxGames='):
             return [t.strip() for t in line[len('nxGames='):].split(',') if t.strip()]
     return []

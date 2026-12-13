@@ -73,7 +73,7 @@ public final class BuiltWithJvmTest {
         check(r.kind == BuiltWith.Kind.OLD && "0.1.6".equals(r.release), "the newest of the game's older libraries: " + r.release);
 
         p = new File(root, "remake");
-        lib(p, "4d3a924dcd04", GAME); lib(p, V17, GAME); lib(p, V18, GAME); lib(p, V19, GAME);
+        lib(p, "4d3a924dcd04", GAME); lib(p, V17, GAME); lib(p, V18, GAME);
         r = BuiltWith.of(p, GAME, CUR, DM);
         check(r.kind == BuiltWith.Kind.REMAKE && "0.1.8".equals(r.release), "0.1.8 beside 0.1.7 and 0.1.3: " + r.release);
 

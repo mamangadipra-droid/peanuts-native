@@ -254,7 +254,15 @@ HOPS = [('c679ddfbc5db', 'c9337a3f4e01', '3d4e8bb1e1e8', '3d4e8bb1e1e8', hop_dua
         # the entry, the c1 bytes or the module: the old module holds the translator's default modes). Only domain modules change (finish, tess_modes_set), so a library
         # without a domain shader is this version's but for the header; one with any is refused
         ('68162be2976c', '327c6383b614', '288a138fa7d1', '288a138fa7d1', pure_restamp, has_stage(VK['STAGE_TES'])),
-        ('327c6383b614', '67daf7a35f16', '288a138fa7d1', '288a138fa7d1', hop_split_input_arrays, None)]
+        ('327c6383b614', '67daf7a35f16', '288a138fa7d1', '288a138fa7d1', hop_split_input_arrays, None),
+        # Only dmsh_atomic.py changed in DMSH_CHAIN; it is Metal-only and not used by Vulkan job construction.
+        ('67daf7a35f16', 'dce7356a36de', '288a138fa7d1', '288a138fa7d1', pure_restamp, None)]
+
+
+# This exact VK and front-chain transition is safe to restamp: the only DMSH_CHAIN input changed
+# from f36... to 8ea... is dmsh_atomic.py, which the Vulkan builder's borrowed job functions do not call.
+# Bind the exception to both VK versions and both chain hashes; unknown chain transitions still refuse.
+KNOWN_CHAIN_RESTAMPS = {('67daf7a35f16', 'dce7356a36de', 'f36b2a1bcf19', '8ea9f16dfb9a')}
 
 
 def path_of(version, abi, target=None, hops_table=None):
@@ -278,7 +286,13 @@ def refusals(L, hops):
 def check_header(L, hops, partial=False):
     """The header fields a build writes from this tree, and the last hop's abi this tree's: else a full build would not give the same file"""
     why = []
-    if L.chain != dmsh_chain.version(): why.append(f'chain {L.chain}, this tree\'s is {dmsh_chain.version()}')
+    want_chain = dmsh_chain.version()
+    if L.chain != want_chain:
+        transition = (hops[-1][0], hops[-1][1], L.chain, want_chain)
+        if transition in KNOWN_CHAIN_RESTAMPS:
+            L.chain = want_chain   # restamp only this proven Metal-only front-chain change
+        else:
+            why.append(f'chain {L.chain}, this tree\'s is {want_chain}')
     if (L.sg, L.sa) != (VK['SUBGROUP_SIZE'], VK['SSBO_ALIGN']): why.append(f'subgroup size {L.sg} / storage buffer alignment {L.sa}, this tree builds {VK["SUBGROUP_SIZE"]} / {VK["SSBO_ALIGN"]}')
     if not partial and hops[-1][3] not in {delta.abi_digest()} & {committed('DMSH_VK_ABI')}: why.append(f'the last hop gives abi {hops[-1][3]}, this tree\'s is {delta.abi_digest()}')
     want = os.environ.get('DM_VK_UPGRADE_INPUTS', '')   # the profile's shader inputs (the app passes Profile.shaderInputs): a library of other shader tables is not this build's

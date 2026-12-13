@@ -57,9 +57,11 @@ static void test_file(void) {
     vka_gkey ks[4] = {k, k, k, k};
     size_t len = build(buf, r, ks, 4), o; uint32_t n;
     CHECK(vka_pw_header(buf, len, &o, &n) == VKA_PW_OK && o == sizeof(pwhdr2) && n == 4, "header");
-    pwrec x; const uint8_t *kb; int ok, got = 0, oks = 0, kinds = 0;
+    pwrec x; const uint8_t *kb; int ok = 0, got = 0, oks = 0, kinds = 0;
     while (got < (int)n && vka_pw_next(buf, len, &o, &x, &kb, &ok)) { got++; oks += ok; if (ok) kinds |= 1 << x.kind; }
     CHECK(got == 4 && oks == 3 && kinds == 7, "records read %d, %d usable, kinds %#x (the unknown kind skipped)", got, oks, kinds);
+    size_t bad_offset = SIZE_MAX;
+    CHECK(!vka_pw_next(buf, len, &bad_offset, &x, &kb, &ok) && !vka_pw_next(NULL, len, &o, &x, &kb, &ok), "invalid offsets and null input are refused");
     // Damage: another layout, another format, a record running past the end
     pwhdr2 h; memcpy(&h, buf, sizeof h); h.layout ^= 1; memcpy(buf, &h, sizeof h);
     CHECK(vka_pw_header(buf, len, &o, &n) == VKA_PW_LAYOUT, "another key layout");

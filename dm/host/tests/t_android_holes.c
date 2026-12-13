@@ -91,10 +91,17 @@ int main(void) {
       CHECK(vkh_add(&t, 10, 10) && t.n == 1, "an empty range changes nothing");
       // Cuts: in the middle (two afterwards), at either end, over several
       CHECK(vkh_cut(&t, 400, 500) && t.n == 2 && t.r[0].hi == 400 && t.r[1].lo == 500, "a cut in the middle makes two");
-      CHECK(vkh_cut(&t, 0, 100) && t.r[0].lo == 100 && vkh_cut(&t, 900, 2000) && t.r[1].hi == 900 && t.n == 2, "cuts at the ends");
+      int left_cut = vkh_cut(&t, 0, 100);
+      CHECK(left_cut && t.r && t.n == 2 && t.r[0].lo == 100, "cut at the start");
+      int right_cut = vkh_cut(&t, 900, 2000);
+      CHECK(right_cut && t.r && t.n == 2 && t.r[1].hi == 900, "cut at the end");
       CHECK(vkh_cut(&t, 350, 550) && t.n == 2 && t.r[0].hi == 350 && t.r[1].lo == 550, "a cut across two");
       CHECK(vkh_cut(&t, 0, 2000) && t.n == 0, "a cut over all");
       free(t.r); }
+    // Invalid table state fails closed: no dereference, and a range is never reported as safely available.
+    { vkh_tab bad = {.r = NULL, .n = 1, .cap = 1}; uint64_t lo = 0, hi = 0, at = 0;
+      CHECK(!vkh_cut(&bad, 0, 1) && vkh_over(&bad, 0, 1), "a damaged table refuses cuts and treats the range as unavailable");
+      CHECK(!vkh_piece(&bad, 0, 10, 1, &lo, &hi) && !vkh_next_piece(&bad, 0, 10, &at, &lo, &hi), "a damaged table yields no usable pieces"); }
     // A give-back and a segment
     { uint64_t a, e;
       CHECK(vkh_release(1000, 2000, 0, 500, &a, &e) == 0 && vkh_release(1000, 2000, 2000, 3000, &a, &e) == 0, "beside the segment");

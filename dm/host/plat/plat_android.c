@@ -702,15 +702,14 @@ static int swap_stage1(const char *a, const char *b, const swap_keep *k, const c
     int er = errno; closedir(d); errno = er; return r;
 }
 // PEANUTS end
-static int swap_stage2(const char *a, const char *b, int top, const swap_keep *k, const char *rel) {
+static int swap_stage2(const char *a, const char *b, int top) {
     DIR *d = opendir(a); if (!d) return errno == ENOENT ? 0 : -1;
     int r = 0;
     for (struct dirent *e; !r && (e = readdir(d));) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (top && !strcmp(e->d_name, ".dm-keep"))) continue;
-        char pa[4096], pb[4096], rr[4096];
+        char pa[4096], pb[4096];
         if (snprintf(pa, sizeof pa, "%s/%s", a, e->d_name) >= (int)sizeof pa ||
-            snprintf(pb, sizeof pb, "%s/%s", b, e->d_name) >= (int)sizeof pb ||
-            snprintf(rr, sizeof rr, "%s%s%s", rel, *rel ? "/" : "", e->d_name) >= (int)sizeof rr) {
+            snprintf(pb, sizeof pb, "%s/%s", b, e->d_name) >= (int)sizeof pb) {
             r = -1; errno = ENAMETOOLONG; break;
         }
         struct stat sa, sb;
@@ -724,13 +723,9 @@ static int swap_stage2(const char *a, const char *b, int top, const swap_keep *k
             if (!exists && mkdir(pb, sa.st_mode & 07777)) { r = -1; break; }
             if (chmod(pb, sa.st_mode & 07777)) { r = -1; break; }
             swap_dir_meta(pa, pb);
-            size_t n = strlen(rr);
-            if (n + 1 >= sizeof rr) { r = -1; errno = ENAMETOOLONG; break; }
-            rr[n] = '/'; rr[n + 1] = 0;
-            r = swap_stage2(pa, pb, 0, k, rr);
+            r = swap_stage2(pa, pb, 0);
             if (!r && rmdir(pa) && errno != ENOENT) r = -1;
         } else {
-            if (k && k->v && swap_keep_has(k, rr)) continue;
             if (!lstat(pb, &sb) && S_ISDIR(sb.st_mode) && swap_rm_tree(pb)) { r = -1; break; }
             if (rename(pa, pb)) r = -1;
         }
@@ -766,19 +761,19 @@ static int swap_has_files(const char *a) {
 // everything in b. So .pend2 is written, .pend1 unlinked and the folder synced, then stage 2
 static int swap_apply(const char *a, const char *b, int stage1) {
     char m1[4200], m2[4200]; snprintf(m1, sizeof m1, "%s.pend1", b); snprintf(m2, sizeof m2, "%s.pend2", b);
-    swap_keep k = {0};
-    if (swap_keep_load(a, &k) < 0) return -1;
     if (stage1) {
+        swap_keep k = {0};
+        if (swap_keep_load(a, &k) < 0) return -1;
         if (swap_stage1(a, b, &k, "")) { swap_keep_free(&k); return -1; }
-        if (swap_marker(m2, a)) { swap_keep_free(&k); return -1; }
+        swap_keep_free(&k);
+        if (swap_marker(m2, a)) return -1;
         swap_dir_sync(b);
-        if (unlink(m1)) { swap_keep_free(&k); return -1; }
+        if (unlink(m1)) return -1;
     } else if (unlink(m1) && errno != ENOENT) {
-        swap_keep_free(&k); return -1;
+        return -1;
     }
     swap_dir_sync(b);
-    int r = swap_stage2(a, b, 1, k.v ? &k : NULL, "");
-    swap_keep_free(&k);
+    int r = swap_stage2(a, b, 1);
     if (r) return -1;
     swap_sync_dirs(b);
     unlink(m2); swap_dir_sync(b); return 0;

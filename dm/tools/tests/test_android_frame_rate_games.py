@@ -72,7 +72,7 @@ def columns(t, kinds):
     ft = rows(t, 'fps_target')
     pp = GAMES / t / 'patches.py'
     text = pp.read_text(encoding='utf-8', errors='replace') if pp.is_file() else ''
-    steps = bool(rows(t, 'fps_steps')) or (bool(ft) and len(ft[0]) > 1 and ft[0][1].strip() != '0' and re.search(r'(?m)^\s*FRAME_STEP\s*=', text) is not None)
+    steps = (bool(rows(t, 'fps_steps')) or (bool(ft) and len(ft[0]) > 1 and ft[0][1].strip() != '0' and re.search(r'(?m)^\s*FRAME_STEP\s*=', text) is not None)) and not rows(t, 'fps_step_elapsed')
     only = [w for r in rows(t, 'android_builds') for v in r[1:] for w in v.split()]
     mains = [next((x[5:] for x in c[3:] if x.startswith('main=')), None) for c in rows(t, 'build') if not only or c[1].strip() in only]
     mains = [m for m in mains if m]
@@ -237,6 +237,7 @@ EXPECTED = {
     '0100B63016916000': ('My Time at Sandrock', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100B8E016F76000': ('NieR:Automata The End of YoRHa Edition (Asian release)', 'limit', '-', 'own,60,45,40,30', 'own,60,45,40,30', 'own,60,45,40,30', '-', '-'),
     '0100BA4026E94000': ("Castlevania: Belmont's Curse", 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100C1F0051B6000': ('Donkey Kong Country: Tropical Freeze', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
     '0100C2901153C000': ('Yoru, Tomosu', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
     '0100C49025D3E000': ('EA Sports FC 27', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 30', '-'),
     '0100C510166F0000': ('Chained Echoes', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),

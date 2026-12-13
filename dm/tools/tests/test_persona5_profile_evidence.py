@@ -89,7 +89,7 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         self.assertIn("reached only when `AllocateMemoryBlock` returns success", text)
         self.assertIn("the following call to `main+0x220`", text)
         self.assertIn("The observed `main+0x408` instruction is `adrp x0, ...`", text)
-        self.assertIn("not a safe probe site", text)
+        self.assertIn("not a safe probe site", text.replace("**", ""))
         self.assertIn("installed but never hit", text)
         self.assertIn("pool-size guard being zero", text)
         self.assertIn("not evidence by itself", text)

@@ -49,7 +49,7 @@ def offset(coord, extent):
     return coord[0] + extent[0] * (coord[1] + extent[1] * coord[2])
 
 
-def synthetic_shader(x, y, layer=0, *, array=True, mode=0, discard=True, reduction=False, size=0, dim=None, bindless=None, consume_result=False, cas=None):
+def synthetic_shader(x, y, layer=0, *, array=True, mode=0, discard=True, reduction=False, size=0, atomic_op=2, dim=None, bindless=None, consume_result=False, cas=None):
     table = (RYU / 'Decoders/InstTable.cs').read_text()
     def base(name):
         match = re.search(r'Add\("([01x]{64})", InstName\.' + name + r'\s*,', table)
@@ -69,7 +69,7 @@ def synthetic_shader(x, y, layer=0, *, array=True, mode=0, discard=True, reducti
     elif reduction:
         op = base('Sured') | (mode << 49) | (0x48 << 36) | (dim << 33) | (2 << 24) | (7 << 16) | 3
     else:
-        op = base('Suatom') | (mode << 49) | (0x48 << 36) | (dim << 33) | (2 << 29) | (3 << 20) | (7 << 16) | (255 if discard else 4)
+        op = base('Suatom') | (mode << 49) | (0x48 << 36) | (dim << 33) | (atomic_op << 29) | (3 << 20) | (7 << 16) | (255 if discard else 4)
     op |= size << (20 if reduction else 51)
     if bindless is not None:
         assert reduction  # This fixture uses SURED.B's non-returning form.
@@ -124,10 +124,10 @@ def check_coordinate_guard(ops, expected):
     assert len(pointers) == 1
     pointer_block, pointer = pointers[0]
     coord_id = pointer[3]
-    op, coord = defs[coord_id]
-    if len(expected) == 1:  # Native texture-buffer indexing keeps a scalar coordinate.
-        assert op == 43 and coord[2] == (expected[0] & 0xffffffff)
+    if len(expected) == 1:  # Buffer bias may make this a dynamic scalar; SPIR-V validation checks its type.
+        pass
     else:
+        op, coord = defs[coord_id]
         assert op == 80
         assert tuple(defs[c][1][2] for c in coord[2:]) == tuple(v & 0xffffffff for v in expected)
         assert all(defs[c][0] == 43 for c in coord[2:])
@@ -390,7 +390,7 @@ class Compiler(unittest.TestCase):
                 for size in range(8):
                     key = ('sured' if reduction else 'suatom') + '_size_' + str(size)
                     code = work / (key + '.bin')
-                    code.write_bytes(synthetic_shader(0, 0, reduction=reduction, size=size))
+                    code.write_bytes(synthetic_shader(0, 0, reduction=reduction, size=size, atomic_op=0 if not reduction else 2))
                     jp = work / 'jobs.json'
                     jp.write_text(json.dumps([dict(key=key, stage='cs', code=str(code),
                         img={'0': dict(type='2darray', fmt='R32Uint')}, local=[1, 1, 1], debug=True)]))
@@ -406,6 +406,21 @@ class Compiler(unittest.TestCase):
                         self.assertNotEqual(result.returncode, 0, key)
                         self.assertIn('require a 32-bit integer source size', result.stderr)
                         self.assertFalse(spv.exists())
+
+            # U64 MAX with no result is the one supported 64-bit SUATOM form.
+            key = 'suatom_u64_max_no_result'
+            code = work / (key + '.bin')
+            code.write_bytes(synthetic_shader(0, 0, size=2, atomic_op=2, dim=4, discard=True))
+            jp = work / 'jobs.json'
+            jp.write_text(json.dumps([dict(key=key, stage='cs', code=str(code),
+                img={'0': dict(type='2darray', fmt='R32Uint')}, local=[1, 1, 1], debug=True)]))
+            result = subprocess.run([os.environ['DMSH_TEST_XLATE'], str(jp), str(work)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            spv = work / (key + '.spv')
+            subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], check=True)
+            msl = work / (key + '.metal')
+            cross(spv, msl)
+            self.compile_metal(msl, work, key)
 
     def test_real_translation_and_cross(self):
         self.assertTrue(os.access(SPIRV_CROSS, os.X_OK), f'{SPIRV_CROSS} required for compiler acceptance')

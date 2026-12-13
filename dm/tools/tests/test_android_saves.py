@@ -350,6 +350,9 @@ int main(int argc, char **argv) {
 def delta_code():
     s = PLAT.read_text()
     code = s[s.index('// No copy-on-write clone on ext4'):s.index('// ---- Device ----')]
+    fs_start = code.index('static int fs_case_insensitive(')
+    fs_end = code.index('\n}\n', fs_start) + 3
+    code = code[:fs_start] + 'static int fs_case_insensitive(const char *dir) { (void)dir; return 0; }\n' + code[fs_end:]
     rm = 'static int swap_rm_tree(const char *p) { return nftw(p, swap_rm_cb, 16, FTW_DEPTH | FTW_PHYS); }'
     assert rm in code
     return 'int plat_rename_swap(const char *a, const char *b);\n' + code.replace(rm, 'static int swap_rm_tree(const char *p) { struct stat st; if (!lstat(p, &st) && !S_ISDIR(st.st_mode)) return unlink(p); '
@@ -458,18 +461,19 @@ class HostDelta(unittest.TestCase):
     # PEANUTS begin
     def test_case_folding_volume_gets_a_full_copy(self):
         """plat_android.c fs_case_insensitive decides whether the delta copy may run: on a volume that folds case, "SAVE.DAT" matches an old "save.dat", is listed as kept and
-        stage 1 then deletes it, so plat_clone_changed makes a full copy there. A case-folding volume is simulated by lower-casing the last name of every path lstat sees"""
+        stage 1 then deletes it, so plat_clone_changed makes a full copy there. Case-sensitive and case-folding lookups are both simulated, so this test does not depend on the runner's filesystem"""
         src = PLAT.read_text()
         a = src.index('static int fs_case_insensitive'); fn = src[a:src.index('\n}\n', a) + 3]
         b = src.index('int plat_clone_changed'); self.assertIn('fs_case_insensitive(to)', src[b:b + 900], 'plat_clone_changed asks before it copies a delta')
         main = 'int main(int c, char **v) { return fs_case_insensitive(v[1]); }\n'
-        head = '#include <stdio.h>\n#include <fcntl.h>\n#include <unistd.h>\n#include <ctype.h>\n#include <string.h>\n#include <sys/stat.h>\n'
+        head = '#include <stdio.h>\n#include <fcntl.h>\n#include <unistd.h>\n#include <ctype.h>\n#include <string.h>\n#include <errno.h>\n#include <sys/stat.h>\n'
         fold = ('static int fold_lstat(const char *p, struct stat *st) { char q[4200]; snprintf(q, sizeof q, "%s", p); char *n = strrchr(q, 0x2f); *n++ = 0; DIR *d = opendir(q); struct dirent *e;\n'
                 'while (d && (e = readdir(d))) if (!strcasecmp(e->d_name, n)) { char r[4400]; snprintf(r, sizeof r, "%s/%s", q, e->d_name); closedir(d); return lstat(r, st); }\n'
                 'if (d) closedir(d); errno = ENOENT; return -1; }\n#define lstat(p, s) fold_lstat(p, s)\n')
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
-            (d / 'cs.c').write_text(head + fn + main)
+            sensitive = ('static int exact_lstat(const char *p, struct stat *st) { const char *n = strrchr(p, 0x2f); if (n && !strcmp(n + 1, ".dmcase")) { errno = ENOENT; return -1; } return lstat(p, st); }\n#define lstat(p, s) exact_lstat(p, s)\n')
+            (d / 'cs.c').write_text(head + sensitive + fn + main)
             (d / 'ci.c').write_text(head + '#include <dirent.h>\n#include <errno.h>\n#include <strings.h>\n' + fold + fn + main)
             for n in ('cs', 'ci'): subprocess.run(['cc', '-std=gnu11', '-w', '-o', str(d / n), str(d / (n + '.c'))], check=True, capture_output=True, text=True)
             (d / 'dir').mkdir()

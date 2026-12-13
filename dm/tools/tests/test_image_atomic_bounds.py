@@ -172,6 +172,14 @@ class Portable(unittest.TestCase):
             with self.assertRaises(ValueError): atomic.uses_image_atomics(module('zero.spv', [[0, 0]]))
             not_spirv = Path(temp) / 'not.spv'; not_spirv.write_bytes(b'\0' * 20)
             with self.assertRaises(ValueError): atomic.uses_image_atomics(str(not_spirv))
+            # A truncated instruction used to walk beyond the module and silently
+            # select the MSL 2.3 path. Fail closed instead of caching bad output.
+            truncated = Path(temp) / 'truncated.spv'
+            truncated.write_bytes(struct.pack('<6I', 0x07230203, 0x10000, 0, 100, 0, (4 << 16) | 60))
+            with self.assertRaises(ValueError): atomic.uses_image_atomics(str(truncated))
+            partial_word = Path(temp) / 'partial-word.spv'
+            partial_word.write_bytes(struct.pack('<5I', 0x07230203, 0x10000, 0, 100, 0) + b'\\x01')
+            with self.assertRaises(ValueError): atomic.uses_image_atomics(str(partial_word))
 
     def test_pointer_emulation_rejected(self):
         native = 'uint _1 = spvDescriptorSet0.img.atomic_fetch_add(uint3(c), 1u).x;'

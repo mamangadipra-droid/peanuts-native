@@ -81,7 +81,6 @@ class Source(unittest.TestCase):
         current_chain = define('dmsh_chain_vk.h', 'DMSH_VK_CHAIN')
         self.assertNotIn(current_chain, release_table.replace('{"67daf7a35f16", "cdcf140b1558", "0.1.9"}', ''))
         self.assertIn('BuildConfig.NX_DMSH_CHAIN', read(SHEET))
-        self.assertIn('BuildConfig.NX_DMSH_CHAIN', read(SHEET))
 
     def test_table(self):
         r = releases()

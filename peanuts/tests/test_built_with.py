@@ -76,7 +76,6 @@ class Source(unittest.TestCase):
     def test_the_build_names_this_version(self):
         # The generated NVN header may contain the current build chain; the Java release table must not
         # hard-code the current version as a historical entry elsewhere.
-        src = read(BW)
         release_table = table('RELEASES')
         current_chain = define('dmsh_chain_vk.h', 'DMSH_VK_CHAIN')
         self.assertNotIn(current_chain, release_table.replace('{"67daf7a35f16", "cdcf140b1558", "0.1.9"}', ''))

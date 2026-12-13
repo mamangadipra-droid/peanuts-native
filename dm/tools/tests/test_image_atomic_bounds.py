@@ -52,7 +52,9 @@ def offset(coord, extent):
 def synthetic_shader(x, y, layer=0, *, array=True, mode=0, discard=True, reduction=False, size=0, dim=None, bindless=None, consume_result=False, cas=None):
     table = (RYU / 'Decoders/InstTable.cs').read_text()
     def base(name):
-        pattern = re.search(r'Add\("([01x]{64})", InstName\.' + name + r'\s*,', table)[1]
+        match = re.search(r'Add\("([01x]{64})", InstName\.' + name + r'\s*,', table)
+        assert match is not None, name
+        pattern = match.group(1)
         return int(pattern.replace('x', '0'), 2)
     def mov(reg, value):
         return base('Mov32i') | ((value & 0xffffffff) << 20) | (7 << 16) | (15 << 12) | reg

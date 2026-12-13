@@ -4,6 +4,16 @@
 
 The supplied reference image is the source of truth for this identity: a pale ice-blue rounded-square circuit-board badge, a bold interlocking angular **N** in electric cyan and deep navy, a small dark navy Play triangle, and a large navy **Native** wordmark. Preserve this distinctive layered silhouette; do not simplify it into a plain single-stroke N.
 
+## Product principles
+
+The NATIVE identity should represent the project's product priorities:
+
+1. **Game compatibility:** expand supported-game coverage while keeping profiles and compatibility claims accurate.
+2. **Stability and root-cause fixes:** prioritize reliable builds and gameplay; investigate crashes, graphics, memory, input, and other defects to their underlying causes, with regression tests where applicable.
+3. **Play comfort:** make supported games comfortable to play through responsive controls, stable performance, sensible display settings, and protected saves.
+
+These principles describe the direction the product is working toward; the visual identity must not imply that every game is already fully supported or that every quality target has been achieved.
+
 ## Palette
 
 - Electric cyan: `#00BFE8`

@@ -27,6 +27,8 @@ static int g_fail, g_n;
 #define EXPECT(name, want, got) do { long long w_ = (long long)(want), g_ = (long long)(got); g_n++;                 \
     printf("%-44s expected %-12lld → got %-12lld %s\n", name, w_, g_, w_ == g_ ? "✓" : "✗"); if (w_ != g_) g_fail++; } while (0)
 
+static void *fail_hostseg_realloc(void *old, size_t size) { (void)old; (void)size; return NULL; }
+
 #define P(name) ((NVNT_##name)proc(#name))
 static PFNNVNDEVICEGETPROCADDRESSPROC gpa; static NVNdevice dev;
 static void *proc(const char *n) { void *p = (void *)gpa(&dev, n); if (!p) { printf("address lookup failed %s\n", n); exit(1); } return p; }
@@ -62,6 +64,12 @@ static size_t tex_size(int fmt, int w, int h, int flags, size_t *align) {
 }
 
 int main(void) {
+    // A failed host-segment table growth leaves the old allocation usable.
+    {
+        hostseg_t storage[1], *table = storage; int capacity = 1;
+        EXPECT("host segment table grow reports OOM", 0, hostseg_grow(&table, &capacity, fail_hostseg_realloc));
+        EXPECT("host segment table preserves pointer and capacity", 1, table == storage && capacity == 1);
+    }
     // Engine-native limiters have no FPS state page. Their launcher cap must
     // still pace presents and select the display-link rate in display mode.
     { win_t w={.interval=1};nvn_present_config(60,1);dm_fps_state=NULL;
@@ -157,6 +165,12 @@ int main(void) {
     P(nvnMemoryPoolBuilderSetStorage)(&pb, poolmem, sizeof poolmem); P(nvnMemoryPoolBuilderSetFlags)(&pb, 0x24);
     EXPECT("MemoryPoolInitialize succeeds", 1, P(nvnMemoryPoolInitialize)(&pool, &pb));
     EXPECT("pool GPU address = storage address", (long long)(uintptr_t)poolmem, P(nvnMemoryPoolGetBufferAddress)(&pool));
+    // No host-visible texture address exists when a virtual pool has no backing storage.
+    {
+        pool_t no_storage = {.magic = MAGIC('P', 'O', 'O', 'L'), .size = 0x4000};
+        tex_t no_storage_tex = {.magic = MAGIC('T', 'E', 'X', 0), .pool = &no_storage, .off = 0x1000};
+        EXPECT("texture address without backing storage", 0, (uintptr_t)h_nvnTextureGetTextureAddress((const NVNtexture *)&no_storage_tex));
+    }
 
     // Engines may retarget a ring buffer with raw stores instead of SetStorage.
     // These SDK offsets come from the guest writes reported in issue #723;

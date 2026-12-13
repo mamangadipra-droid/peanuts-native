@@ -308,7 +308,7 @@ class Host(Base):
     file through hle_fs.c and compares it with the folder's (a second reader of the NSP, written separately)"""
     def test_every_file_equal(self):
         tests = REPO / 'dm/host/tests'
-        subprocess.run(['make', '-C', str(tests), 'GAME=040074A01BF12000', 'build/t_nup_dump'], check=True, capture_output=True, text=True)
+        subprocess.run(['make', '-C', str(tests), 'GAME=010015100B514000', 'build/t_nup_dump'], check=True, capture_output=True, text=True)
         big = dict(GAME1, **{'big.bin': bytes(range(251)) * 9000, 'sub/more/e.bin': b'e' * 33})
         g = self.write('game.nsp', build('game', TID, 131072, big))
         out = self.dir / 'dump'

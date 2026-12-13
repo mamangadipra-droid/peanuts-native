@@ -32,7 +32,7 @@ HARNESS = '''#define _XOPEN_SOURCE 700
 #include <sys/stat.h>
 #include <unistd.h>
 #ifndef PLAT_ENOATTR
-# if defined(__APPLE__)
+# if defined(__APPLE__) && defined(ENOATTR)
 #  define PLAT_ENOATTR ENOATTR
 # else
 #  define PLAT_ENOATTR ENODATA

@@ -513,14 +513,21 @@ static const char *const k_lang_code[] = {"ja", "en-US", "fr", "de", "it", "es",
 // Simplified and Traditional Chinese). Which spelling the system picks for a title is not known: both spellings of
 // one script match here instead, in both operator directions. Do not rewrite GetDesiredLanguage or collapse Make /
 // the available list: newer games use the distinct entries and their indices (SimplifiedChinese 15 / TraditionalChinese 16).
+static int language_code_is(const char *code, const char *expected) {
+    if (!code) return 0;
+    char actual[9];
+    memcpy(actual, code, 8);  // LanguageCode is an eight-byte value, not a C string.
+    actual[8] = 0;
+    return !strcmp(actual, expected);
+}
 static unsigned language_code_matches(int32_t lang, const char *code) {
-    if ((unsigned)lang >= sizeof k_lang_code / sizeof *k_lang_code) return 0;
-    if (!strncmp(k_lang_code[lang], code, 8)) return 1;
+    if ((unsigned)lang >= sizeof k_lang_code / sizeof *k_lang_code || !code) return 0;
+    if (language_code_is(code, k_lang_code[lang])) return 1;
     switch (lang) {
-        case 6:  return !strncmp(code, "zh-Hans", 8);
-        case 15: return !strncmp(code, "zh-CN", 8);
-        case 11: return !strncmp(code, "zh-Hant", 8);
-        case 16: return !strncmp(code, "zh-TW", 8);
+        case 6:  return language_code_is(code, "zh-Hans");
+        case 15: return language_code_is(code, "zh-CN");
+        case 11: return language_code_is(code, "zh-Hant");
+        case 16: return language_code_is(code, "zh-TW");
         default: return 0;
     }
 }

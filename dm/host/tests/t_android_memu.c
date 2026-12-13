@@ -111,7 +111,8 @@ static void t_order(void) {
         CHECK(vka_memu_order_find(&o, c) == -1 && vka_memu_order_take(&o, b) == 1 && vka_memu_order_take(&o, a) == 2, "c's entry is gone, b and a's later meeting stay");
         CHECK(vka_memu_order_cut(&o, bar, 1) == 0 && o.n == 3, "nothing past it: no entry dropped");
         vka_memu_order_reset(&o); for (int i = 0; i < 5; i++) vka_memu_order_add(&o, a);
-        CHECK(vka_memu_order_take(&o, a) == 0 && vka_memu_order_take(&o, a) == 1 && vka_memu_order_cut(&o, bar, 0) == 3 && o.n == 2 && o.next == 2, "the first barrier not taken: the entries before it stay");
+        int first = vka_memu_order_take(&o, a), second = vka_memu_order_take(&o, a), dropped = vka_memu_order_cut(&o, bar, 0);
+        CHECK(first == 0 && second == 1 && dropped == 3 && o.n == 2 && o.next == 2, "the first barrier not taken: the entries before it stay");
     }
     // full
     vka_memu_order_reset(&o); for (int i = 0; i < VKA_MEMU_ORDER_MAX; i++) vka_memu_order_add(&o, a);

@@ -51,7 +51,8 @@ def borrow():
     if missing: raise ImportError(f'{BUILD} no longer defines {", ".join(missing)}: vk_android_upgrade.py takes them from there')
     ns = {'os': os, 're': re, 'struct': struct, 'sys': sys, 'ctypes': ctypes, 'threading': threading, 'tempfile': tempfile, 'subprocess': subprocess,
           'zstd': zstd, 'VK': VK, 'delta': delta}
-    exec(compile(ast.Module(body=values + [defs[n] for n in BORROWED], type_ignores=[]), BUILD, 'exec'), ns)
+    body: list[ast.stmt] = [*values, *(defs[n] for n in BORROWED)]
+    exec(compile(ast.Module(body=body, type_ignores=[]), BUILD, 'exec'), ns)
     return ns
 
 

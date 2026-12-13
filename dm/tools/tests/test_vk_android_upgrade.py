@@ -115,7 +115,7 @@ class Upgrade(unittest.TestCase):
         self.base = assemble(FS)
         self.vs = assemble(FS.replace('OpEntryPoint Fragment %main "main" %o0 %o1', 'OpEntryPoint Fragment %main "main" %o0').replace('OpDecorate %o1 Location 1', 'OpDecorate %o1 Location 2'))
 
-    def old_lib(self, version=OLD, abi=OLD_ABI, name='old/dmsh_vk.lib'):
+    def old_lib(self, version: str = OLD, abi: str = OLD_ABI, name: str = 'old/dmsh_vk.lib'):
         p = self.d / name
         write_lib(p, version, abi, [
             (0x10, VK['STAGE_FS'], [rec(5, VK['KIND_SAMP'], -1, 0), rec(6, VK['KIND_SAMP_ID'], 3, 0)], b'\x01\x02\x03',
@@ -163,9 +163,12 @@ class Upgrade(unittest.TestCase):
 
     def test_unchecked_marker_names_its_library(self):
         # the marker refuses the library whose id it holds (shader_reuse.py library_id), not a library rebuilt at that path since
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'peanuts/reuse'))
-        try: import shader_reuse as sr
-        finally: sys.path.pop(0)
+        reuse_dir = Path(__file__).resolve().parents[2] / 'peanuts/reuse'
+        spec = __import__('importlib.util', fromlist=['spec_from_file_location']).spec_from_file_location(
+            'shader_reuse', reuse_dir / 'shader_reuse.py')
+        assert spec is not None and spec.loader is not None
+        sr = __import__('importlib.util', fromlist=['module_from_spec']).module_from_spec(spec)
+        spec.loader.exec_module(sr)
         p = self.old_lib(); L = delta.Library(str(p)); lid = sr.library_id(L); L.close()
         self.assertEqual(U.library_id(str(p)), lid)
         m = Path(str(p) + U.UNCHECKED)

@@ -638,18 +638,24 @@ static uint32_t process_view(int num, uint64_t *regs) {
         }
     } else {
         int k = pmap_find(dst, size);
-        if (k <= 0 || k > g_npmap || k > MAX_PMAP || g_pmap[k - 1].dst != dst || g_pmap[k - 1].size != size || g_pmap[k - 1].src != src) r = 0xD401;
+        if (k <= 0 || g_npmap <= 0 || g_npmap > MAX_PMAP || k > g_npmap || k > MAX_PMAP) r = 0xD401;
         else {
-            if (g_pmap[k - 1].before) {
-                dm_hook_guard(m, src - (uintptr_t)m->base, (uint8_t *)(uintptr_t)dst, g_pmap[k - 1].before, g_pmap[k - 1].blen);
-                for (int j = 0; j < g_npmap && j < MAX_PMAP; j++) if (j != k - 1 && g_pmap[j].before) {   // checked now: another view of the same text takes it as its base (no second report)
-                    uint64_t lo = src > g_pmap[j].src ? src : g_pmap[j].src, e0 = src + g_pmap[k - 1].blen, e1 = g_pmap[j].src + g_pmap[j].blen, hi = e0 < e1 ? e0 : e1;
-                    if (lo < hi) memcpy(g_pmap[j].before + (lo - g_pmap[j].src), (void *)(uintptr_t)lo, hi - lo);
+            size_t idx = (size_t)k - 1, last = (size_t)g_npmap - 1;
+            if (g_pmap[idx].dst != dst || g_pmap[idx].size != size || g_pmap[idx].src != src) r = 0xD401;
+            else {
+                if (g_pmap[idx].before) {
+                    dm_hook_guard(m, src - (uintptr_t)m->base, (uint8_t *)(uintptr_t)dst, g_pmap[idx].before, g_pmap[idx].blen);
+                    for (int j = 0; j < g_npmap && j < MAX_PMAP; j++) if ((size_t)j != idx && g_pmap[j].before) {   // checked now: another view of the same text takes it as its base (no second report)
+                        uint64_t lo = src > g_pmap[j].src ? src : g_pmap[j].src, e0 = src + g_pmap[idx].blen, e1 = g_pmap[j].src + g_pmap[j].blen, hi = e0 < e1 ? e0 : e1;
+                        if (lo < hi) memcpy(g_pmap[j].before + (lo - g_pmap[j].src), (void *)(uintptr_t)lo, hi - lo);
+                    }
                 }
+                plat_icache_invalidate((void *)(uintptr_t)src, size);   // the game's fetches see what was written (exlaunch flushes too)
+                (void)guest_release(dst, dst + size);
+                free(g_pmap[idx].before);
+                if (idx != last) g_pmap[idx] = g_pmap[last];
+                g_npmap = (int)last;
             }
-            plat_icache_invalidate((void *)(uintptr_t)src, size);   // the game's fetches see what was written (exlaunch flushes too)
-            (void)guest_release(dst, dst + size);
-            free(g_pmap[k - 1].before); g_pmap[k - 1] = g_pmap[--g_npmap];
         }
     }
     pthread_mutex_unlock(&g_map_lock);

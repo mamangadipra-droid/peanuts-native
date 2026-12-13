@@ -81,10 +81,10 @@ class Source(unittest.TestCase):
 
     def test_table(self):
         r = releases()
-        self.assertEqual([v for _, _, v in r], ['0.1.0', '0.1.1', '0.1.3', '0.1.4', '0.1.5', '0.1.6', '0.1.7', '0.1.8'])
+        self.assertEqual([v for _, _, v in r], ['0.1.0', '0.1.1', '0.1.3', '0.1.4', '0.1.5', '0.1.6', '0.1.7', '0.1.8', '0.1.9'])
         self.assertEqual(len({c for c, _, _ in r}), len(r))
-        # the newest release's chains are the ones this tree moved from (#572: 0.1.8 to 0.1.9 moved both)
-        self.assertEqual(r[-1][:2], ('327c6383b614', 'cdcf140b1558'))
+        # the newest release's chains are this tree's current shader library and translator versions
+        self.assertEqual(r[-1][:2], ('67daf7a35f16', 'cdcf140b1558'))
 
     @unittest.skipUnless(TOOL.is_file(), 'no upgrade tool')
     def test_hops_are_the_tools(self):
@@ -97,15 +97,16 @@ class Source(unittest.TestCase):
         fast = [v for vk, dmsh, v in releases() if quick(vk, dmsh, cur_vk, cur_dmsh, hops)]
         cycle = re.findall(r'\{"([0-9a-f]{12})", "([0-9a-f]{12})"\}', table('THIS_CYCLE'))
         for vk, dmsh in cycle: self.assertTrue(quick(vk, dmsh, cur_vk, cur_dmsh, hops), vk + ' reads as this app version, but the tool has no whole path from it')
-        # 0.1.9: the translator rebuilt (#572) moved DMSH_CHAIN and DMSH_VK_CHAIN, and the hops end at 0.1.8's: no older library upgrades in place
-        if (cur_vk, cur_dmsh) == ('c1eff1d2d8c1', 'f36b2a1bcf19'):
-            self.assertEqual(fast, [])
+        # 0.1.9: the translator chain is unchanged; the new Vulkan input-array lowering has an in-place upgrade hop
+        if (cur_vk, cur_dmsh) == ('67daf7a35f16', 'cdcf140b1558'):
+            self.assertEqual(sorted(fast), ['0.1.7', '0.1.8'])
             self.assertEqual(cycle, [])
-        # the check itself: 0.1.8's hops reach 0.1.8 from 0.1.7, and not from 0.1.6 or past 0.1.8
-        self.assertTrue(quick('c679ddfbc5db', 'cdcf140b1558', '327c6383b614', 'cdcf140b1558', hops))
-        self.assertFalse(quick('c679ddfbc5db', 'cdcf140b1558', '327c6383b614', 'f36b2a1bcf19', hops), 'another DMSH_CHAIN')
-        self.assertFalse(quick('e084efc69b46', 'cdcf140b1558', '327c6383b614', 'cdcf140b1558', hops), 'no hop from 0.1.6')
-        self.assertFalse(quick('327c6383b614', 'cdcf140b1558', 'c1eff1d2d8c1', 'cdcf140b1558', hops), 'no hop past 0.1.8')
+        # the check itself: both 0.1.7 and 0.1.8 now have a complete path; 0.1.6 remains unsupported
+        self.assertTrue(quick('c679ddfbc5db', 'cdcf140b1558', '67daf7a35f16', 'cdcf140b1558', hops))
+        self.assertTrue(quick('327c6383b614', 'cdcf140b1558', '67daf7a35f16', 'cdcf140b1558', hops))
+        self.assertFalse(quick('c679ddfbc5db', 'cdcf140b1558', '67daf7a35f16', 'f36b2a1bcf19', hops), 'another DMSH_CHAIN')
+        self.assertFalse(quick('e084efc69b46', 'cdcf140b1558', '67daf7a35f16', 'cdcf140b1558', hops), 'no hop from 0.1.6')
+        self.assertFalse(quick('327c6383b614', 'cdcf140b1558', 'aaaaaaaaaaaa', 'cdcf140b1558', hops), 'no hop to an unknown future version')
 
     def test_remake_from_is_a_release(self):
         remake = re.search(r'REMAKE_FROM = "([0-9.]+)"', read(BW)).group(1)

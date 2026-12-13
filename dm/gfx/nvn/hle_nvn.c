@@ -40,6 +40,14 @@
 #include <limits.h>
 #include <stdatomic.h>
 
+// Keep the original allocation until a replacement has succeeded; also reject count * size overflow.
+static void *nvn_realloc_array(void *old, size_t count, size_t size, const char *what) {
+    if (size && count > SIZE_MAX / size) { die("%s size overflow", what); return NULL; }
+    void *next = realloc(old, count * size);
+    if (!next) die("%s allocation failed", what);
+    return next;
+}
+
 // ---------- Slot table, thunks, unimplemented stubs ----------
 typedef struct { _Atomic uint64_t cnt; void *fn; } nvn_slot_t;
 nvn_slot_t nvn_slot[NVN_NFUNC];                 // The thunk accesses it by i*16; the layout must not change
@@ -261,12 +269,23 @@ typedef struct { const pool_t *p; const uint8_t *mem; uint64_t size; uint32_t fl
 static pcen *g_pc; static int g_npc, g_cpc, g_pc_on = -1;
 static pthread_mutex_t g_pc_mu = PTHREAD_MUTEX_INITIALIZER;
 static int pc_on(void) { if (g_pc_on < 0) g_pc_on = getenv("DM_NVN_POOLS") != NULL; return g_pc_on; }
-static pcen *pc_find(const pool_t *p) { for (int i = g_npc - 1; i >= 0; i--) if (g_pc[i].p == p && g_pc[i].mem == p->mem) return &g_pc[i]; return NULL; }   // caller holds g_pc_mu
+static pcen *pc_find(const pool_t *p) {   // caller holds g_pc_mu
+    if (!p || g_npc <= 0 || g_npc > g_cpc || !g_pc) return NULL;
+    for (int i = g_npc - 1; i >= 0 && i < g_cpc; i--) if (g_pc[i].p == p && g_pc[i].mem == p->mem) return &g_pc[i];
+    return NULL;
+}
 static void pc_add(const pool_t *p) {
     if (!pc_on() || !p->mem || p->flags & NVN_MEMORY_POOL_FLAGS_VIRTUAL) return;
     uint64_t nb = ((p->size + (1u << PC_SHIFT) - 1) >> PC_SHIFT) / 8 + 1;
     pthread_mutex_lock(&g_pc_mu);
-    if (g_npc == g_cpc && !(g_pc = realloc(g_pc, (size_t)(g_cpc = g_cpc ? 2 * g_cpc : 256) * sizeof *g_pc))) die("pool census allocation failed");
+    if (g_npc < 0 || g_cpc < 0 || g_npc > g_cpc || (g_npc && !g_pc)) { pthread_mutex_unlock(&g_pc_mu); die("pool census table is inconsistent"); return; }
+    if (g_npc == g_cpc) {
+        if (g_cpc > INT_MAX / 2) { pthread_mutex_unlock(&g_pc_mu); die("pool census table is too large"); return; }
+        int next_cap = g_cpc ? 2 * g_cpc : 256;
+        pcen *next = nvn_realloc_array(g_pc, (size_t)next_cap, sizeof *g_pc, "pool census");
+        if (!next) { pthread_mutex_unlock(&g_pc_mu); return; }
+        g_pc = next; g_cpc = next_cap;
+    }
     for (int i = 0; i < g_npc; i++) if (g_pc[i].p == p) { free(g_pc[i].bb); free(g_pc[i].tb); free(g_pc[i].mb); g_pc[i--] = g_pc[--g_npc]; }   // initialized again without a Finalize
     pcen c = {p, p->mem, p->size, (uint32_t)p->flags, 0, 0, 0, 0, calloc(nb, 1), calloc(nb, 1), calloc(nb, 1), 0, 0};
     if (!c.bb || !c.tb || !c.mb) die("pool census allocation failed");
@@ -341,6 +360,7 @@ static void pc_log(uint64_t present) {
     enum { NG = 32, NTOP = 24 };
     struct { uint32_t flags; int n; uint64_t size, buf, tex, map, none, nz, naddr; } g[NG]; int ng = 0;
     pthread_mutex_lock(&g_pc_mu);
+    if (g_npc < 0 || g_npc > g_cpc || (g_npc && !g_pc)) { pthread_mutex_unlock(&g_pc_mu); die("pool census table is inconsistent"); return; }
     uint64_t all = 0, allnz = 0;
     uint64_t *nz = calloc((size_t)g_npc + 1, sizeof *nz); int *ix = calloc((size_t)g_npc + 1, sizeof *ix);
     if (!nz || !ix) die("pool census allocation failed");
@@ -359,10 +379,12 @@ static void pc_log(uint64_t present) {
         LOG("[nvn]   flags %#05x: %d, %.0f MiB, buffers %.0f, textures %.0f, mapped %.0f, none %.0f, not zero %.0f, address queries %llu", g[k].flags, g[k].n, g[k].size / 1048576.0,
             g[k].buf / 1048576.0, g[k].tex / 1048576.0, g[k].map / 1048576.0, g[k].none / 1048576.0, g[k].nz / 1048576.0, (unsigned long long)g[k].naddr);
     for (int t = 0; t < g_npc && t < NTOP; t++) {
-        const pcen *c = &g_pc[ix[t]];
+        int pi = ix[t];
+        if (pi < 0 || pi >= g_npc || pi >= g_cpc) continue;
+        const pcen *c = &g_pc[pi];
         LOG("[nvn]   pool %p+%#llx flags %#05x: %u buffers %.1f MiB, %u textures %.1f MiB, %u mappings %.1f MiB, none %.1f MiB, not zero %.1f MiB, %u address queries, high-water %#llx",
             (const void *)c->mem, (unsigned long long)c->size, c->flags, c->nbuf, pc_cover(c, c->bb, 0) / 1048576.0, c->ntex, pc_cover(c, c->tb, 0) / 1048576.0, c->nmap,
-            pc_cover(c, c->mb, 0) / 1048576.0, pc_cover(c, NULL, 1) / 1048576.0, nz[ix[t]] / 1048576.0, c->naddr, (unsigned long long)c->hwm);
+            pc_cover(c, c->mb, 0) / 1048576.0, pc_cover(c, NULL, 1) / 1048576.0, nz[pi] / 1048576.0, c->naddr, (unsigned long long)c->hwm);
     }
     free(nz); free(ix);
     pthread_mutex_unlock(&g_pc_mu);
@@ -477,11 +499,12 @@ static int shp_on(void) {
 }
 static int shp_defer(void) { return shp_on() && !g_shp_place; }
 int nvn_shader_pools_deferred(void) { return shp_defer(); }   // vka_mem.c fb_kinds: shader-code pools stay unplaced for their address (the file-backed shader kind pays off)
-static int shp_lower(uint64_t a, int n) { int L = 0, H = n; while (L < H) { int m = (L + H) / 2; if (atomic_load_explicit(&g_shp_lo[m], memory_order_relaxed) < a) L = m + 1; else H = m; } return L; }   // first lo >= a
+static int shp_lower(uint64_t a, int n) { if (n < 0) n = 0; if (n > SHP_MAX) n = SHP_MAX; int L = 0, H = n; while (L < H) { int m = (L + H) / 2; if (atomic_load_explicit(&g_shp_lo[m], memory_order_relaxed) < a) L = m + 1; else H = m; } return L; }   // first lo >= a
 static void shp_wbegin(void) { atomic_store_explicit(&g_shp_seq, atomic_load_explicit(&g_shp_seq, memory_order_relaxed) + 1, memory_order_relaxed); atomic_thread_fence(memory_order_release); }
 static void shp_wend(void) { atomic_store_explicit(&g_shp_seq, atomic_load_explicit(&g_shp_seq, memory_order_relaxed) + 1, memory_order_release); }
 static void shp_remove(int i) {   // caller holds g_shp_mu, inside shp_wbegin / shp_wend
     int n = atomic_load_explicit(&g_shp_n, memory_order_relaxed);
+    if (n < 0 || n > SHP_MAX || i < 0 || i >= n) return;
     for (int k = i; k + 1 < n; k++) { atomic_store_explicit(&g_shp_lo[k], atomic_load_explicit(&g_shp_lo[k + 1], memory_order_relaxed), memory_order_relaxed);
         atomic_store_explicit(&g_shp_hi[k], atomic_load_explicit(&g_shp_hi[k + 1], memory_order_relaxed), memory_order_relaxed); g_shp[k] = g_shp[k + 1]; }
     atomic_store_explicit(&g_shp_n, n - 1, memory_order_relaxed);
@@ -489,6 +512,7 @@ static void shp_remove(int i) {   // caller holds g_shp_mu, inside shp_wbegin / 
 static void shp_add(const pool_t *o, uint64_t gen) {   // nvnMemoryPoolInitialize: a pool with storage and SHADER_CODE
     pthread_mutex_lock(&g_shp_mu); shp_wbegin();
     int n = atomic_load_explicit(&g_shp_n, memory_order_relaxed);
+    if (n < 0 || n > SHP_MAX) { shp_wend(); pthread_mutex_unlock(&g_shp_mu); return; }
     for (int i = 0; i < n; i++) if (g_shp[i].p == o) { shp_remove(i); n--; break; }   // initialized again without a Finalize
     if (n == SHP_MAX) { shp_wend(); int first = !g_shp_over++; pthread_mutex_unlock(&g_shp_mu);
         if (first) LOG("[RED] [nvn] shader-code pools: more than %d live: pool %p+%#llx and later ones are placed as before (not in the table)", SHP_MAX, (const void *)o->mem, (unsigned long long)o->size);
@@ -510,6 +534,7 @@ static void shp_del(const pool_t *o) {   // nvnMemoryPoolFinalize
     if (!atomic_load_explicit(&g_shp_n, memory_order_relaxed)) return;
     pthread_mutex_lock(&g_shp_mu);
     int n = atomic_load_explicit(&g_shp_n, memory_order_relaxed);
+    if (n < 0 || n > SHP_MAX) { pthread_mutex_unlock(&g_shp_mu); return; }
     for (int i = 0; i < n; i++) if (g_shp[i].p == o) { shp_wbegin(); shp_remove(i); shp_wend(); break; }
     pthread_mutex_unlock(&g_shp_mu);
 }
@@ -519,7 +544,9 @@ static int shp_find(uint64_t a, uint64_t n, uint64_t *lo, uint64_t *hi) {
     for (;;) {
         uint32_t s = atomic_load_explicit(&g_shp_seq, memory_order_acquire);
         if (s & 1) { sched_yield(); continue; }
-        int c = atomic_load_explicit(&g_shp_n, memory_order_relaxed), i = shp_lower(e, c) - 1, hit = 0; uint64_t l = 0, h = 0;   // the last pool starting before e (pools do not overlap)
+        int c = atomic_load_explicit(&g_shp_n, memory_order_relaxed);
+        if (c < 0 || c > SHP_MAX) { atomic_thread_fence(memory_order_acquire); if (atomic_load_explicit(&g_shp_seq, memory_order_relaxed) == s) return 0; continue; }
+        int i = shp_lower(e, c) - 1, hit = 0; uint64_t l = 0, h = 0;   // the last pool starting before e (pools do not overlap)
         if (i >= 0) { l = atomic_load_explicit(&g_shp_lo[i], memory_order_relaxed); h = atomic_load_explicit(&g_shp_hi[i], memory_order_relaxed); hit = h > a; }
         atomic_thread_fence(memory_order_acquire);
         if (atomic_load_explicit(&g_shp_seq, memory_order_relaxed) == s) { if (hit) { *lo = l; *hi = h; } return hit; }
@@ -759,7 +786,9 @@ NVN(nvnSamplerPoolGetSize, int, const NVNsamplerPool *sp) { return ((const dpool
 // ---------- Textures ----------
 #define TB(b) ((tex_builder_t *)(b))
 NVN(nvnTextureBuilderSetDefaults, void, NVNtextureBuilder *b) {
-    NVNdevice *dev = TB(b)->dev; memset(b, 0, sizeof(tex_builder_t)); TB(b)->dev = dev;
+    // NVN callers associate the device before resetting the remaining builder defaults; preserve that required association.
+    NVNdevice *dev = TB(b)->dev; // NOLINT(clang-analyzer-core.uninitialized.Assign): SetDevice precedes SetDefaults in the NVN builder contract.
+    memset(b, 0, sizeof(tex_builder_t)); TB(b)->dev = dev;
     TB(b)->d.target = NVN_TEXTURE_TARGET_2D; TB(b)->d.width = TB(b)->d.height = TB(b)->d.depth = TB(b)->d.levels = 1;
 }
 NVN(nvnTextureBuilderSetDevice, void, NVNtextureBuilder *b, NVNdevice *d) { TB(b)->dev = d; }
@@ -840,7 +869,14 @@ static void ft_add(const tex_t *t) {
     if (!DM_GAME_TEX_FLUSH_UPLOAD || !t->mem || !t->pool || t->pool->vp || t->has_layout || t->d.target == NVN_TEXTURE_TARGET_BUFFER || (t->pool->flags & NVN_MEMORY_POOL_FLAGS_CPU_NO_ACCESS) ||
         (t->d.flags & (NVN_TEXTURE_FLAGS_LINEAR | NVN_TEXTURE_FLAGS_LINEAR_RENDER_TARGET | NVN_TEXTURE_FLAGS_COMPRESSIBLE))) return;
     pthread_mutex_lock(&g_ft_mu);
-    if (g_nft == g_cft && !(g_ft = realloc(g_ft, (g_cft = g_cft ? 2 * g_cft : 1024) * sizeof *g_ft))) die("flush_tex allocation failed");
+    if (g_nft > g_cft || (g_nft && !g_ft)) { pthread_mutex_unlock(&g_ft_mu); die("flush_tex table is inconsistent"); return; }
+    if (g_nft == g_cft) {
+        if (g_cft > SIZE_MAX / 2) { pthread_mutex_unlock(&g_ft_mu); die("flush_tex table is too large"); return; }
+        size_t next_cap = g_cft ? 2 * g_cft : 1024;
+        flush_tex *next = nvn_realloc_array(g_ft, next_cap, sizeof *g_ft, "flush_tex");
+        if (!next) { pthread_mutex_unlock(&g_ft_mu); return; }
+        g_ft = next; g_cft = next_cap;
+    }
     uint64_t st = nvn_dirty_now();
 #ifndef __ANDROID__   // PEANUTS: Android write-protects a tex_dirty_upload texture at its first use instead (vka_tex.c storage_mode, dirty_first)
     if (DM_GAME_TEX_DIRTY_UPLOAD) nvn_dirty_protect(t->mem, t->L.size);   // see nvn_ft_written
@@ -896,7 +932,13 @@ void nvn_ft_poll(void) {
         if (cur >= g_nft) cur = 0;
         scanned += g_ft[cur].size; left--;
         if (nvn_dirty_since_span(g_ft[cur].span, g_ft[cur].mem, g_ft[cur].size, g_ft[cur].stamp)) {
-            if (nhit == chit && !(hit = realloc(hit, (chit = chit ? 2 * chit : 64) * sizeof *hit))) die("nvn_ft_poll allocation failed");
+            if (nhit == chit) {
+                if (chit > SIZE_MAX / 2) { left++; pthread_mutex_unlock(&g_ft_mu); die("nvn_ft_poll table is too large"); return; }
+                size_t next_cap = chit ? 2 * chit : 64;
+                tex_t *next = nvn_realloc_array(hit, next_cap, sizeof *hit, "nvn_ft_poll");
+                if (!next) { left++; pthread_mutex_unlock(&g_ft_mu); return; }
+                hit = next; chit = next_cap;
+            }
             hit[nhit++] = g_ft[cur].t; g_ft[cur] = g_ft[--g_nft];
         } else cur++;
     }
@@ -925,25 +967,41 @@ static size_t fl_find(const uint8_t *a, int touch) {   // the first span that en
 }
 static void fl_add(const uint8_t *a, uint64_t n) {
     if (!a || !n) return;
+    if (n > UINTPTR_MAX - (uintptr_t)a) return;
     const uint8_t *b = a + n;
     pthread_mutex_lock(&g_fl_mu);
+    if (g_nfl > g_cfl || (g_nfl && !g_fl)) { pthread_mutex_unlock(&g_fl_mu); die("flushed range table is inconsistent"); return; }
     size_t i = fl_find(a, 1), j = i;
     if (i < g_nfl && g_fl[i].lo <= a && b <= g_fl[i].hi) { pthread_mutex_unlock(&g_fl_mu); return; }   // already covered (a buffer flushed every frame)
     while (j < g_nfl && g_fl[j].lo <= b) { if (g_fl[j].lo < a) a = g_fl[j].lo; if (g_fl[j].hi > b) b = g_fl[j].hi; j++; }   // spans i .. j-1 overlap or touch [a, b): merged into one
     if (i == j) {
-        if (g_nfl == g_cfl && !(g_fl = realloc(g_fl, (g_cfl = g_cfl ? 2 * g_cfl : 256) * sizeof *g_fl))) die("flushed range allocation failed");
+        if (g_nfl == g_cfl) {
+            if (g_cfl > SIZE_MAX / 2) { pthread_mutex_unlock(&g_fl_mu); die("flushed range table is too large"); return; }
+            size_t next_cap = g_cfl ? 2 * g_cfl : 256;
+            fl_span *next = nvn_realloc_array(g_fl, next_cap, sizeof *g_fl, "flushed range");
+            if (!next) { pthread_mutex_unlock(&g_fl_mu); return; }
+            g_fl = next; g_cfl = next_cap;
+        }
         memmove(g_fl + i + 1, g_fl + i, (g_nfl - i) * sizeof *g_fl); g_nfl++;
     } else if (j > i + 1) { memmove(g_fl + i + 1, g_fl + j, (g_nfl - j) * sizeof *g_fl); g_nfl -= j - i - 1; }
     g_fl[i] = (fl_span){a, b};
     pthread_mutex_unlock(&g_fl_mu);
 }
 static void fl_drop(const uint8_t *a, uint64_t n) {   // a pool goes: its part of every span (spans of neighbouring pools may have merged with it)
+    if (n > UINTPTR_MAX - (uintptr_t)a) return;
     const uint8_t *b = a + n;
     pthread_mutex_lock(&g_fl_mu);
+    if (g_nfl > g_cfl || (g_nfl && !g_fl)) { pthread_mutex_unlock(&g_fl_mu); die("flushed range table is inconsistent"); return; }
     for (size_t i = fl_find(a, 0); i < g_nfl && g_fl[i].lo < b;) {
         fl_span s = g_fl[i];
         if (s.lo < a && s.hi > b) {   // the pool lies inside the span: split it
-            if (g_nfl == g_cfl && !(g_fl = realloc(g_fl, (g_cfl = 2 * g_cfl) * sizeof *g_fl))) die("flushed range allocation failed");
+            if (g_nfl == g_cfl) {
+                if (g_cfl > SIZE_MAX / 2) { pthread_mutex_unlock(&g_fl_mu); die("flushed range table is too large"); return; }
+                size_t next_cap = g_cfl ? 2 * g_cfl : 256;
+                fl_span *next = nvn_realloc_array(g_fl, next_cap, sizeof *g_fl, "flushed range");
+                if (!next) { pthread_mutex_unlock(&g_fl_mu); return; }
+                g_fl = next; g_cfl = next_cap;
+            }
             memmove(g_fl + i + 2, g_fl + i + 1, (g_nfl - i - 1) * sizeof *g_fl); g_nfl++;
             g_fl[i].hi = a; g_fl[i + 1] = (fl_span){b, s.hi}; break;
         }
@@ -1406,7 +1464,7 @@ uint64_t dm_nvn_frame_count(void);
 typedef struct { uint8_t *mem; size_t n; uint64_t frame; int busy; uintptr_t org_lo, org_hi; } hostseg_t;   // org: the guest range of the recording it hangs off (0 = unknown, never reclaimed; PEANUTS: except UE 4.20's age reuse in hostseg_take)
 typedef void *(*hostseg_realloc_fn)(void *, size_t);
 static int hostseg_grow(hostseg_t **table, int *capacity, hostseg_realloc_fn resize) {
-    if (*capacity > INT_MAX / 2) return 0;
+    if (!table || !capacity || !resize || *capacity < 0 || *capacity > INT_MAX / 2) return 0;
     int next = *capacity ? *capacity * 2 : 64;
     hostseg_t *tmp = resize(*table, sizeof *tmp * (size_t)next);
     if (!tmp) return 0;
@@ -1424,21 +1482,22 @@ static uint8_t *hostseg_take(const cmd_t *o, size_t n) {
     static unsigned total; uint64_t f = dm_nvn_frame_count(); uint8_t *m = NULL;
     uintptr_t lo = 0, hi = 0, cur = o ? (uintptr_t)o->cur : 0;
     pthread_mutex_lock(&g_hostseg_mu);
+    if (g_nhostseg < 0 || g_caphostseg < g_nhostseg || (g_nhostseg && !g_hostseg)) { pthread_mutex_unlock(&g_hostseg_mu); die("NVN host segment table is inconsistent"); return NULL; }
     int table_oom = 0;
     int in_seg = 0;   // by the segment's end too: a small segment can end where another one starts
-    for (int i = 0; i < g_nhostseg && cur; i++) if (cur >= (uintptr_t)g_hostseg[i].mem && o->end == g_hostseg[i].mem + g_hostseg[i].n) { lo = g_hostseg[i].org_lo; hi = g_hostseg[i].org_hi; in_seg = 1; break; }
+    for (int i = 0; i < g_nhostseg && i < g_caphostseg && cur; i++) if (cur >= (uintptr_t)g_hostseg[i].mem && o->end == g_hostseg[i].mem + g_hostseg[i].n) { lo = g_hostseg[i].org_lo; hi = g_hostseg[i].org_hi; in_seg = 1; break; }
     if (!in_seg && o && o->recording && o->cur) { lo = o->recording == 1 && o->begin && (uintptr_t)o->begin <= cur ? (uintptr_t)o->begin : cur; hi = cur + 16; }
-    for (int i = 0; i < g_nhostseg && !m; i++)
+    for (int i = 0; i < g_nhostseg && i < g_caphostseg && !m; i++)
         if (!g_hostseg[i].busy && g_hostseg[i].n == n) { g_hostseg[i] = (hostseg_t){ g_hostseg[i].mem, n, f, 1, lo, hi }; m = g_hostseg[i].mem; }
     // PEANUTS: a segment lent to an empty-pool grant (origin 0, no guest range) whose command buffer the game finalized long ago is reusable. BORDERLANDS 3 creates one
     // command buffer a frame and each starts with no command memory: one 256 KB segment each, never handed back by a guest range, reaching the 1 GB cap at ~4,000 frames.
     // Reusing the oldest such segment once it is 8 frames old is safe: the replay runs at most 1 frame behind (the segment's commands are consumed). A segment with a guest
     // origin stays governed by hostseg_release (SMBW's CALLed handles keep their range alive).
-    if (!m && dm_ue_malloc_ue4_20()) for (int i = 0; i < g_nhostseg && !m; i++)   // PEANUTS: UE 4.20 only; other games keep the rule above (origin 0 is never reclaimed)
+    if (!m && dm_ue_malloc_ue4_20()) for (int i = 0; i < g_nhostseg && i < g_caphostseg && !m; i++)   // PEANUTS: UE 4.20 only; other games keep the rule above (origin 0 is never reclaimed)
         if (g_hostseg[i].busy && g_hostseg[i].n == n && !g_hostseg[i].org_lo && !g_hostseg[i].org_hi && g_hostseg[i].frame + 8 < f) {
             g_hostseg[i] = (hostseg_t){ g_hostseg[i].mem, n, f, 1, lo, hi }; m = g_hostseg[i].mem;
         }
-    if (!m && g_hostseg_bytes + n <= HOSTSEG_CAP && (m = malloc(n))) {
+    if (!m && g_hostseg_bytes <= HOSTSEG_CAP && n <= HOSTSEG_CAP - g_hostseg_bytes && (m = malloc(n))) {
         if (g_nhostseg == g_caphostseg && !hostseg_grow(&g_hostseg, &g_caphostseg, realloc)) { free(m); m = NULL; table_oom = 1; }
         if (m) { g_hostseg[g_nhostseg++] = (hostseg_t){ m, n, f, 1, lo, hi }; g_hostseg_bytes += n; }
     }
@@ -2952,7 +3011,14 @@ static uint8_t *vpool_reserve(pool_t *o) {   // → the reserved range, or NULL
     if (!v || !(v->pt = calloc((o->size + (2u << 20) - 1) >> 21, sizeof *v->pt))) die("sparse pool allocation failed");
     v->pool = o; v->base = a; v->len = len; v->size = o->size;
     pthread_mutex_lock(&g_vp_mu);
-    if (g_nvp == g_cvp && !(g_vp = realloc(g_vp, (g_cvp = g_cvp ? 2 * g_cvp : 64) * sizeof *g_vp))) die("sparse pool table allocation failed");
+    if (g_nvp < 0 || g_cvp < g_nvp || (g_nvp && !g_vp)) { pthread_mutex_unlock(&g_vp_mu); free(v->pt); free(v); munmap(a, len); die("sparse pool table is inconsistent"); return NULL; }
+    if (g_nvp == g_cvp) {
+        if (g_cvp > INT_MAX / 2) { pthread_mutex_unlock(&g_vp_mu); free(v->pt); free(v); munmap(a, len); die("sparse pool table is too large"); return NULL; }
+        int next_cap = g_cvp ? 2 * g_cvp : 64;
+        struct vpool **next = nvn_realloc_array(g_vp, (size_t)next_cap, sizeof *g_vp, "sparse pool table");
+        if (!next) { pthread_mutex_unlock(&g_vp_mu); free(v->pt); free(v); munmap(a, len); return NULL; }
+        g_vp = next; g_cvp = next_cap;
+    }
     int at = g_nvp; while (at > 0 && g_vp[at - 1]->base > v->base) at--;   // (kept sorted by base: vpool_at's binary search)
     memmove(&g_vp[at + 1], &g_vp[at], (size_t)(g_nvp - at) * sizeof *g_vp); g_vp[at] = v; g_nvp++; atomic_store_explicit(&g_vp_count, g_nvp, memory_order_release); o->vp = v;   // PEANUTS: g_vp_count
     o->vmode = o->size > DM_GAME_APP_POOL ? 2 : 0;
@@ -3092,7 +3158,7 @@ NVN(nvnSamplerBuilderGetLodSnap, float, const NVNsamplerBuilder *b) { (void)b; r
 NVN(nvnSamplerCompare, NVNboolean, const NVNsampler *a, const NVNsampler *b) {
     const samp_par *x = SP(a), *y = SP(b);
     return x->minf == y->minf && x->magf == y->magf && x->ws == y->ws && x->wt == y->wt && x->wr == y->wr && x->cmp_mode == y->cmp_mode && x->cmp_func == y->cmp_func && x->reduction == y->reduction &&
-           x->lod_min == y->lod_min && x->lod_max == y->lod_max && x->lod_bias == y->lod_bias && x->aniso == y->aniso && !memcmp(x->border, y->border, sizeof x->border);
+           x->lod_min == y->lod_min && x->lod_max == y->lod_max && x->lod_bias == y->lod_bias && x->aniso == y->aniso && x->border[0] == y->border[0] && x->border[1] == y->border[1] && x->border[2] == y->border[2] && x->border[3] == y->border[3];
 }
 
 // Texture builder / texture / view

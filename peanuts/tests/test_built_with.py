@@ -34,7 +34,9 @@ def releases():
 
 
 def define(header, name):
-    return re.search(r'#define ' + name + r' "([0-9a-f]{12})"', read(REPO / 'dm/gfx/nvn' / header)).group(1)
+    match = re.search(r'#define ' + name + r' "([0-9a-f]{12})"', read(REPO / 'dm/gfx/nvn' / header))
+    assert match is not None, f'{header}: missing {name}'
+    return match.group(1)
 
 
 def tool_hops():

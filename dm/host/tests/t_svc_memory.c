@@ -540,7 +540,8 @@ static void hook_tables(uint8_t *text) {   // main's rewriter tables: a site at 
     FILE *f = fopen(p, "w"); assert(f);
     fprintf(f, "# BUILD_ID\t%s\n0x200\t0x4\n0x300\t0xc\n0x404\t0x4\n", g_mod[0].build_id); fclose(f);
     snprintf(p, sizeof p, "%s/main.orig.bin", hook_dir);
-    assert((f = fopen(p, "wb")) && fwrite(orig, sizeof orig, 1, f) == 1); fclose(f);
+    f = fopen(p, "wb"); if (!f) abort();
+    size_t written = fwrite(orig, sizeof orig, 1, f); fclose(f); if (written != 1) abort();
 }
 static void hook_run(void) {
     enum { PG = 0x4000, H = 0xFFFF8001 };

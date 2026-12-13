@@ -31,6 +31,13 @@ HARNESS = '''#define _XOPEN_SOURCE 700
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifndef PLAT_ENOATTR
+# if defined(__APPLE__)
+#  define PLAT_ENOATTR ENOATTR
+# else
+#  define PLAT_ENOATTR ENODATA
+# endif
+#endif
 #define LOG(...) (printf(__VA_ARGS__), printf("\\n"))
 static void swap_dir_meta(const char *a, const char *b) { (void)a; (void)b; }
 %s

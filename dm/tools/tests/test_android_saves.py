@@ -316,6 +316,13 @@ DELTA_HARNESS = """#ifdef __APPLE__
 #endif
 #include <dirent.h>
 #include <errno.h>
+#ifndef PLAT_ENOATTR
+# if defined(__APPLE__) && defined(ENOATTR)
+#  define PLAT_ENOATTR ENOATTR
+# else
+#  define PLAT_ENOATTR ENODATA
+# endif
+#endif
 #include <fcntl.h>
 #include <ftw.h>
 #include <limits.h>

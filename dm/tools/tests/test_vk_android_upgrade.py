@@ -142,7 +142,7 @@ class Upgrade(unittest.TestCase):
 
     def test_path_refused(self):
         for version, abi in (('deadbeef0000', OLD_ABI), (NEW, NEW_ABI), (OLD, NEW_ABI), (OLD, '')):
-            p = self.old_lib(version, abi, name=f'{version}-{abi or "none"}/dmsh_vk.lib')
+            p = self.old_lib(str(version), str(abi), name=f'{version}-{abi or "none"}/dmsh_vk.lib')
             self.assertEqual(self.cli('--path', p)[0], 3, (version, abi))
             out = self.d / f'out-{version}-{abi}' / 'dmsh_vk.lib'
             self.assertEqual(self.cli(p, out)[0], 3); self.assertFalse(out.parent.exists())

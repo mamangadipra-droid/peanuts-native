@@ -518,6 +518,8 @@ static void shp_add(const pool_t *o, uint64_t gen) {   // nvnMemoryPoolInitializ
         if (first) LOG("[RED] [nvn] shader-code pools: more than %d live: pool %p+%#llx and later ones are placed as before (not in the table)", SHP_MAX, (const void *)o->mem, (unsigned long long)o->size);
         return; }
     uint64_t lo = (uint64_t)(uintptr_t)o->mem; int i = shp_lower(lo, n);
+    // shp_lower returns an insertion point in [0, n]; guard the fixed arrays explicitly too.
+    if (i < 0 || i > n || i >= SHP_MAX) { shp_wend(); pthread_mutex_unlock(&g_shp_mu); die("shader-code pool insertion index is inconsistent"); return; }
     // (shp_find needs pools that do not overlap: one over a pool in the table stays out of it and is placed as before)
     if ((i > 0 && atomic_load_explicit(&g_shp_hi[i - 1], memory_order_relaxed) > lo) || (i < n && atomic_load_explicit(&g_shp_lo[i], memory_order_relaxed) < lo + o->size)) {
         shp_wend(); static int told; int first = !told++; pthread_mutex_unlock(&g_shp_mu);

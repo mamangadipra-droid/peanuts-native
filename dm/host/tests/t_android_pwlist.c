@@ -56,7 +56,9 @@ static void test_file(void) {
     pwrec r[4] = {{.kind = VKA_PW_GFX, .klen = kl, .key = {1, 2}}, {.kind = VKA_PW_CS, .key = {3}}, {.kind = VKA_PW_MESH, .klen = kl, .key = {4, 5, 6}}, {.kind = 9, .klen = kl, .key = {7}}};
     vka_gkey ks[4] = {k, k, k, k};
     size_t len = build(buf, r, ks, 4), o; uint32_t n;
-    CHECK(vka_pw_header(buf, len, &o, &n) == VKA_PW_OK && o == sizeof(pwhdr2) && n == 4, "header");
+    int header = vka_pw_header(buf, len, &o, &n);
+    CHECK(header == VKA_PW_OK && o == sizeof(pwhdr2) && n == 4, "header");
+    if (header != VKA_PW_OK || o != sizeof(pwhdr2) || n != 4) return;
     pwrec x; const uint8_t *kb; int ok = 0, got = 0, oks = 0, kinds = 0;
     while (got < (int)n && vka_pw_next(buf, len, &o, &x, &kb, &ok)) { got++; oks += ok; if (ok) kinds |= 1 << x.kind; }
     CHECK(got == 4 && oks == 3 && kinds == 7, "records read %d, %d usable, kinds %#x (the unknown kind skipped)", got, oks, kinds);

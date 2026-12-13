@@ -21,7 +21,7 @@ import vk_android_upgrade as U   # noqa: E402
 
 VK = delta.VK
 UPGRADE = TOOLS / 'vk_android_upgrade.py'
-OLD, MID, SAMP = 'c679ddfbc5db', 'c9337a3f4e01', '68162be2976c'
+OLD, MID, SAMP, SPLIT = 'c679ddfbc5db', 'c9337a3f4e01', '68162be2976c', '327c6383b614'
 OLD_ABI = '3d4e8bb1e1e8'
 NEW, NEW_ABI = U.committed('DMSH_VK_CHAIN'), U.committed('DMSH_VK_ABI')
 T2 = 'fp_t_cb720898_2000005A'      # handle type 2: sampler ID in uniform slot 7, byte 0 (test_vk_android_type2_sampler.py)
@@ -128,9 +128,9 @@ class Upgrade(unittest.TestCase):
         return r.returncode, r.stdout
 
     def test_path_known_versions(self):
-        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(SAMP, NEW_ABI, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {SPLIT} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {SPLIT} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib(SAMP, NEW_ABI, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {SPLIT} {NEW}\n'))
 
     def test_domain_shader_refused(self):
         """68162be2976c -> 327c6383b614 (bb3158fb) reads a domain shader's control section, which the library does not keep: a library with a domain shader has no path"""
@@ -216,6 +216,61 @@ class Upgrade(unittest.TestCase):
         L.close()
         self.assertEqual(dmsh_chain.read_stamp(str(new.parent)), {'game': '0100000000010000', 'inputs': '0123456789ab'})
         self.assertEqual(sorted(os.listdir(new.parent)), ['dmsh_vk.lib', 'inputs.tsv'])
+
+    def test_vertex_input_array_is_split_like_a_full_build(self):
+        source = '''OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint Vertex %main "main" %vin %pos %vid
+OpDecorate %vin Location 0
+OpDecorate %pos BuiltIn Position
+OpDecorate %vid BuiltIn VertexIndex
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%f32 = OpTypeFloat 32
+%i32 = OpTypeInt 32 1
+%u32 = OpTypeInt 32 0
+%v4 = OpTypeVector %f32 4
+%c16 = OpConstant %u32 16
+%c15 = OpConstant %i32 15
+%arr = OpTypeArray %v4 %c16
+%pin = OpTypePointer Input %arr
+%pinv = OpTypePointer Input %v4
+%pini = OpTypePointer Input %i32
+%pout = OpTypePointer Output %v4
+%vin = OpVariable %pin Input
+%pos = OpVariable %pout Output
+%vid = OpVariable %pini Input
+%main = OpFunction %void None %fn
+%label = OpLabel
+%id = OpLoad %i32 %vid
+%k = OpBitwiseAnd %i32 %id %c15
+%pa = OpAccessChain %pinv %vin %k
+%a = OpLoad %v4 %pa
+%pb = OpAccessChain %pinv %vin %c15
+%b = OpLoad %v4 %pb
+%s = OpFAdd %v4 %a %b
+OpStore %pos %s
+OpReturn
+OpFunctionEnd
+'''
+        original = assemble(source)
+        expected = spv.Module(original)
+        self.assertEqual(spv.split_input_arrays(expected), list(range(16)))
+        p = self.d / 'array/dmsh_vk.lib'
+        write_lib(p, SPLIT, NEW_ABI, [
+            (0x30, VK['STAGE_VS'], [], b'', [mod(VK['MOD_BASE'], original)])
+        ], chain=dmsh_chain.version())
+        out = self.d / 'array-upgraded/dmsh_vk.lib'
+        code, message = self.cli(p, out)
+        self.assertEqual(code, 0, message)
+        self.assertIn('1 input-array', message)
+        L = delta.Library(str(out))
+        try:
+            self.assertEqual((L.version, L.abi), (NEW, NEW_ABI))
+            got = delta.spirv(L.entry(0)[4][0][2], L.entry(0)[4][0][3], U.zstd)
+            self.assertEqual(got, expected.data())
+        finally:
+            L.close()
 
     def test_dual_declined_drops_the_module(self):
         """A shader using output 1 in a way the new dual_source does not rewrite (here a function call argument): its MOD_DUAL leaves the entry, nmods with it"""

@@ -55,9 +55,9 @@ The measurements below are from the Mac on 1.0.0; they are not Android caps. The
 
 `fg_grid on` (PR #961) presents frame generation's generated frames and the game frame after them on the panel's measured refresh grid. Without it, a game frame a little late restarts the chain of desired present times from now, off the grid, and some game frames are on screen for 1 and 3 refreshes instead of 2: a judder in motion.
 
-Measured on an AYN Thor (Adreno 740, 60 Hz panel) with Turnip (Mr Purple T30, Mesa 26.3.0-devel), 1.0.1, the 30 fps cap with frame generation x2 (Lossless, motion estimation 100 %), walking in one area, switching `DM_VK_FG_GRID` live in one run, about 70 s per phase (windows of 300 game frames, `panel up to frame` lines):
+Measured on an AYN Thor (Adreno 740, 60 Hz panel) with Turnip (Mr Purple T30, Mesa 26.3.0-devel), 1.0.1, the 30 fps cap with frame generation x2 (Lossless, motion estimation 100 %), walking in one area, switching `fg_grid` live in one run, about 70 s per phase (windows of 300 game frames, `panel up to frame` lines):
 
-| Phase | `DM_VK_FG_GRID` | Game frames | 1 refresh | 2 refreshes | 3 refreshes | 4+ | Desired times on the grid | Frame time p50 / p95 | Presented fps |
+| Phase | `fg_grid` | Game frames | 1 refresh | 2 refreshes | 3 refreshes | 4+ | Desired times on the grid | Frame time p50 / p95 | Presented fps |
 |---|---|---|---|---|---|---|---|---|---|
 | A1 | 1 | 2,098 | 0.2 % | 99.2 % | 0.2 % | 0.4 % (one 220 ms hitch) | 2,095 / 2,102 | 33.4 / 36.0 ms | 59.8–60.0 |
 | B | 0 | 2,098 | 4.1 % | 91.6 % | 4.4 % | 0 % | 142 / 2,100 (the switch's window) | 33.4 / 36.5 ms | 59.7–60.0 |

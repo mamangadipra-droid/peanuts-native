@@ -30,7 +30,7 @@ public final class BuiltWithJvmTest {
         check(BuiltWith.of(V17, V18, "different-chain").kind == BuiltWith.Kind.REMAKE, "another DMSH_CHAIN: no upgrade");
         check(BuiltWith.of("e084efc69b46", V18, DM18).kind == BuiltWith.Kind.OLD, "no hop from 0.1.6, though its DMSH_CHAIN is 0.1.8's");
         check(BuiltWith.upgradable("c679ddfbc5db", DM18, V18, DM18) && BuiltWith.upgradable("68162be2976c", DM18, V18, DM18), "paths to 0.1.8");
-        check(BuiltWith.upgradable(V18, DM18, CUR, DM18), "0.1.8 reaches the current 0.1.9 through the new input-array hop");
+        check(BuiltWith.upgradable(V18, DM18, V19, DM18), "0.1.8 reaches the current 0.1.9 through the new input-array hop");
         check(BuiltWith.upgradable(V17, DM18, V19, DM18), "0.1.7 reaches 0.1.9 through all four hops");
         check(!BuiltWith.upgradable("c679ddfbc5db", DM18, "68162be2976c" + "x", DM18), "a target the hops never reach is none");
         check(!BuiltWith.upgradable("c679ddfbc5db", null, V18, DM18), "no DMSH_CHAIN: no upgrade");

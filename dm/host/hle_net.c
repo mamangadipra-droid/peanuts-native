@@ -205,13 +205,28 @@ int dm_sk_poll(void *fds, uint64_t n, int ms) {   // also hle_offline.c's plain 
         static int once; if (!once++) LOG("socket: Poll of %llu descriptors with one the host never made (fd %d, events %#x; %d ms): nothing ready at the timeout", (unsigned long long)n, p[i].fd, p[i].events, ms);
     }
     if (!any) { pthread_mutex_unlock(&g_efd_mu); for (uint64_t i = 0; i < n; i++) p[i].revents = 0; return sk_idle(ms); }
+    struct timespec deadline = {0};
+    if (ms > 0) {
+        clock_gettime(CLOCK_MONOTONIC, &deadline);
+        deadline.tv_sec += ms / 1000;
+        deadline.tv_nsec += (long)(ms % 1000) * 1000000L;
+        if (deadline.tv_nsec >= 1000000000L) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000L; }
+    }
     int ready;
-    for (int64_t left = ms;;) {
+    for (;;) {
         ready = 0;
         for (uint64_t i = 0; i < n; i++) { int k = p[i].fd >= 0 ? efd_slot(p[i].fd) : -1; p[i].revents = (int16_t)(k >= 0 ? efd_ready(k, p[i].events) : 0); ready += p[i].revents != 0; }
-        if (ready || !left) break;   // ready or the caller's timeout has expired
-        efd_wait(left);   // a 100 ms slice timing out is not the caller's timeout; keep waiting
-        if (left > 0) left = left > 100 ? left - 100 : 0;
+        if (ready || ms == 0) break;
+        int64_t left = -1;   // negative: keep waiting in 100 ms slices until a counter changes
+        if (ms > 0) {
+            struct timespec now;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            int64_t sec = (int64_t)deadline.tv_sec - (int64_t)now.tv_sec;
+            int64_t remain_ns = sec * 1000000000LL + deadline.tv_nsec - now.tv_nsec;
+            if (remain_ns <= 0) break;
+            left = (remain_ns + 999999LL) / 1000000LL;   // round up; efd_wait caps each slice at 100 ms
+        }
+        efd_wait(left);   // recompute from the fixed monotonic deadline after every wake, including unrelated writes
     }
     pthread_mutex_unlock(&g_efd_mu);
     return ready;

@@ -23,6 +23,15 @@ static void *slice_edge_write(void *p) {
     h_sk_EventFdWrite(g_wfd, 7);
     return NULL;
 }
+static void *unrelated_writes(void *p) {
+    int fd = *(int *)p;
+    uint64_t value = 0;
+    for (int i = 0; i < 4; i++) {
+        dm_guest_sleep_ns(10000000);
+        if (h_sk_EventFdWrite(fd, 1) != 0 || h_sk_EventFdRead(fd, &value) != 0 || value != 1) abort();
+    }
+    return NULL;
+}
 
 int main(void) {
     uint64_t v = 0;
@@ -69,6 +78,18 @@ int main(void) {
           "a write at the eventfd poll timeout-slice boundary wakes the poll");
     pthread_join(th, NULL);
     CHECK(h_sk_EventFdRead(fd, &v) == 0 && v == 7, "the boundary write value is read");
+
+    // Changes to another eventfd wake the shared condition variable but must not consume this poll's timeout.
+    int noise_fd = h_sk_EventFd(0, 0);
+    pthread_t noise_thread;
+    pthread_create(&noise_thread, NULL, unrelated_writes, &noise_fd);
+    t0 = now_ms();
+    got = dm_sk_poll(p, 2, 250);
+    uint64_t elapsed = now_ms() - t0;
+    pthread_join(noise_thread, NULL);
+    CHECK(got == 0 && elapsed >= 200, "unrelated eventfd wakeups do not shorten the caller's poll timeout");
+    h_sk_Close(noise_fd);
+
     // PEANUTS(upstream-candidate) begin: a Poll's waits are native waits, so a stop of all threads need not catch the poller in game code (FINAL FANTASY RESONANCE's
     // HttpManagerThread, a Poll of its eventfd every 100 ms, kept a companion's load plan from being installed)
     int in0 = g_native_in;

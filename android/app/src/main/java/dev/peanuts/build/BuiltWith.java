@@ -27,7 +27,7 @@ public final class BuiltWith {
     static final String[][] RELEASES = {
             {"4b1886941d10", "9b2613d5216b", "0.1.0"}, {"c3959e8b8f88", "9b2613d5216b", "0.1.1"}, {"4d3a924dcd04", "9474b20069ad", "0.1.3"},
             {"c13dc8b37b0f", "20aaebbe3106", "0.1.4"}, {"dfebef5d68a9", "a6bde736ed83", "0.1.5"}, {"e084efc69b46", "cdcf140b1558", "0.1.6"},
-            {"c679ddfbc5db", "cdcf140b1558", "0.1.7"}, {"327c6383b614", "cdcf140b1558", "0.1.8"}};
+            {"c679ddfbc5db", "cdcf140b1558", "0.1.7"}, {"327c6383b614", "cdcf140b1558", "0.1.8"}, {"67daf7a35f16", "cdcf140b1558", "0.1.9"}};
     /**
      * This release's test builds before its own chains (DMSH_VK_CHAIN, DMSH_CHAIN): they read as this app version when the upgrade takes them. 0.1.9 moved the
      * chains once (#572, the translator rebuilt), to the build's own, so it has none

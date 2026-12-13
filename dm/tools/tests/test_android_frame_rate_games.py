@@ -156,11 +156,11 @@ class ReleaseGameCaps(unittest.TestCase):
         Astral Chain, Breath of the Wild, Metroid Dread and Tears of the Kingdom define a frame step but step by elapsed time or a clock plan"""
         got = run_harness(release())
         # PEANUTS: Paper Mario: The Thousand-Year Door defines a frame step too (its patches.py FRAME_STEP, on the release list 2026-12-01)
-        self.assertEqual(sorted(t for t, v in got.items() if v[1] == 'steps'), ['01002B00111A2000', '0100ECD018EBE000', '0100F2C0115B6000'])
+        self.assertEqual(sorted(t for t, v in got.items() if v[1] == 'steps'), ['01002B00111A2000', '0100ECD018EBE000'])
         kinds = lock_kinds()
         # PEANUTS: plus Paper Mario: The Thousand-Year Door (frame step, 2026-12-01)
         self.assertEqual(sorted(t for t in release() if columns(t, kinds)[18] == '1'),
-                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000', '0100F2C0115B6000']))
+                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000']))
 
     def test_b5_nothing_above_the_display(self):
         got = run_harness(release())

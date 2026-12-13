@@ -1253,7 +1253,7 @@ static const char *variant_dir(const char *dir, const char *name, char *buf, siz
 }
 
 void load_modules(const char *dir, const char **names, int n) {
-    static char vdirs[64][1024]; const char *mdir[64];
+    static char vdirs[64][1024]; const char *mdir[64] = {0};
     if (n > 64) die("%d modules: the loader takes 64", n);
     strlcpy(g_module_dir, dir, sizeof g_module_dir);
     for (int i = 0; i < n; i++) {

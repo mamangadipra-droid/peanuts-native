@@ -130,7 +130,8 @@ class Upgrade(unittest.TestCase):
     def test_path_known_versions(self):
         self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {SPLIT} {NEW}\n'))
         self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {SPLIT} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(SAMP, NEW_ABI, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {SPLIT} {NEW}\n'))
+        samp_abi = NEW_ABI
+        self.assertEqual(self.cli('--path', self.old_lib(SAMP, samp_abi, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {SPLIT} {NEW}\n'))
 
     def test_domain_shader_refused(self):
         """68162be2976c -> 327c6383b614 (bb3158fb) reads a domain shader's control section, which the library does not keep: a library with a domain shader has no path"""

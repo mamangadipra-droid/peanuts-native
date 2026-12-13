@@ -23,19 +23,21 @@ OP_IMAGE_TEXEL_POINTER = 60
 
 
 def uses_image_atomics(spv):
-    """Whether the SPIR-V module (path) has an image texel pointer, the operand of every image atomic"""
+    """Whether a complete SPIR-V module has an image texel pointer (the operand of every image atomic)."""
     with open(spv, 'rb') as f:
         data = f.read()
-    words = struct.unpack('<%dI' % (len(data) // 4), data[:len(data) // 4 * 4])
-    if len(words) < 5 or words[0] != 0x07230203:
+    if len(data) < 20 or len(data) % 4:
+        raise ValueError('malformed SPIR-V module: invalid byte length: ' + spv)
+    words = struct.unpack('<%dI' % (len(data) // 4), data)
+    if words[0] != 0x07230203:
         raise ValueError('not a SPIR-V module: ' + spv)
     i = 5
     while i < len(words):
         n, op = words[i] >> 16, words[i] & 0xffff
+        if n == 0 or i + n > len(words):
+            raise ValueError('malformed SPIR-V instruction in ' + spv)
         if op == OP_IMAGE_TEXEL_POINTER:
             return True
-        if n == 0:
-            raise ValueError('malformed SPIR-V instruction in ' + spv)
         i += n
     return False
 

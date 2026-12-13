@@ -23,7 +23,9 @@ VK = delta.VK
 UPGRADE = TOOLS / 'vk_android_upgrade.py'
 OLD, MID, SAMP, SPLIT = 'c679ddfbc5db', 'c9337a3f4e01', '68162be2976c', '327c6383b614'
 OLD_ABI = '3d4e8bb1e1e8'
-NEW, NEW_ABI = U.committed('DMSH_VK_CHAIN'), U.committed('DMSH_VK_ABI')
+NEW = U.committed('DMSH_VK_CHAIN')
+NEW_ABI = U.committed('DMSH_VK_ABI')
+assert isinstance(NEW, str) and isinstance(NEW_ABI, str)
 T2 = 'fp_t_cb720898_2000005A'      # handle type 2: sampler ID in uniform slot 7, byte 0 (test_vk_android_type2_sampler.py)
 T3 = 'fp_t_cb65538_3041005C'       # handle type 3: left alone
 

@@ -116,3 +116,10 @@ Only metadata is committed; no game executable, shader binary, or ROM contents a
 ## ARM64 scheduled dispatch
 
 The reported branch at main+0x496f20 was inspected in the supplied NSO. It uses a signed table entry, a 64-bit copy of the table base and a delayed indirect branch; the read-only table contains ten entries. The scheduled offset recognizer now follows that copy only when its reaching definition and original base are proven. Synthetic regression cases cover valid copies and clobbers. Full NSO rewrite and device execution have not been verified.
+
+
+## Evidence boundaries and memory-layout guardrails
+
+The reported app-pool line is **not the helper's `SetHeapSize OOM:` diagnostic**. It is a separate pool-fit observation and does not establish the outcome of the region-0 allocation. Do not infer a replacement memory layout from that line: keep `mem_reserve`, `mem_alias`, `mem_stack`, and `app_pool` unchanged until the normal heap-check trace and the allocator result are captured.
+
+For the region-allocator probe, the successful `AllocateMemoryBlock` path at `main+0x5024bc` is followed by the call to `main+0x220`, which initializes the memory-manager globals used by the allocation helper. The common epilogue at `main+0x5024c8` must be compared with that success-only site; the current device log does not yet establish which result occurred.

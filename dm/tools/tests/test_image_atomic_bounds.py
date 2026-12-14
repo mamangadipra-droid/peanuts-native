@@ -396,7 +396,11 @@ class Compiler(unittest.TestCase):
                         img={'0': dict(type='2darray', fmt='R32Uint')}, local=[1, 1, 1], debug=True)]))
                     result = subprocess.run([os.environ['DMSH_TEST_XLATE'], str(jp), str(work)], capture_output=True, text=True)
                     spv = work / (key + '.spv')
-                    if size in (0, 1, 6):  # U32, S32, descriptor-sized32.
+                    if not reduction and size == 2:  # SUATOM U64 takes its dedicated wide-form validation first.
+                        self.assertNotEqual(result.returncode, 0, key)
+                        self.assertIn('Metal 64-bit image atomics: only a 2D / 2D-array / 3D U64 max or min with no result', result.stderr)
+                        self.assertFalse(spv.exists())
+                    elif size in (0, 1, 6):  # U32, S32, descriptor-sized32.
                         self.assertEqual(result.returncode, 0, result.stderr)
                         subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], check=True)
                         msl = work / (key + '.metal')

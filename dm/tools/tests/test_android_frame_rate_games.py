@@ -160,7 +160,7 @@ class ReleaseGameCaps(unittest.TestCase):
         kinds = lock_kinds()
         # PEANUTS: plus Paper Mario: The Thousand-Year Door (frame step, 2026-12-01)
         self.assertEqual(sorted(t for t in release() if columns(t, kinds)[18] == '1'),
-                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000']))
+                         sorted(['01002B00111A2000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000']))
 
     def test_b5_nothing_above_the_display(self):
         got = run_harness(release())
@@ -241,6 +241,7 @@ EXPECTED = {
     '0100C2901153C000': ('Yoru, Tomosu', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
     '0100C49025D3E000': ('EA Sports FC 27', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 30', '-'),
     '0100C510166F0000': ('Chained Echoes', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100D7C01F254000': ('DRAGON QUEST I & II HD-2D Remake', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', 'profile 60', '-'),
     '0100DCA0064A6000': ("Luigi's Mansion 3", 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100F2C0115B6000': ('The Legend of Zelda: Tears of the Kingdom', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100F43008C44000': ('Pokémon Legends: Z-A', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),

@@ -27,7 +27,9 @@ class CompileTrace(unittest.TestCase):
 #include <string.h>
 #include <unistd.h>
 /* The production wrapper is Android-only; supply its Linux thread-id primitive in this portable host harness. */
-static long gettid(void) { return 123; }
+static long test_gettid(void) { return 123; }
+#undef gettid
+#define gettid() test_gettid()
 static int guest, fpcr, calls, logs, clocks;
 static char last[512];
 static uint64_t now_ns(void) { return (uint64_t)++clocks * 100; }
@@ -61,11 +63,11 @@ int main(void) {
   fp_wrap_compiles();
   assert((vk.vkCreateShaderModule==fp_csm)==(!guest||trace));
   assert(vk.vkCreateShaderModule((VkDevice)1,&module,&allocator,&sm)==VK_ERROR_UNKNOWN && sm==(VkShaderModule)2 && fpcr==7);
-  if(trace)assert(strstr(last,"kind=shader-module start=100 end=200 duration=100") && strstr(last,"count=1 bytes=1234"));
+  if(trace)assert(strstr(last,"kind=shader-module start=100 end=200 duration=100") && strstr(last,"count=1 bytes=1234") && strstr(last,"tid=123"));
   assert(vk.vkCreateGraphicsPipelines((VkDevice)1,(VkPipelineCache)3,2,graphics,&allocator,pipes)==VK_PIPELINE_COMPILE_REQUIRED && pipes[0]==(VkPipeline)4 && fpcr==7);
-  if(trace)assert(strstr(last,"kind=graphics-pipeline") && strstr(last,"count=2 bytes=0"));
+  if(trace)assert(strstr(last,"kind=graphics-pipeline") && strstr(last,"count=2 bytes=0") && strstr(last,"tid=123"));
   assert(vk.vkCreateComputePipelines((VkDevice)1,(VkPipelineCache)3,3,compute,&allocator,pipes)==VK_SUCCESS && pipes[0]==(VkPipeline)5 && fpcr==7);
-  if(trace)assert(strstr(last,"kind=compute-pipeline") && strstr(last,"count=3 bytes=0"));
+  if(trace)assert(strstr(last,"kind=compute-pipeline") && strstr(last,"count=3 bytes=0") && strstr(last,"tid=123"));
   assert(calls==3 && logs==(trace?3:0) && clocks==(trace?6:0));
  }
  return 0;

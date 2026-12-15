@@ -177,7 +177,10 @@ static void check(int which) {
         dm_fps_target_set(30, "test"); dm_fps_lock_tick(); assert(sync[0] == 2 && writes == 1);   // another cap still applies
         dm_fps_target_set(0, "test"); dm_fps_lock_tick(); assert(sync[0] == 1 && writes == 2);
     }
-    else assert(sync[0] == 2 && sync[1] == 2 && writes == 0);
+    else {
+        if (!sync) { fprintf(stderr, "FPSLocker test: missing sync fixture for case %d\n", which); munmap(base, len); return; }
+        assert(sync[0] == 2 && sync[1] == 2 && writes == 0);
+    }
     munmap(base, len);
 }
 

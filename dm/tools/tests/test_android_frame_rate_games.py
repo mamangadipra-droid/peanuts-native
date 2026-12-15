@@ -374,6 +374,15 @@ EXPECTED = {
     '010008301AA96000': ('Tiebreak: Official Game of the ATP and WTA', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     # PEANUTS: release catalogue entry without a local dm/games profile; this is the parser's fallback, not a claim of game-specific caps.
     '010008C00B2F2000': ('Steven Universe: Save the Light', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    # PEANUTS: eight profile-backed release titles added to nxGames (2026-12-15); caps derived from each pinned game.tsv through Profile.java / FrameRateCaps.java.
+    '010038B015560000': ('FINAL FANTASY TACTICS - The Ivalice Chronicles', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '010067300059A000': ('Mario + Rabbids Kingdom Battle', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100B99019412000': ('Mario vs. Donkey Kong', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100B04011742000': ('Monster Hunter Rise', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', 'profile 60', '-'),
+    '010062B01525C000': ('Persona 4 Golden', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100801011C3E000': ('Persona 5 Strikers', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100D9F01D474000': ('Rhythm Heaven Groove', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '01007B102141A000': ('The Legend of Heroes: Trails beyond the Horizon', 'limit', '-', 'own,60,30', 'own,60,30', 'own,60,30', '-', '-'),
 }
 
 if __name__ == '__main__':

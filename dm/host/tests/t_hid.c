@@ -341,6 +341,10 @@ static void t_join(void) {
     CHECK(j.max == 1 && j.player[0] == &odin && !j.player[1], "single mode: one player");
 }
 
+static int vibration_equal(const dm_vibration *a, const dm_vibration *b) {
+    return a->amplitude_low == b->amplitude_low && a->frequency_low == b->frequency_low
+        && a->amplitude_high == b->amplitude_high && a->frequency_high == b->frequency_high;
+}
 static dm_haptic_state vibration[DM_PLAYERS];
 static int vibration_calls;
 static void vibration_sink(dm_haptic_state s) { vibration[s.player] = s; vibration_calls++; }
@@ -357,14 +361,14 @@ static void t_vibration(void) {
     CHECK(dm_haptics_actual(0, 0).amplitude_low == 0, "a value before routing is not retained");
     dm_haptics_route(0, 1); dm_haptics_route(1, 1);
     h_hid_SendVib(&h[0], &v);
-    CHECK(!memcmp(&vibration[0].motor[0], &v, sizeof v), "cached startup handles reach an output routed later");
+    CHECK(vibration_equal(&vibration[0].motor[0], &v), "cached startup handles reach an output routed later");
     CHECK(h_hid_VibPermit() && h_hid_VibHandles(h, 2, &id, STYLE_FULLKEY) == 2, "two vibration motors available");
     CHECK(h[0] == 3 && h[1] == 0x10003, "SDK vibration handle bytes: style 3, npad 0, motors 0 and 1");
     CHECK(!h_hid_VibHandles(h, 2, &id, STYLE_HANDHELD), "wrong controller style gets no motors");
     CHECK(!h_hid_VibHandles(h, 2, &(uint32_t){2}, STYLE_FULLKEY), "disconnected player gets no motors");
     CHECK(h_hid_VibHandles(h, 1, &id, STYLE_FULLKEY) == 1, "handle count respects caller capacity");
     h_hid_SendVib(&h[0], &v); h_hid_VibActual(&got, &h[0]);
-    CHECK(!memcmp(&got, &v, sizeof v) && vibration[1].motor[0].amplitude_low == 0, "game value is retained for the addressed player only");
+    CHECK(vibration_equal(&got, &v) && vibration[1].motor[0].amplitude_low == 0, "game value is retained for the addressed player only");
     h_hid_VibInfo(info, &h[1]); CHECK(info[0] == 1 && info[1] == 2, "right motor is a right LRA");
     CHECK(h_hid_VibMounted(&h[0]) && h_hid_VibMounted(&h[1]), "both motors of a routed controller are mounted");
     CHECK(h_hid_VibMountedOunce(&h[0]) && h_hid_VibMountedOunce(&h[1]), "both motors of a routed controller are mounted (Ounce)");
@@ -428,11 +432,16 @@ static void t_rumble_log(void) {
         rumble_second++;
         h_hid_SendVib(&(uint32_t){3}, &(dm_vibration){0, 160, 0, 320});
         fflush(stderr); dup2(saved, STDERR_FILENO);
-        rewind(capture); char log[1024]; size_t n = fread(log, 1, sizeof log - 1, capture); log[n] = 0;
-        CHECK(strstr(log, "2 values sent, 1 with no output, peak amplitude 0.80") != NULL,
-              "a mixed batch counts unroutable values individually");
-        CHECK(strstr(log, "1999 values sent, 999 with no output, peak amplitude 0.80") != NULL,
-              "diagnostic totals reset once per second and retain the interval peak");
+        int seek_ok = fseek(capture, 0, SEEK_SET) == 0;
+        CHECK(seek_ok, "seek captured rumble diagnostics");
+        if (seek_ok) {
+            char log[1024]; size_t n = fread(log, 1, sizeof log - 1, capture); log[n] = 0;
+            CHECK(!ferror(capture), "read captured rumble diagnostics");
+            CHECK(strstr(log, "2 values sent, 1 with no output, peak amplitude 0.80") != NULL,
+                  "a mixed batch counts unroutable values individually");
+            CHECK(strstr(log, "1999 values sent, 999 with no output, peak amplitude 0.80") != NULL,
+                  "diagnostic totals reset once per second and retain the interval peak");
+        }
     }
     close(saved); fclose(capture);
     // Game threads may send independently; ThreadSanitizer also covers the logger's shared totals.

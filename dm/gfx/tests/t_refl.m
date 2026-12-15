@@ -36,6 +36,16 @@ int main(void) { @autoreleasepool {
         check("stored image: 3D texture type", MTLTextureType3D, r.b[1].dtt);
         check("stored image: no atomic flag", 0, r.b[1].atom);
     }
+    {   // A wide image atomic is distinct from the existing 32-bit atomic binding: the host needs RG32Uint and Apple GPU family 9.
+        NSDictionary *j = @{ @"route": @"B", @"bindings": @[
+            @{@"kind": @"img", @"reg": @2, @"arg_id": @0, @"msl_name": @"cp_i_cb2_4C_rg32ui",
+              @"msl_type": @"texture2d<ulong, access::read_write>", @"atomic": @2} ]};
+        check("U64 atomic image: conversion succeeds", 0, nvn_refl_from_json(j, &r, err, sizeof err));
+        check("U64 atomic image: IMG kind", NVN_RB_IMG, r.b[0].kind);
+        check("U64 atomic image: unsigned dummy format", NVN_DPF_UINT, r.b[0].dpf);
+        check("U64 atomic image: 2D texture type", MTLTextureType2D, r.b[0].dtt);
+        check("U64 atomic image: distinct 64-bit atomic marker", 2, r.b[0].atom);
+    }
     {   int f0 = fail;   // Route A is retired: PC-chain reflection (no route = B) must be rejected
         NSDictionary *pc = @{@"arg_buffer_index": @0, @"bindings": @[@{@"type": @"cbuffer", @"reg": @10, @"arg_id": @0, @"access": @"constant", @"msl_type": @"constant cb1_struct*"}], @"vertex_inputs": @[]};
         check("PC chain reflection (no route = B) fails", 1, nvn_refl_from_json(pc, &r, err, sizeof err) != 0);

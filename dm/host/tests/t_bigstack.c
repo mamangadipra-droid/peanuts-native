@@ -32,7 +32,7 @@ __asm__(".text\n.p2align 2\n.globl " PLAT_ASM_SYM(call_on) "\n" PLAT_ASM_SYM(cal
 
 // PEANUTS begin: a take-over with ten integer arguments, the last two passed on the caller's stack (AAPCS64), as a GL wrapper of glTexImage2D gets them
 static uint64_t g_args[10];
-HLE_FORCE_BIG("_ZN4test7probe10Emmmmmmmmmm", "unit test", uint64_t, probe10, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
+HLE_FORCE_BIG_N(2, "_ZN4test7probe10Emmmmmmmmmm", "unit test", uint64_t, probe10, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7,
               uint64_t a8, uint64_t a9) {
     volatile char big[64 << 10];   // as probe: running on the fake guest stack would fault in its guard page
     big[0] = 1; big[sizeof big - 1] = 2;
@@ -41,6 +41,15 @@ HLE_FORCE_BIG("_ZN4test7probe10Emmmmmmmmmm", "unit test", uint64_t, probe10, uin
     g_fp = (uintptr_t)__builtin_frame_address(0);
     return (uint64_t)(big[0] + big[sizeof big - 1]);
 }
+static uint64_t g_args9[9];
+HLE_FORCE_BIG_N(1, "_ZN4test6probe9Emmmmmmmmm", "unit test: one stack argument", uint64_t, probe9,
+                uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8) {
+    volatile char big[64 << 10]; big[0] = 1; big[sizeof big - 1] = 2;
+    uint64_t v[9] = {a0, a1, a2, a3, a4, a5, a6, a7, a8};
+    for (int i = 0; i < 9; i++) g_args9[i] = v[i];
+    return (uint64_t)(big[0] + big[sizeof big - 1]);
+}
+static int args9_are(const uint64_t *a) { for (int i = 0; i < 9; i++) if (g_args9[i] != a[i]) return 0; return 1; }
 // call_on10(a, top, fn): fn(a[0], ..., a[9]) with sp = top (0: on this stack); a[8] and a[9] go in the two stack slots the call leaves at sp
 uint64_t call_on10(const uint64_t *a, uintptr_t top, const void *fn);
 __asm__(".text\n.p2align 2\n.globl " PLAT_ASM_SYM(call_on10) "\n" PLAT_ASM_SYM(call_on10) ":\n"
@@ -94,14 +103,13 @@ static int checks, fails;
 
 int main(void) {
     size_t guard = 16384, size = 16384;
-    uint8_t *m = mmap(NULL, guard + size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    uint8_t *m = mmap(NULL, guard + size + guard, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (m == MAP_FAILED) { perror("mmap"); return 1; }
-    mprotect(m, guard, PROT_NONE);
-    g_lo = (uintptr_t)m; g_hi = (uintptr_t)m + guard + size;
+    if (mprotect(m, guard, PROT_NONE) || mprotect(m + guard + size, guard, PROT_NONE)) { perror("mprotect"); return 1; }
+    g_lo = (uintptr_t)m + guard; g_hi = g_lo + size;
 
-    // Keep the caller's 16-byte AAPCS64 outgoing argument area mapped above SP;
-    // dm_bigstack_enter copies the first two stack argument slots from that area.
-    uintptr_t guest_sp = g_hi - 16;
+    // N=0: the caller SP is exactly at the first byte of the upper PROT_NONE page.
+    uintptr_t guest_sp = g_hi;
     // on the guest stack: switched to the host stack, arguments kept, call site given back
     uint64_t r = call_on(5, 7, 2.0, guest_sp, probe_bs);
     CHECK(r == 5 * 3 + 7 + 2 + 3, "arguments carried over through the switch");
@@ -120,12 +128,20 @@ int main(void) {
     // PEANUTS begin: stack-passed arguments, through the switch and on the direct path
     const uint64_t a10[10] = {11, 22, 33, 44, 55, 66, 77, 88, 0x9999999999999999ull, 0xaaaaaaaaaaaaaaaaull};
     memset(g_args, 0, sizeof g_args); g_fp = 0;
-    r = call_on10(a10, guest_sp, probe10_bs);
+    r = call_on10(a10, g_hi, probe10_bs); // call_on10 reserves 16 bytes, so actual caller SP is g_hi - 16 (N=2)
     CHECK(r == 3 && args_are(a10), "a 9th and 10th integer argument carried over through the switch");
     CHECK(g_fp && !dm_guest_as_contains(g_fp), "the ten-argument implementation ran off the guest stack");
     memset(g_args, 0, sizeof g_args);
     r = call_on10(a10, 0, probe10_bs);
     CHECK(r == 3 && args_are(a10), "a 9th and 10th integer argument on the direct path");
+    // N=1 is ABI-aligned too: SP is g_hi - 16, with one live 64-bit slot and one padding slot.
+    // The test checks the ninth argument; the implementation's single LDR is also audited in the emitted AArch64.
+    memset(g_args9, 0, sizeof g_args9);
+    r = call_on10(a10, g_hi, probe9_bs);
+    CHECK(r == 3 && args9_are(a10), "a 9th integer argument carried over through the switch (N=1)");
+    memset(g_args9, 0, sizeof g_args9);
+    r = call_on10(a10, 0, probe9_bs);
+    CHECK(r == 3 && args9_are(a10), "a 9th integer argument carried over through the direct path (N=1)");
     // PEANUTS end
 
     // PEANUTS(upstream-candidate) begin: guest context recovery across the big-stack switch
@@ -135,7 +151,7 @@ int main(void) {
     };
     uint64_t exp_sp = 0, exp_fp = 0;
     g_ctx_ok = 0; memset(g_ctx_x, 0, sizeof g_ctx_x);
-    r = call_ctx(regs_in, guest_sp, probe_ctx_bs, &exp_sp, &exp_fp);
+    r = call_ctx(regs_in, g_hi, probe_ctx_bs, &exp_sp, &exp_fp);
     int regs_match = 1;
     for (int i = 0; i < 10; i++) if (g_ctx_x[i] != regs_in[i]) regs_match = 0;
     CHECK(r == 55 && g_ctx_ok == 1 && g_ctx_sp == exp_sp && g_ctx_fp == exp_fp && g_ctx_lr == (uint64_t)(uintptr_t)call_ctx_site && regs_match,

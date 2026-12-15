@@ -50,14 +50,16 @@ typedef struct { const char *name; void *fn; const char *why; } hle_force_ent;
     PLAT_TABLE(swforce) static const hle_force_ent hle_force_##cname = {mangled, (void *)cname, why}; \
     static ret cname(__VA_ARGS__)
 // Same as above, but the implementation runs on this thread's big host stack (hle_bigstack.c): what is registered is a stub generated at compile time (the implementation's address goes into x16, then a jump to dm_bigstack_enter).
-// For take-overs with large stack use (the file system sizes its buffers by PATH_MAX): a game thread's stack can be as small as 8 KB. Register arguments are carried over (<= 8 integer, <= 8 floating point) and two stack slots (a 9th and 10th integer argument); no more   // PEANUTS: the two stack slots
-#define HLE_FORCE_BIG(mangled, why, ret, cname, ...)                                               \
+// For take-overs with large stack use (the file system sizes its buffers by PATH_MAX): a game thread's stack can be as small as 8 KB. Register arguments are carried over (<= 8 integer, <= 8 floating point); HLE_FORCE_BIG_N declares how many of the first two stack slots (if any) belong to the signature.
+#define HLE_FORCE_BIG_N(n, mangled, why, ret, cname, ...)                                        \
+    _Static_assert((n) >= 0 && (n) <= 2, "HLE_FORCE_BIG_N supports 0..2 stack slots");            \
     static ret cname(__VA_ARGS__) __attribute__((used));                                          \
     extern const char cname##_bs[];                                                               \
     __asm__(".text\n.p2align 2\n.globl " PLAT_ASM_SYM(cname##_bs) "\n" PLAT_ASM_HIDDEN " " PLAT_ASM_SYM(cname##_bs) "\n" PLAT_ASM_SYM(cname##_bs) ":\n" \
-            "    adrp x16, " PLAT_ASM_PAGE(cname) "\n    add x16, x16, " PLAT_ASM_PAGEOFF(cname) "\n    b " PLAT_ASM_SYM(dm_bigstack_enter) "\n"); \
+            "    mov x15, #" #n "\n    adrp x16, " PLAT_ASM_PAGE(cname) "\n    add x16, x16, " PLAT_ASM_PAGEOFF(cname) "\n    b " PLAT_ASM_SYM(dm_bigstack_enter) "\n"); \
     PLAT_TABLE(swforce) static const hle_force_ent hle_force_##cname = {mangled, (void *)(uintptr_t)cname##_bs, why}; \
     static ret cname(__VA_ARGS__)
+#define HLE_FORCE_BIG(mangled, why, ret, cname, ...) HLE_FORCE_BIG_N(0, mangled, why, ret, cname, __VA_ARGS__)
 // The game's call site inside a HLE_FORCE_BIG implementation: pass __builtin_return_address(0), which after a stack switch is the entry's own (hle_bigstack.c)
 void *dm_bigstack_caller(void *ra);
 

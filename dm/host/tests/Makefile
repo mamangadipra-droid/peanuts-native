@@ -14,7 +14,12 @@ $(B)/t_fs $(B)/t_fs_case $(B)/t_fs_commit_list $(B)/t_fs_commit_list_tsan: ../ro
 GAME_H = ../gen/$(GAME)/game_profile.h
 # hle_movie.c and android/av_android.h ask the Vulkan replay whether the swapchain swaps red and blue (vka_swap_rb, a weak reference the Android host defines); Mach-O links a weak
 # reference to an undefined symbol only when it is named as allowed to stay undefined
+# Mach-O alone needs explicit weak-undefined symbols. ELF linkers already allow unresolved weak references; Android LLD rejects -Wl,-U.
+ifeq ($(shell uname -s),Darwin)
 WEAK_HOST = -Wl,-U,_vka_swap_rb -Wl,-U,_dm_fps_hold60 -Wl,-U,_nxhost_fps_limit_get -Wl,-U,_dm_thread_native_wait -Wl,-U,_dm_rom_redirect -Wl,-U,_dm_save_commit_extra -Wl,-U,_dm_save_hidden -Wl,-U,_pn_audio_follow -Wl,-U,_dm_audren_dump -Wl,-U,_vka_panel_tick
+else
+WEAK_HOST =
+endif
 
 run: $(B)/t_touch_hist   # PEANUTS: hle_touch.c touch_history (a prerequisite of run; its line in the recipe below runs it)
 run: $(B)/t_language $(B)/t_motion $(B)/t_heap_size $(B)/t_touch $(B)/t_gesture $(B)/t_oe $(B)/t_fs $(B)/t_fs_commit_list $(B)/t_thread_leak $(B)/t_fs_case $(B)/t_audio $(B)/t_output_stream $(B)/t_opus_hw $(B)/t_audio_spsc $(B)/t_swkbd $(B)/t_altstack $(B)/t_condvar $(B)/t_condvar_old $(B)/t_pollwait $(B)/t_pctl $(B)/t_sf $(B)/t_time $(B)/t_shared_font $(B)/t_vorbis $(B)/t_vorbis_divides $(B)/t_hid $(B)/t_haptics $(B)/t_haptics_apple $(B)/t_cheats $(B)/t_pad_hid

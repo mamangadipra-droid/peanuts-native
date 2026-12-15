@@ -38,7 +38,7 @@ def cross(spv, msl):
     """spirv-cross as dmsh_build runs it: MSL 3.1 for a module with image atomics, which must come out as native texture atomics"""
     subprocess.run([str(SPIRV_CROSS), *atomic.cross_args(XC, str(spv)), str(spv), '--output', str(msl)], check=True)
     source = atomic.check_msl(msl.read_text())
-    assert '.atomic_fetch_' in source and 'access::read_write' in source, msl
+    assert any(op in source for op in ('.atomic_fetch_', '.atomic_max(', '.atomic_min(')) and 'access::read_write' in source, msl
     return source
 
 
@@ -149,6 +149,59 @@ def check_coordinate_guard(ops, expected):
         dominators = updated
     assert guard_block in dominators[pointer_block]
     assert [b for b, body in blocks.items() if any(op == 239 for op, _ in body)] == [pointer_block]
+
+
+class WideAtomics(unittest.TestCase):
+    DECL = ('struct spvDescriptorSetBuffer0\n{\n'
+            ' texture2d<uint, access::read_write> cp_i_tcb_4A_rg32ui [[id(0)]];\n};\n')
+    GUARD = (' if (all(uint2(_29) < uint2(spvDescriptorSet0.cp_i_tcb_4A_rg32ui.get_width(), '
+             'spvDescriptorSet0.cp_i_tcb_4A_rg32ui.get_height())))\n {\n')
+    LOW = (' uint _40 = spvDescriptorSet0.cp_i_tcb_4A_rg32ui.atomic_fetch_max(uint2(_29), uint(_12)).x;\n')
+    HIGH = (' uint _41 = spvDescriptorSet0.cp_i_tcb_4A_rg32ui.atomic_fetch_max(uint2(_29), as_type<uint>(f(_13, 2))).x;\n')
+
+    def wide(self, body):
+        return atomic.wide_atomics(self.DECL + self.GUARD + body + ' }\n')
+
+    def test_adjacent_low_high_pair_becomes_one_ulong_atomic(self):
+        source = self.wide(self.LOW + self.HIGH)
+        self.assertIn('texture2d<ulong, access::read_write> cp_i_tcb_4A_rg32ui', source)
+        self.assertEqual(source.count('.atomic_max('), 1)
+        self.assertNotIn('atomic_fetch_max', source)
+        self.assertIn('uint2(uint(_12), as_type<uint>(f(_13, 2)))', source)
+        self.assertIn('.get_width()', source)
+        self.assertIn('.get_height()', source)
+
+    def test_min_pair_is_preserved_as_min(self):
+        body = self.LOW.replace('fetch_max', 'fetch_min') + self.HIGH.replace('fetch_max', 'fetch_min')
+        source = self.wide(body)
+        self.assertEqual(source.count('.atomic_min('), 1)
+        self.assertNotIn('atomic_fetch_min', source)
+
+    def test_2d_array_and_3d_declarations_are_rewritten(self):
+        for texture_type in ('texture2d_array', 'texture3d'):
+            with self.subTest(texture_type=texture_type):
+                declaration = self.DECL.replace('texture2d<uint', texture_type + '<uint')
+                source = atomic.wide_atomics(declaration + self.GUARD + self.LOW + self.HIGH + ' }\n')
+                self.assertIn(texture_type + '<ulong, access::read_write>', source)
+                self.assertEqual(source.count('.atomic_max('), 1)
+
+    def test_lone_or_mismatched_pair_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'not the translator low/high pair'):
+            self.wide(self.LOW)
+        mismatch = self.HIGH.replace('uint2(_29)', 'uint2(_30)')
+        with self.assertRaisesRegex(ValueError, 'different texels'):
+            self.wide(self.LOW + mismatch)
+        different_op = self.HIGH.replace('fetch_max', 'fetch_min')
+        with self.assertRaisesRegex(ValueError, 'not the translator low/high pair'):
+            self.wide(self.LOW + different_op)
+
+    def test_other_image_access_is_rejected(self):
+        for access in ('read(uint2(_29))', 'write(uint2(_29), uint4(0))', 'sample(s, float2(0))'):
+            with self.subTest(access=access), self.assertRaisesRegex(ValueError, 'accesses of a 64-bit atomic image'):
+                self.wide(self.LOW + self.HIGH + f' auto x = spvDescriptorSet0.cp_i_tcb_4A_rg32ui.{access};\n')
+
+    def test_check_msl_runs_wide_rewriter(self):
+        self.assertIn('texture2d<ulong', atomic.check_msl(self.DECL + self.GUARD + self.LOW + self.HIGH + ' }\n'))
 
 
 class Portable(unittest.TestCase):
@@ -417,13 +470,16 @@ class Compiler(unittest.TestCase):
             code.write_bytes(synthetic_shader(0, 0, size=2, atomic_op=2, dim=4, discard=True))
             jp = work / 'jobs.json'
             jp.write_text(json.dumps([dict(key=key, stage='cs', code=str(code),
-                img={'0': dict(type='2darray', fmt='R32Uint')}, local=[1, 1, 1], debug=True)]))
+                img={'0': dict(type='2darray', fmt='RG32Uint')}, local=[1, 1, 1], debug=True)]))
             result = subprocess.run([os.environ['DMSH_TEST_XLATE'], str(jp), str(work)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             spv = work / (key + '.spv')
-            subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', str(spv)], check=True)
+            subprocess.run(['spirv-val', '--target-env', 'spv1.3', str(spv)], check=True)
             msl = work / (key + '.metal')
-            cross(spv, msl)
+            source = cross(spv, msl)
+            self.assertIn('texture2d_array<ulong, access::read_write>', source)
+            self.assertEqual(source.count('.atomic_max('), 1)
+            self.assertNotIn('atomic_fetch_max', source)
             self.compile_metal(msl, work, key)
 
     def test_real_translation_and_cross(self):

@@ -32,6 +32,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -46,8 +48,17 @@ import dev.nxnative.android.BuildConfig;
 public final class Kits {
     private Kits() {}
 
-    /** The kits' release: fixed links on github.com, no API call (the releases API allows 60 calls an hour per address without a token) */
-    static final String BASE = "https://github.com/igawa6/peanuts-native/releases/download/kits/";
+    /** The kits channel for this app version; keep in step with peanuts/scripts/kits.py release_tag(). */
+    static String releaseTag(String version) {
+        Matcher m = Pattern.compile("^(\\d{1,6})\\.(\\d{1,6})(?!\\d)").matcher(version == null ? "" : version);
+        if (!m.find()) return "kits";
+        try {
+            int major = Integer.parseInt(m.group(1)), minor = Integer.parseInt(m.group(2));
+            return major == 0 && minor <= 1 ? "kits" : "kits-" + major + "." + minor;
+        } catch (NumberFormatException e) { return "kits"; }
+    }
+    static String releaseBase(String version) { return "https://github.com/igawa6/peanuts-native/releases/download/" + releaseTag(version) + "/"; }
+    public static String releasePage() { return "https://github.com/igawa6/peanuts-native/releases/tag/" + releaseTag(BuildConfig.VERSION_NAME); }
     /** Where a download may come from: github.com redirects release assets to its object storage */
     static final List<String> HOSTS = Arrays.asList("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com");
     static final String BAKED = "kits/manifest.tsv", FETCHED = "manifest.tsv";
@@ -487,7 +498,7 @@ public final class Kits {
 
     /** A file of the kits release of this many bytes; its checksum is the caller's to check (ModKits.take) */
     static byte[] fetch(String name, int size) throws IOException {
-        HttpsURLConnection conn = open(BASE + name, CONNECT_MS, READ_MS, false);
+        HttpsURLConnection conn = open(releaseBase(BuildConfig.VERSION_NAME) + name, CONNECT_MS, READ_MS, false);
         try (InputStream in = conn.getInputStream()) {
             byte[] b = readAll(in, size);
             if (b == null) throw new IOException(name + " is larger than its list says");
@@ -496,7 +507,7 @@ public final class Kits {
     }
 
     private static byte[] get(String name, int max) throws IOException {
-        HttpsURLConnection conn = open(BASE + name + "?t=" + System.currentTimeMillis(), MANIFEST_MS, MANIFEST_MS, true);   // its own cache key each time: never an old copy from a cache on the way
+        HttpsURLConnection conn = open(releaseBase(BuildConfig.VERSION_NAME) + name + "?t=" + System.currentTimeMillis(), MANIFEST_MS, MANIFEST_MS, true);   // its own cache key each time: never an old copy from a cache on the way
         try (InputStream in = conn.getInputStream()) {
             byte[] b = readAll(in, max);
             if (b == null) throw new IOException(name + " is larger than " + max + " bytes");
@@ -524,7 +535,7 @@ public final class Kits {
     private static void download(Context c, Kit k, Progress p) throws IOException {
         if (!allowed(c)) throw new IOException("downloads of build kits are not allowed");
         File part = partOf(dir(c), k.sha256);   // its own: a build and the kits-ahead job may download the same kit at once
-        HttpsURLConnection conn = open(BASE + k.file, CONNECT_MS, READ_MS, false);
+        HttpsURLConnection conn = open(releaseBase(BuildConfig.VERSION_NAME) + k.file, CONNECT_MS, READ_MS, false);
         try (InputStream in = conn.getInputStream(); OutputStream out = new FileOutputStream(part)) {
             String sha = copy(in, out, k.size, p);
             if (!sha.equals(k.sha256)) throw new Mismatch(k.file + " has SHA-256 " + sha + ", the manifest says " + k.sha256);

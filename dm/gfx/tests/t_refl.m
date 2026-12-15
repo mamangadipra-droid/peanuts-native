@@ -39,7 +39,7 @@ int main(void) { @autoreleasepool {
     {   // A wide image atomic is distinct from the existing 32-bit atomic binding: the host needs RG32Uint and Apple GPU family 9.
         NSDictionary *j = @{ @"route": @"B", @"bindings": @[
             @{@"kind": @"img", @"reg": @2, @"arg_id": @0, @"msl_name": @"cp_i_cb2_4C_rg32ui",
-              @"msl_type": @"texture2d<ulong, access::read_write>", @"atomic": @2} ]};
+              @"msl_type": @"texture2d<ulong, access::read_write>", @"atomic": @YES} ]};
         check("U64 atomic image: conversion succeeds", 0, nvn_refl_from_json(j, &r, err, sizeof err));
         check("U64 atomic image: IMG kind", NVN_RB_IMG, r.b[0].kind);
         check("U64 atomic image: unsigned dummy format", NVN_DPF_UINT, r.b[0].dpf);

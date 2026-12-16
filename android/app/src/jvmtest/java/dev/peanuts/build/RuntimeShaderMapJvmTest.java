@@ -40,10 +40,10 @@ public final class RuntimeShaderMapJvmTest {
     }
 
     public static void main(String[] args) throws Exception {
-        String marked = "# NOT RELEASE-READY\\nshader_note\\tRuntime GLSLC expected; experimental capture\\n";
-        String unmarked = "# NOT RELEASE-READY\\nname\\tL.A. Noire\\n";
-        String staticMap = "vs.bin\\t0\\tvertex\\t0123456789abcdef\\t/final/main.nso#VS@0x100\\n";
-        String runtimeMap = "vs.bin\\t0\\tvertex\\t0123456789abcdef\\t/glslc_capture/0123456789abcdef.glsl\\n";
+        String marked = "# NOT RELEASE-READY\nshader_note\tRuntime GLSLC expected; experimental capture\n";
+        String unmarked = "# NOT RELEASE-READY\nname\tL.A. Noire\n";
+        String staticMap = "vs.bin\t0\tvertex\t0123456789abcdef\t/final/main.nso#VS@0x100\n";
+        String runtimeMap = "vs.bin\t0\tvertex\t0123456789abcdef\t/glslc_capture/0123456789abcdef.glsl\n";
 
         byte[] mixed = tools(LA_NOIRE, marked, staticMap);
         check(provisional(mixed, LA_NOIRE), "explicit L.A. Noire runtime marker must survive a present static shader map");

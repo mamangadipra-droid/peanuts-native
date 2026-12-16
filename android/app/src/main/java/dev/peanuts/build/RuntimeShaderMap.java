@@ -92,17 +92,25 @@ public final class RuntimeShaderMap {
     }
 
     static boolean compilesAtRunTime(InputStream tools, String titleId) throws IOException {
-        // The experimental L.A. Noire profile deliberately ships without shader_map.tsv.
-        // Its explicit game.tsv marker is the only permitted provisional runtime signal.
         ByteArrayOutputStream copy = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         for (int n; (n = tools.read(buffer)) != -1; ) copy.write(buffer, 0, n);
         byte[] archive = copy.toByteArray();
-        if (!runtimeKeys(new ByteArrayInputStream(archive), titleId).isEmpty()) return true;
+        Set<Long> keys = runtimeKeysIfPresent(new ByteArrayInputStream(archive), titleId);
+        if (keys != null) return !keys.isEmpty();
         return provisionalRuntimeExpected(new ByteArrayInputStream(archive), titleId);
     }
 
     private static Set<Long> runtimeKeys(InputStream tools, String titleId) throws IOException {
+        Set<Long> keys = runtimeKeysIfPresent(tools, titleId);
+        if (keys == null) {
+            throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\n" + titleId);
+        }
+        return keys;
+    }
+
+    /** Returns null only when this title's map entry is absent; malformed present maps still fail closed. */
+    private static Set<Long> runtimeKeysIfPresent(InputStream tools, String titleId) throws IOException {
         Set<Long> keys = new HashSet<>();
         String name = "dm/games/" + titleId + "/shader_map.tsv";
         try (ZipInputStream zip = new ZipInputStream(tools)) {
@@ -111,7 +119,7 @@ public final class RuntimeShaderMap {
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
                 for (String line; (line = r.readLine()) != null; ) {
                     if (line.startsWith("#")) continue;
-                    String[] cols = line.split("\t");
+                    String[] cols = line.split("\\t");
                     if (cols.length >= 5 && cols[4].startsWith("/glslc_capture/")) {
                         try { keys.add(Long.parseUnsignedLong(cols[3], 16)); }
                         catch (NumberFormatException ex) { throw new IOException("The app's list for this game is damaged. Install the app again, then tap Retry.\nInvalid run-time shader key in " + name, ex); }
@@ -120,7 +128,7 @@ public final class RuntimeShaderMap {
                 return keys;
             }
         }
-        throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\n" + titleId);
+        return null;
     }
 
     /**

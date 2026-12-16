@@ -7,6 +7,7 @@
 #include "../hle_codec.c"
 #include <assert.h>
 #include <sys/wait.h>   // PEANUTS
+#include <sys/stat.h>   // stat
 #include <unistd.h>     // PEANUTS
 
 static int checks, fails;

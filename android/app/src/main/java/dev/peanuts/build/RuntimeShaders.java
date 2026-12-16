@@ -77,16 +77,20 @@ final class RuntimeShaders {
     }
 
     /**
-     * Allows the experimental L.A. Noire capture only when the prepared job is the
-     * base v0 dump and every rewritten code-module key matches the v0 identity row.
+     * Allows the experimental L.A. Noire capture only when the prepared pack records
+     * the base v0 module Build IDs and points at its existing RomFS. The .android.key
+     * files are rewriter cache hashes, NOT NSO Build IDs.
      */
     static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
-        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || jobFile == null || !jobFile.isFile()) return false;
+        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || dump == null || !dump.isDirectory()
+                || jobFile == null || !jobFile.isFile()) return false;
         try {
             JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
             if (job.optLong("version", -1) != 0) return false;
             File pack = new File(job.optString("pack", ""));
-            if (!pack.isDirectory()) return false;
+            File manifest = new File(pack, "pack.tsv");
+            if (!pack.isDirectory() || !manifest.isFile()) return false;
+
             JSONObject expected = new JSONObject();
             String gameName = "dm/games/" + titleId + "/game.tsv";
             try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(Kits.tables(c, titleId))) {
@@ -94,7 +98,7 @@ final class RuntimeShaders {
                     if (!gameName.equals(e.getName())) continue;
                     java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(zip, StandardCharsets.UTF_8));
                     for (String line; (line = reader.readLine()) != null; ) {
-                        if (!line.startsWith("build\t")) continue;
+                        if (!line.startsWith("build\\t")) continue;
                         String[] fields = line.split("\\t");
                         if (fields.length < 4 || !"v0".equals(fields[1])) continue;
                         for (int i = 3; i < fields.length; i++) {
@@ -105,17 +109,33 @@ final class RuntimeShaders {
                     break;
                 }
             }
+
+            String packTitle = "", packVersion = "", romfsPath = "";
+            JSONObject actual = new JSONObject();
+            for (String line : Files.readAllLines(manifest.toPath(), StandardCharsets.UTF_8)) {
+                String[] fields = line.split("\\t", 2);
+                if (fields.length != 2) continue;
+                if ("title_id".equals(fields[0])) packTitle = fields[1];
+                else if ("version".equals(fields[0])) packVersion = fields[1];
+                else if ("romfs".equals(fields[0])) romfsPath = fields[1];
+                else if ("build".equals(fields[0])) {
+                    String[] pair = fields[1].split("=", 2);
+                    if (pair.length == 2) actual.put(pair[0], pair[1]);
+                }
+            }
+            if (!titleId.equalsIgnoreCase(packTitle) || !"0".equals(packVersion) || romfsPath.isEmpty()) return false;
+            File root = dump.getCanonicalFile();
+            File romfs = new File(root, romfsPath).getCanonicalFile();
+            if (!romfs.isDirectory() || !romfs.toPath().startsWith(root.toPath())) return false;
+
             JSONArray modules = job.optJSONArray("code_modules");
             if (modules == null || modules.length() != 5) return false;
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (int i = 0; i < modules.length(); i++) {
                 String module = modules.optString(i);
                 String id = expected.optString(module, "");
-                File key = new File(pack, module + ".android.key");
-                if (id.isEmpty() || !key.isFile()) return false;
-                String actual = new String(Files.readAllBytes(key.toPath()), StandardCharsets.US_ASCII).trim();
-                if (!actual.startsWith(id.substring(0, 32))) return false;
-                seen.add(module);
+                if (id.length() != 32 || !id.matches("[0-9a-fA-F]{32}")
+                        || !id.equalsIgnoreCase(actual.optString(module, "")) || !seen.add(module)) return false;
             }
             for (String module : new String[] {"main", "sdk", "subsdk0", "subsdk1", "subsdk2"})
                 if (!seen.contains(module)) return false;

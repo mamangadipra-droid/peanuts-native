@@ -26,5 +26,14 @@ class VulkanProfileGuardTests(unittest.TestCase):
         self.assertIn("shader survey/split workflow", message)
 
 
+    def test_capture_guard_uses_pack_build_ids_not_rewriter_cache_keys(self):
+        source = (Path(__file__).resolve().parents[3] / "android/app/src/main/java/dev/peanuts/build/RuntimeShaders.java").read_text()
+        guard = source.split("static boolean profileMatchesDump", 1)[1].split("static boolean compilesAtRunTime", 1)[0]
+        self.assertIn('new File(pack, "pack.tsv")', guard)
+        self.assertIn('"build".equals(fields[0])', guard)
+        self.assertIn('"romfs".equals(fields[0])', guard)
+        self.assertNotIn('".android.key"', guard)
+
+
 if __name__ == "__main__":
     unittest.main()

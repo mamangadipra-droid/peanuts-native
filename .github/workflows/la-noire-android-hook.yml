@@ -16,6 +16,8 @@ on:
       - "dm/games/0100830004FB6000/**"
       - "android/app/build.gradle"
       - "android/host/CMakeLists.txt"
+      - "android/app/src/main/java/dev/peanuts/build/RuntimeShaderMap.java"
+      - "peanuts/tests/test_runtime_shader_map.py"
       - ".github/workflows/la-noire-android-hook.yml"
   pull_request:
     paths:
@@ -55,6 +57,8 @@ jobs:
           cmake -S dm/peanuts/import -B "$RUNNER_TEMP/nximport-build" -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/nximport-build" --target direct_test
           ctest --test-dir "$RUNNER_TEMP/nximport-build" --output-on-failure -R '^direct_test$'
+      - name: Run runtime shader map Java regression tests
+        run: python peanuts/tests/test_runtime_shader_map.py
       - name: Run L.A. Noire VFP source regression tests
         run: DM_GAME=0100830004FB6000 python -m unittest -v dm/tools/tests/test_la_noire_vfp.py dm/tools/tests/test_la_noire_wad.py
       - name: Run GLSLC and L.A. Noire source regression tests

@@ -98,8 +98,36 @@ void *guest_sym(const char *name) {
     return plain_sym(name);   // PEANUTS
 }
 
+
+/* Regression: a successful decoder callback may accept a NULL input pointer.
+ * The optional dump path must not pass that pointer to fwrite. */
+static void test_null_opus_dump_input(void) {
+    pid_t pid = fork();
+    if (pid < 0) { CHECK(0, "fork for NULL Opus dump test"); return; }
+    if (!pid) {
+        char path[128];
+        snprintf(path, sizeof path, "/tmp/opus-null-dump-%ld", (long)getpid());
+        unlink(path);
+        if (setenv("DM_OPUS_DUMP", path, 1)) _exit(10);
+        static uint8_t decoder[0x40], work[0x200];
+        int16_t pcm[960 * 2];
+        size_t used = 0;
+        int samples = 0;
+        if (h_codec_HwOpusInit(decoder, 48000, 2, work, sizeof work, 0)) _exit(11);
+        if (h_codec_HwOpusDecode(decoder, &used, &samples, pcm, sizeof pcm, NULL, 16)) _exit(12);
+        struct stat st;
+        int ok = !stat(path, &st) && st.st_size == 0;
+        unlink(path);
+        _exit(ok ? 0 : 13);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0,
+          "NULL input with successful decode skips optional Opus packet dump");
+}
+
 int main(void) {
-    plain_case("sdk"); plain_case("main");   // PEANUTS: first, before this process's popus_on decides
+    plain_case("sdk"); plain_case("main"); test_null_opus_dump_input();   // PEANUTS: first, before this process's popus_on decides
     // The older interface (Ocarina of Time imports only it): Reset and Finalize reach the software state
     static uint8_t game_dec[0x40], work[0x200];
     size_t ws = h_codec_HwOpusWorkSize(48000, 2, 0);

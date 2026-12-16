@@ -4,9 +4,9 @@ Date: 2026-12-17
 
 ## Scope and immutable references
 
-This is a read-only comparison. No production source, PR27, PR20, or `main` was modified.
+Read-only source comparison. No production source, PR27, PR20, or `main` was modified.
 
-- Community PR: `integration/community-0.2.0`, head `a203797e5da2e0611588de49f4009a1671c871a0`
+- Community PR branch: `integration/community-0.2.0`, audited head `a203797e5da2e0611588de49f4009a1671c871a0`
 - Upstream target: `igawa6/peanuts-native` commit `b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2`
 - PR27 remains Draft and unmerged.
 
@@ -23,13 +23,13 @@ This is a read-only comparison. No production source, PR27, PR20, or `main` was 
 1. Android `GenericProfile.envLines()` emits `DM_PROFILE_PATH`, `DM_PROFILE_SEED`, `DM_PROFILE_PAIRS`, `DM_PROFILE_PROGRAMS`, and `DM_PROFILE_MANIFEST`.
 2. `ProfileManifest` converts distinct `R` rows from `pso_manifest.tsv` into 64-byte native `prec` records.
 3. Android passes the resulting manifest file path as `DM_PROFILE_MANIFEST`.
-4. Native Vulkan `vka_pso.c` reads that path in its shader-part preparation setup and appends the manifest records to the preparation list.
+4. Native Vulkan `vka_pso.c` reads that path and appends the 64-byte manifest records to the shader-part preparation list.
 
-PR27 already has the `DM_PROFILE_MANIFEST` producer and consumer. Its `ProfileManifest.java` blob is byte-for-byte identical to upstream. The manifest path is therefore not missing from PR27.
+PR27 already has the manifest producer and consumer. The Java `ProfileManifest.java` blob is byte-for-byte identical to upstream. The manifest path is not missing.
 
-## Confirmed incompatibility candidate: learned program file format
+## Confirmed native format mismatch: DM_PROFILE_PROGRAMS
 
-PR27 native code reads `DM_PROFILE_PROGRAMS` as a flat array:
+PR27 reads `DM_PROFILE_PROGRAMS` as a flat array of 64-byte `prec` records:
 
 ```c
 size_t qn = 0;
@@ -39,36 +39,46 @@ size_t nq = qn / sizeof(prec);
 memcpy(g_pairs + g_npairs, qd, nq * sizeof(prec));
 ```
 
-Upstream v0.2.2.1 instead uses `plearn_parse(qd, qn, ...)` to decode both:
-- `PNTPGRP3`: 16-byte header plus 144-byte records;
-- legacy 64-byte records.
+Upstream v0.2.2.1 explicitly documents `DM_PROFILE_PROGRAMS` as `vk_programs.bin`, accepting:
+- `PNTPGRP3`: 16-byte header plus 144-byte `lrec` records;
+- legacy flat 64-byte `prec` records.
 
-Upstream `GenericProfile` also selects a kit-provided program list in a path where PR27 currently selects only the kept-kit file or APK asset. The exact source selection and cache invalidation semantics must be reconciled with the newer Kits contract.
+Upstream uses `plearn_parse(qd, qn, ...)` for the profile's `DM_PROFILE_PROGRAMS` list. The same parser is also used for the native learned-programs sidecar (`<prewarm list>.programs2`). Those are related but distinct inputs; do not conflate the profile asset with the learned sidecar.
 
-**Impact:** A v0.2.2.1 kit/program asset in `PNTPGRP3` form is not safely consumable by PR27's fixed-width 64-byte interpretation. The byte count can be divided into the wrong number of records and the header can be treated as record data. This is a source-level format incompatibility; a runtime failure or visible game symptom has not been demonstrated here.
+**Impact:** A profile/kit `DM_PROFILE_PROGRAMS` asset encoded as `PNTPGRP3` is not interpreted according to its format by PR27. PR27 divides the complete byte length by 64 and copies from byte zero, so the 16-byte header and 144-byte records are misinterpreted as 64-byte records. This is a source-level format incompatibility. A runtime crash or user-visible symptom has not been demonstrated.
 
-## Additional native deltas requiring a coordinated port
+The upstream parser checks the magic, header length, record size, and record alignment before accepting PNTPGRP3; otherwise it falls back to legacy 64-byte records. The parser also converts legacy records into the newer internal `lrec` representation. Porting only the parser declaration is insufficient: all accesses and hashes must consistently use the `lrec.p` member and preserve the texture metadata semantics for PNTPGRP3.
 
-Upstream `vka_pso.c` also:
-- parses learned program records with `plearn_parse` and handles legacy records;
-- validates/normalizes the parsed record representation;
-- changes pipeline-list hashing and record access through the newer `.p` member;
-- handles manifest records as the same 64-byte native `prec` payload;
-- adds pipeline preparation behavior and cache/stamp handling beyond the PR27 implementation.
+## Android producer / kit selection delta
 
-Do not transplant only the Java producer or only the C parser. These changes form one serialization and cache-identity contract.
+The upstream `GenericProfile.java` is longer and adds kit-aware paths for games supplied by a remote build kit, including extraction of kit play files and selection of kept or cached kit program data. PR27's `GenericProfile.java` has no equivalent `kitPlay()` path. This must be reviewed alongside the upstream `Kits.java` manifest, pinning, overlay, and retained-kit rules.
 
-## Required regression matrix before enabling the new kit path
+The manifest Java class itself is identical, but that does not establish parity of its inputs: upstream remote-kit flow can derive manifest records from the cached kit, while the APK's tools archive path is used for bundled assets. Cache reuse, kit changes, and stale destination handling require dedicated JVM tests.
 
-1. JVM tests for `ProfileManifest` and `GenericProfile`: bundled APK assets, remote kit, missing kit, stale cached manifest, APK update with unchanged version code, and title with no manifest.
-2. Native parser fixtures: valid `PNTPGRP3` with zero/multiple records; valid legacy 64-byte records; truncated header; truncated record; invalid stage count; empty file.
-3. Cross-language golden fixture: Java/kit-produced bytes must parse into the exact expected native records.
-4. Cache identity: the same logical list yields deterministic stamp/hash; changed program data invalidates the prepared-list stamp; unchanged shader parts remain reusable only under the upstream cache rules.
-5. Build/runtime: exact candidate SHA Android build, native tests, CI, then device launch with logs proving the expected program and manifest counts.
+## Other native pipeline-cache changes coupled to the format
+
+Upstream `vka_pso.c` additionally changes learned-program storage and cache identity:
+- introduces `lrec` (144 bytes) containing a `prec` plus texture-use/texture-stage metadata;
+- adds the `PNTPGRP3` header and parser, while retaining legacy 64-byte support;
+- hashes learned records with `lrec_hash`, including texture metadata when present;
+- changes the learned-program sidecar and cache/stamp accounting, including a delta/fold path and a `learn_main` stamp field;
+- changes list membership/hash calculations and record access to the nested `.p` field.
+
+These are not safe as isolated textual substitutions. The parser, in-memory representation, learned-file writer/reader, list identity, and cache stamp must be treated as one migration.
+
+## Required regression matrix before enabling upstream kit/program data
+
+1. Native parser fixtures for PNTPGRP3: valid zero/multiple records, wrong record size, truncated header, truncated record, trailing bytes, and invalid stage count; plus valid legacy records and empty/missing file.
+2. Cross-language golden fixture: bytes produced/packaged by the Java/kit path must parse into exact expected native records.
+3. Legacy compatibility: existing 64-byte `DM_PROFILE_PROGRAMS` and old `.programs2` data remain readable and are upgraded/written safely where applicable.
+4. Texture metadata: PNTPGRP3 texture-use/stage values survive parse, hash, deduplication, save, reload, and preparation.
+5. Cache identity: changed program data invalidates the list stamp; unchanged shader parts remain reusable only under upstream's validated cache rules.
+6. JVM tests for GenericProfile/Kits: bundled APK assets, remote kit, kit-added title, missing kit, pinned/kept kit, damaged kit, stale manifest cache, APK update with reused version code, and no-manifest title.
+7. Exact candidate SHA Android build, native tests, required CI, and device launch with logs proving the selected kit/program source and preparation counts.
 
 ## Decision
 
-**Do not enable the upstream v0.2.2.1 kit/program format on PR27 yet.** The native `DM_PROFILE_PROGRAMS` consumer is demonstrably behind the upstream serialization contract. First port the parser and its tests together with the Android source-selection/cache semantics; then reconcile the wider native pipeline-cache changes. Keep PR27 Draft and do not merge until all required checks pass.
+**Do not feed PNTPGRP3 program assets to PR27's current native consumer.** The format mismatch in `DM_PROFILE_PROGRAMS` is demonstrated directly by the source. Port the native parser and its associated `lrec`/cache semantics with fixtures, then reconcile Android kit selection and cache behavior. Keep PR27 Draft and do not merge until exact-candidate CI and runtime checks pass.
 
 ## Evidence links
 
@@ -76,5 +86,5 @@ Do not transplant only the Java producer or only the C parser. These changes for
 - [Upstream v0.2.2.1 native vka_pso.c](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/dm/gfx/vk_android/vka_pso.c)
 - [PR27 GenericProfile.java](https://github.com/mamangadipra-droid/peanuts-native/blob/integration/community-0.2.0/android/app/src/main/java/dev/peanuts/build/GenericProfile.java)
 - [Upstream GenericProfile.java](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/android/app/src/main/java/dev/peanuts/build/GenericProfile.java)
-- [Identical ProfileManifest.java blob on PR27](https://github.com/mamangadipra-droid/peanuts-native/blob/integration/community-0.2.0/android/app/src/main/java/dev/peanuts/build/ProfileManifest.java)
+- [Upstream Kits.java](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/android/app/src/main/java/dev/peanuts/build/Kits.java)
 - [Upstream profile-manifest tests](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/peanuts/tests/test_profile_manifest.py)

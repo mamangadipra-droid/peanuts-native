@@ -49,10 +49,9 @@ public final class RuntimeShaderMap {
         if (!PROVISIONAL_TITLE.equalsIgnoreCase(titleId)) return false;
         String gameName = "dm/games/" + titleId + "/game.tsv";
         String mapName = "dm/games/" + titleId + "/shader_map.tsv";
-        boolean marker = false, runtime = false, gameFound = false, mapFound = false;
+        boolean marker = false, runtime = false, gameFound = false;
         try (ZipInputStream zip = new ZipInputStream(tools)) {
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                if (mapName.equals(e.getName())) mapFound = true;
                 if (!gameName.equals(e.getName())) continue;
                 gameFound = true;
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
@@ -63,7 +62,9 @@ public final class RuntimeShaderMap {
                 }
             }
         }
-        return gameFound && !mapFound && marker && runtime;
+        // A checked-in static map may describe only file-backed shaders. The explicit experimental
+        // marker must still enable capture of additional run-time GLSLC outputs for this title.
+        return gameFound && marker && runtime;
     }
 
     /** The actual captured GLSLC keys written by shader_split.py into a full-scan candidate map. */
@@ -97,8 +98,9 @@ public final class RuntimeShaderMap {
         for (int n; (n = tools.read(buffer)) != -1; ) copy.write(buffer, 0, n);
         byte[] archive = copy.toByteArray();
         Set<Long> keys = runtimeKeysIfPresent(new ByteArrayInputStream(archive), titleId);
-        if (keys != null) return !keys.isEmpty();
+        if (keys != null && !keys.isEmpty()) return true;
         if (provisionalRuntimeExpected(new ByteArrayInputStream(archive), titleId)) return true;
+        if (keys != null) return false;
         throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\n" + titleId);
     }
 

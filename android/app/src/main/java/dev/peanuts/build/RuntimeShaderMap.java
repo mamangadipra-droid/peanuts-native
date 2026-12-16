@@ -48,7 +48,6 @@ public final class RuntimeShaderMap {
     public static boolean provisionalRuntimeExpected(InputStream tools, String titleId) throws IOException {
         if (!PROVISIONAL_TITLE.equalsIgnoreCase(titleId)) return false;
         String gameName = "dm/games/" + titleId + "/game.tsv";
-        String mapName = "dm/games/" + titleId + "/shader_map.tsv";
         boolean marker = false, runtime = false, gameFound = false;
         try (ZipInputStream zip = new ZipInputStream(tools)) {
             for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {

@@ -87,6 +87,25 @@ public final class RuntimeShaderMapTest {
         # The same marker is not a general fallback for any other title.
         self.assertEqual(self.detect(entries, '0100000000000001').startswith('error: '), True)
 
+    def test_provisional_fallback_does_not_hide_present_map(self):
+        title = '0100830004FB6000'
+        game = (REPO / f'dm/games/{title}/game.tsv').read_text()
+        entries = {
+            f'dm/games/{title}/game.tsv': game,
+            f'dm/games/{title}/shader_map.tsv': '# present but contains no runtime rows\n',
+        }
+        self.assertEqual(self.detect(entries, title), 'false')
+
+    def test_provisional_fallback_does_not_hide_malformed_map(self):
+        title = '0100830004FB6000'
+        game = (REPO / f'dm/games/{title}/game.tsv').read_text()
+        entries = {
+            f'dm/games/{title}/game.tsv': game,
+            f'dm/games/{title}/shader_map.tsv':
+                'vs_runtime.bin\t0\tvertex\tnot-a-key\t/glslc_capture/a.glslc\n',
+        }
+        self.assertTrue(self.detect(entries, title).startswith('error: '))
+
     def test_shipped_profiles(self):
         titles = {'010055D009F78000': 'true', '01008CF01BAAC000': 'false', '0100152000022000': 'false'}
         entries = {f'dm/games/{title}/shader_map.tsv': (REPO / f'dm/games/{title}/shader_map.tsv').read_text()

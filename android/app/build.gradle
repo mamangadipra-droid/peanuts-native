@@ -797,8 +797,15 @@ if (nxGenericHost) {
                 // (dm/games/<id>/vk_programs.bin: 64-byte records, a run's learned programs) is one, as it is
                 def progs = new File(repo, "dm/games/$g/vk_programs.bin")
                 if (progs.isFile()) {
-                    if (progs.length() % 64 != 0) throw new GradleException("dm/games/$g/vk_programs.bin is not a list of 64-byte records")
-                    new File(o, "${g}.programs").bytes = progs.bytes
+                    byte[] programBytes = progs.bytes
+                    // The native reader on this branch consumes legacy 64-byte prec records only.
+                    // PNTPGRP3 is a different 16-byte-header / 144-byte lrec format; accepting
+                    // its 448-byte three-record fixture via % 64 would silently misparse it.
+                    boolean hasPntpgrp3 = programBytes.length >= 8 &&
+                        new String(programBytes, 0, 8, 'US-ASCII') == 'PNTPGRP3'
+                    if (hasPntpgrp3) throw new GradleException("dm/games/$g/vk_programs.bin uses PNTPGRP3, but this native build only supports legacy 64-byte records; refusing to package an incompatible format")
+                    if (programBytes.length % 64 != 0) throw new GradleException("dm/games/$g/vk_programs.bin is not a list of legacy 64-byte records")
+                    new File(o, "${g}.programs").bytes = programBytes
                 }
             }
         }

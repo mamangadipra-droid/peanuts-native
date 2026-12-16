@@ -47,7 +47,9 @@ Upstream uses `plearn_parse(qd, qn, ...)` for the profile's `DM_PROFILE_PROGRAMS
 
 **Impact:** A profile/kit `DM_PROFILE_PROGRAMS` asset encoded as `PNTPGRP3` is not interpreted according to its format by PR27. PR27 divides the complete byte length by 64 and copies from byte zero, so the 16-byte header and 144-byte records are misinterpreted as 64-byte records. This is a source-level format incompatibility. A runtime crash or user-visible symptom has not been demonstrated.
 
-The upstream parser checks the magic, header length, record size, and record alignment before accepting PNTPGRP3; otherwise it falls back to legacy 64-byte records. The parser also converts legacy records into the newer internal `lrec` representation. Porting only the parser declaration is insufficient: all accesses and hashes must consistently use the `lrec.p` member and preserve the texture metadata semantics for PNTPGRP3.
+The upstream parser checks the magic, header length, record size, and record alignment before accepting PNTPGRP3; malformed data carrying the PNTPGRP3 magic is rejected rather than reinterpreted as legacy. Legacy 64-byte records are converted into the newer internal `lrec` representation. Porting only the parser declaration is insufficient: all accesses and hashes must consistently use the `lrec.p` member and preserve texture metadata semantics for PNTPGRP3.
+
+The packaging/build boundary confirms this is not hypothetical format drift: upstream `android/app/build.gradle` accepts either PNTPGRP3 (header + 144-byte records) or legacy 64-byte records for `dm/games/<id>/vk_programs.bin`; PR27's Gradle task accepts only lengths divisible by 64. Thus a valid 144-byte record list can be rejected by PR27's build gate, while a PNTPGRP3 file whose total length happens to be divisible by 64 can pass the old length-only gate and then be misread by its native consumer. The upstream Python test `peanuts/tests/test_pso_learn_format.py` covers both parser semantics and build.gradle format validation.
 
 ## Android producer / kit selection delta
 
@@ -68,7 +70,7 @@ These are not safe as isolated textual substitutions. The parser, in-memory repr
 
 ## Required regression matrix before enabling upstream kit/program data
 
-1. Native parser fixtures for PNTPGRP3: valid zero/multiple records, wrong record size, truncated header, truncated record, trailing bytes, and invalid stage count; plus valid legacy records and empty/missing file.
+1. Port upstream `peanuts/tests/test_pso_learn_format.py` behavior into PR27's test layout: native parser fixtures for PNTPGRP3 zero/multiple records, wrong record size, truncated header/record, trailing bytes, and invalid stage count; valid legacy records; plus build.gradle acceptance/rejection fixtures.
 2. Cross-language golden fixture: bytes produced/packaged by the Java/kit path must parse into exact expected native records.
 3. Legacy compatibility: existing 64-byte `DM_PROFILE_PROGRAMS` and old `.programs2` data remain readable and are upgraded/written safely where applicable.
 4. Texture metadata: PNTPGRP3 texture-use/stage values survive parse, hash, deduplication, save, reload, and preparation.
@@ -78,7 +80,7 @@ These are not safe as isolated textual substitutions. The parser, in-memory repr
 
 ## Decision
 
-**Do not feed PNTPGRP3 program assets to PR27's current native consumer.** The format mismatch in `DM_PROFILE_PROGRAMS` is demonstrated directly by the source. Port the native parser and its associated `lrec`/cache semantics with fixtures, then reconcile Android kit selection and cache behavior. Keep PR27 Draft and do not merge until exact-candidate CI and runtime checks pass.
+**Do not feed PNTPGRP3 program assets to PR27's current build/runtime path.** Both ends are behind: PR27 Gradle validates only 64-byte multiples, and PR27 native code consumes only flat 64-byte records. Port the upstream format validator and parser plus `lrec`/cache semantics with tests, then reconcile Android kit selection and cache behavior. Keep PR27 Draft and do not merge until exact-candidate CI and runtime checks pass.
 
 ## Evidence links
 
@@ -87,4 +89,8 @@ These are not safe as isolated textual substitutions. The parser, in-memory repr
 - [PR27 GenericProfile.java](https://github.com/mamangadipra-droid/peanuts-native/blob/integration/community-0.2.0/android/app/src/main/java/dev/peanuts/build/GenericProfile.java)
 - [Upstream GenericProfile.java](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/android/app/src/main/java/dev/peanuts/build/GenericProfile.java)
 - [Upstream Kits.java](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/android/app/src/main/java/dev/peanuts/build/Kits.java)
+- [PR27 android/app/build.gradle](https://github.com/mamangadipra-droid/peanuts-native/blob/integration/community-0.2.0/android/app/build.gradle)
+- [Upstream android/app/build.gradle](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/android/app/build.gradle)
+- [Upstream PNTPGRP3 parser/build-gate regression test](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/peanuts/tests/test_pso_learn_format.py)
+- [Upstream GenericProfile install/kit regression test](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/peanuts/tests/test_generic_profile_install.py)
 - [Upstream profile-manifest tests](https://github.com/igawa6/peanuts-native/blob/b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2/peanuts/tests/test_profile_manifest.py)

@@ -1,6 +1,8 @@
 package dev.peanuts.build;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -90,7 +92,14 @@ public final class RuntimeShaderMap {
     }
 
     static boolean compilesAtRunTime(InputStream tools, String titleId) throws IOException {
-        return !runtimeKeys(tools, titleId).isEmpty();
+        // The experimental L.A. Noire profile deliberately ships without shader_map.tsv.
+        // Its explicit game.tsv marker is the only permitted provisional runtime signal.
+        ByteArrayOutputStream copy = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n; (n = tools.read(buffer)) != -1; ) copy.write(buffer, 0, n);
+        byte[] archive = copy.toByteArray();
+        if (!runtimeKeys(new ByteArrayInputStream(archive), titleId).isEmpty()) return true;
+        return provisionalRuntimeExpected(new ByteArrayInputStream(archive), titleId);
     }
 
     private static Set<Long> runtimeKeys(InputStream tools, String titleId) throws IOException {

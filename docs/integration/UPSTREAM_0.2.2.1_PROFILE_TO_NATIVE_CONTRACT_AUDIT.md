@@ -68,6 +68,10 @@ Upstream `vka_pso.c` additionally changes learned-program storage and cache iden
 
 These are not safe as isolated textual substitutions. The parser, in-memory representation, learned-file writer/reader, list identity, and cache stamp must be treated as one migration.
 
+## Test inventory delta
+
+Repository directory listings confirm PR27 has `test_profile_manifest.py` and `ProfileManifestJvmTest.java`, but does not have upstream's `test_pso_learn_format.py` or `test_generic_profile_install.py`. The local JVM test directory likewise has `ProfileManifestJvmTest.java` but no `GenericProfileInstall` test. Upstream's PSO format test compiles extracted native functions under ASan/UBSan and checks legacy parsing, PNTPGRP3 parsing (including a 3-record file whose total byte length is divisible by 64), malformed-magic rejection, texture metadata hashing, and build.gradle validation. Upstream's GenericProfile install test exercises asset refresh, kit play files, manifest/program selection, modded profiles, and kit-added titles. These are concrete test coverage gaps in the PR27 branch, not evidence that existing tests fail.
+
 ## Required regression matrix before enabling upstream kit/program data
 
 1. Port upstream `peanuts/tests/test_pso_learn_format.py` behavior into PR27's test layout: native parser fixtures for PNTPGRP3 zero/multiple records, wrong record size, truncated header/record, trailing bytes, and invalid stage count; valid legacy records; plus build.gradle acceptance/rejection fixtures.

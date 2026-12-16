@@ -79,3 +79,18 @@ Report:
 - unresolved blockers and next measurable validation step.
 
 A change is not "done" merely because a patch or audit document exists. It is done only when the behavior is tested and the integration candidate is verified.
+
+## Explicit priority: game preservation and selection comes first
+
+PR #27's first acceptance priority is the complete community game portfolio and its evidence. Engine, Android, build, CI and UI work are essential enablers, but they must not cause game profiles, assets, metadata, supported-title relationships or contributor provenance to be lost.
+
+For every upstream update batch, perform the game workstream before treating the batch as integration-ready:
+
+1. Inventory every community game profile, catalog row, release-title entry, game-specific asset, profile input and test by stable Title ID.
+2. Reconcile that inventory against the upstream checkpoint and classify each title/profile as preserve unchanged, adapt, adopt, defer/experimental, or reject—with evidence and rationale.
+3. Preserve all community-only profiles and their provenance unless a specific incompatibility is demonstrated and documented.
+4. Audit upstream-only games individually. A directory, catalog row, release-list entry or upstream compatibility claim is not by itself proof that the community build supports the game.
+5. Validate parent/child program IDs, build IDs, profile metadata, shader/PSO inputs, Android inclusion and release-catalog generation as one coherent game record.
+6. Require game-specific regression evidence for changed profiles and representative runtime validation before promoting a title's support status.
+
+The game inventory and selection report is a required deliverable for every PR #27 big-update batch. A batch is not ready merely because the engine or APK builds while the game portfolio remains unaccounted for. Experimental titles remain clearly marked experimental and excluded from supported release claims until separately justified by evidence.

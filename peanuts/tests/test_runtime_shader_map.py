@@ -87,14 +87,16 @@ public final class RuntimeShaderMapTest {
         # The same marker is not a general fallback for any other title.
         self.assertEqual(self.detect(entries, '0100000000000001').startswith('error: '), True)
 
-    def test_provisional_fallback_does_not_hide_present_map(self):
+    def test_provisional_fallback_accepts_present_static_map_for_mixed_profile(self):
         title = '0100830004FB6000'
         game = (REPO / f'dm/games/{title}/game.tsv').read_text()
         entries = {
             f'dm/games/{title}/game.tsv': game,
-            f'dm/games/{title}/shader_map.tsv': '# present but contains no runtime rows\n',
+            f'dm/games/{title}/shader_map.tsv':
+                'vs_static.bin\t0\tvertex\t0123456789abcdef\t/final/main.nso#VS@0x100\n',
         }
-        self.assertEqual(self.detect(entries, title), 'false')
+        # The explicit L.A. Noire runtime marker must enable capture even when static shader rows exist.
+        self.assertEqual(self.detect(entries, title), 'true')
 
     def test_provisional_fallback_does_not_hide_malformed_map(self):
         title = '0100830004FB6000'

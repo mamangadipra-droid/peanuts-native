@@ -79,6 +79,14 @@ public final class RuntimeShaderMapTest {
         for bad in ('8:A B', '8:A=1', '8:A;rm'):
             self.assertEqual(self.capture_keys({f'dm/games/{t}/game.tsv': f'capture_keys\t{bad}\n'}, t), 'error: The app\'s list for this game is damaged. Install the app again, then tap Retry.\nInvalid capture_keys in dm/games/' + t + '/game.tsv', bad)
 
+    def test_provisional_la_noire_without_map_is_runtime_expected(self):
+        title = '0100830004FB6000'
+        game = (REPO / f'dm/games/{title}/game.tsv').read_text()
+        entries = {f'dm/games/{title}/game.tsv': game}
+        self.assertEqual(self.detect(entries, title), 'true')
+        # The same marker is not a general fallback for any other title.
+        self.assertEqual(self.detect(entries, '0100000000000001').startswith('error: '), True)
+
     def test_shipped_profiles(self):
         titles = {'010055D009F78000': 'true', '01008CF01BAAC000': 'false', '0100152000022000': 'false'}
         entries = {f'dm/games/{title}/shader_map.tsv': (REPO / f'dm/games/{title}/shader_map.tsv').read_text()

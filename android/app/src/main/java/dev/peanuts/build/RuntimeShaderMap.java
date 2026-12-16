@@ -98,7 +98,8 @@ public final class RuntimeShaderMap {
         byte[] archive = copy.toByteArray();
         Set<Long> keys = runtimeKeysIfPresent(new ByteArrayInputStream(archive), titleId);
         if (keys != null) return !keys.isEmpty();
-        return provisionalRuntimeExpected(new ByteArrayInputStream(archive), titleId);
+        if (provisionalRuntimeExpected(new ByteArrayInputStream(archive), titleId)) return true;
+        throw new IOException("The app's list for this game is missing. Install the app again, then tap Retry.\n" + titleId);
     }
 
     private static Set<Long> runtimeKeys(InputStream tools, String titleId) throws IOException {

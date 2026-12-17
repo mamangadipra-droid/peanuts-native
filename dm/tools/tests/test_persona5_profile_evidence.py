@@ -39,11 +39,11 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         profile = {"mem_used": "0x4000000"}
         self.assertEqual(heap_signals("", profile), {})
         self.assertEqual(
-            heap_signals("SetHeapSize OOM: req 0x86000000 > cap 0x68000000\\n", profile),
+            heap_signals("SetHeapSize OOM: req 0x86000000 > cap 0x68000000\n", profile),
             {},
         )
         self.assertEqual(
-            heap_signals("[mem] alias region mapped up to +4.20 GB\\n", profile),
+            heap_signals("[mem] alias region mapped up to +4.20 GB\n", profile),
             {},
         )
 

@@ -12,6 +12,10 @@ static int hid_usleep(useconds_t usec);
 #undef usleep
 #include "../pad_slots.h"
 
+// hle_bigstack.c can ask whether an address belongs to a guest address space;
+// this controller-only test has no guest mapping, so every address is outside it.
+__attribute__((weak)) int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+
 static int checks, fails, g_mode = 1, g_signals;
 static void *g_signalled;
 static time_t rumble_second = 1;
@@ -33,6 +37,7 @@ void dm_touch_set(const dm_touch *t, int n) { touch_to(t, n); void (*o)(const dm
 void dm_touch_script(const dm_touch *t, int n) { touch_to(t, n); }
 int touch_fill_n(void *out, int max, uint64_t now) { (void)out; (void)max; (void)now; return 0; }
 int gesture_fill(void *out, int n, uint64_t now) { (void)out; (void)n; (void)now; return 0; }
+int touch_history(void *state, int N, int n, void (*read)(void *, int)) { (void)state; (void)N; (void)n; (void)read; return 0; }
 void dm_gfx_shot_at(long frame, const char *path) { (void)frame; (void)path; }
 void hle_bind_system_event(void *g, int autoclear) { (void)g; (void)autoclear; }
 void hle_signal_system_event(void *g) { g_signalled = g; g_signals++; }
@@ -127,7 +132,7 @@ static void t_npads(void) {
     CHECK(buttons_of(0, STYLE_FULLKEY) == DM_BTN_Y && lx_of(0) == 0, "player 1 does not see player 2");
     CHECK(buttons_of(1, STYLE_HANDHELD) == 0, "player 2 is not a handheld controller");
     CHECK(h_hid_Led(&(uint32_t){0}) == 0x1 && h_hid_Led(&(uint32_t){1}) == 0x3 && h_hid_Led(&(uint32_t){7}) == 0x6, "player LED patterns");
-    int32_t info[2]; int8_t arg[8] = {1, 4};
+    int32_t info[2]; int8_t arg[CTRL_ARG_SIZE] = {1, 4};
     CHECK(h_hid_ShowCtrl(info, arg) == RES_OK && info[0] == 2 && info[1] == 0, "the controller applet reports two players, player 1 selected");
     CHECK(applet_opens == 1 && applet_depth == 0 && applet_closes_at_depth0 == 1, "the controller applet opens and closes once around its answer (focus 2, then 1)");
     arg[1] = 1; h_hid_ShowCtrl(info, arg);
@@ -239,7 +244,7 @@ static void t_fill(void) {
     pad_slot_free(&fs, &c);
     CHECK(pad_slot_take(&fs, &d, "Pro Controller") == 2, "another controller passes player 2, kept for the one that went");
     dm_pad_players(pad_slot_mask(&fs));   // a front end that did not fill at once
-    int32_t info[2]; int8_t arg[8] = {2, 2};
+    int32_t info[2]; int8_t arg[CTRL_ARG_SIZE] = {2, 2};
     CHECK(h_hid_ShowCtrl(info, arg) == RES_OK && info[0] == 2 && fill_calls == 2 && pad_slot_of(&fs, &d) == 1, "the controller applet assigns the unused controller first: two players, OK");
     ids((const uint32_t[]){0, NPAD_HANDHELD}, 2);
     CHECK(dm_pad_usable() == 0xff, "a one-player game: nothing to move (further controllers feed player 1)");
@@ -336,6 +341,10 @@ static void t_join(void) {
     CHECK(j.max == 1 && j.player[0] == &odin && !j.player[1], "single mode: one player");
 }
 
+static int vibration_equal(const dm_vibration *a, const dm_vibration *b) {
+    return a->amplitude_low == b->amplitude_low && a->frequency_low == b->frequency_low
+        && a->amplitude_high == b->amplitude_high && a->frequency_high == b->frequency_high;
+}
 static dm_haptic_state vibration[DM_PLAYERS];
 static int vibration_calls;
 static void vibration_sink(dm_haptic_state s) { vibration[s.player] = s; vibration_calls++; }
@@ -352,14 +361,14 @@ static void t_vibration(void) {
     CHECK(dm_haptics_actual(0, 0).amplitude_low == 0, "a value before routing is not retained");
     dm_haptics_route(0, 1); dm_haptics_route(1, 1);
     h_hid_SendVib(&h[0], &v);
-    CHECK(!memcmp(&vibration[0].motor[0], &v, sizeof v), "cached startup handles reach an output routed later");
+    CHECK(vibration_equal(&vibration[0].motor[0], &v), "cached startup handles reach an output routed later");
     CHECK(h_hid_VibPermit() && h_hid_VibHandles(h, 2, &id, STYLE_FULLKEY) == 2, "two vibration motors available");
     CHECK(h[0] == 3 && h[1] == 0x10003, "SDK vibration handle bytes: style 3, npad 0, motors 0 and 1");
     CHECK(!h_hid_VibHandles(h, 2, &id, STYLE_HANDHELD), "wrong controller style gets no motors");
     CHECK(!h_hid_VibHandles(h, 2, &(uint32_t){2}, STYLE_FULLKEY), "disconnected player gets no motors");
     CHECK(h_hid_VibHandles(h, 1, &id, STYLE_FULLKEY) == 1, "handle count respects caller capacity");
     h_hid_SendVib(&h[0], &v); h_hid_VibActual(&got, &h[0]);
-    CHECK(!memcmp(&got, &v, sizeof v) && vibration[1].motor[0].amplitude_low == 0, "game value is retained for the addressed player only");
+    CHECK(vibration_equal(&got, &v) && vibration[1].motor[0].amplitude_low == 0, "game value is retained for the addressed player only");
     h_hid_VibInfo(info, &h[1]); CHECK(info[0] == 1 && info[1] == 2, "right motor is a right LRA");
     CHECK(h_hid_VibMounted(&h[0]) && h_hid_VibMounted(&h[1]), "both motors of a routed controller are mounted");
     CHECK(h_hid_VibMountedOunce(&h[0]) && h_hid_VibMountedOunce(&h[1]), "both motors of a routed controller are mounted (Ounce)");
@@ -423,11 +432,16 @@ static void t_rumble_log(void) {
         rumble_second++;
         h_hid_SendVib(&(uint32_t){3}, &(dm_vibration){0, 160, 0, 320});
         fflush(stderr); dup2(saved, STDERR_FILENO);
-        rewind(capture); char log[1024]; size_t n = fread(log, 1, sizeof log - 1, capture); log[n] = 0;
-        CHECK(strstr(log, "2 values sent, 1 with no output, peak amplitude 0.80") != NULL,
-              "a mixed batch counts unroutable values individually");
-        CHECK(strstr(log, "1999 values sent, 999 with no output, peak amplitude 0.80") != NULL,
-              "diagnostic totals reset once per second and retain the interval peak");
+        int seek_ok = fseek(capture, 0, SEEK_SET) == 0;
+        CHECK(seek_ok, "seek captured rumble diagnostics");
+        if (seek_ok) {
+            char log[1024]; size_t n = fread(log, 1, sizeof log - 1, capture); log[n] = 0;
+            CHECK(!ferror(capture), "read captured rumble diagnostics");
+            CHECK(strstr(log, "2 values sent, 1 with no output, peak amplitude 0.80") != NULL,
+                  "a mixed batch counts unroutable values individually");
+            CHECK(strstr(log, "1999 values sent, 999 with no output, peak amplitude 0.80") != NULL,
+                  "diagnostic totals reset once per second and retain the interval peak");
+        }
     }
     close(saved); fclose(capture);
     // Game threads may send independently; ThreadSanitizer also covers the logger's shared totals.

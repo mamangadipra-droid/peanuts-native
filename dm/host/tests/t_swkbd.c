@@ -3,6 +3,8 @@
 #include "../hle.h"
 #include <stdio.h>
 
+int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; }
+
 Result swkbd_show(void *out, const void *arg, int (*input)(const char *, const char *, const char *, const char *, int, char *, int));
 typedef struct { int work, tc_flag, tc_cb, tc_cb_ud, tc_ud; } swkbd_layout_t;   // as hle_swkbd.c (PEANUTS: issue 292)
 extern swkbd_layout_t g_swkbd_layout;

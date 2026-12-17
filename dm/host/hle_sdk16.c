@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
@@ -155,25 +156,7 @@ static font_t font_resolve(int t) {
     font_t f = {0}; int fallback = 0;
     if (t == 0) f = font_first("DM_SHARED_FONT", FONT_TYPE[0].file, SYSTEM_FONT);
     else if (t == 5) f = font_first("DM_SHARED_FONT_EXT", FONT_TYPE[5].file, NULL);
-    else if (!getenv("DM_SHARED_FONT") || !*getenv("DM_SHARED_FONT")) f = font_first(NULL, FONT_TYPE[t].file, FONT_TYPE[t].sys);
-    // PEANUTS begin: with DM_SHARED_FONT set (the app sets it to the firmware's standard font) the Chinese and Korean types got that font, which has only the
-    // characters Japanese shares: the rest drew as "?" (Pokemon Shield in Chinese). The firmware's own fonts for these types, when they lie beside the standard
-    // one (the importer writes cjk_sc.ttf, cjk_sc_ext.ttf, cjk_tc.ttf, cjk_kr.ttf there), come first
-    if (!f.p && t >= 1 && t <= 4) {
-        const char *sf = getenv("DM_SHARED_FONT"), *sl = sf ? strrchr(sf, '/') : NULL;
-        const char *cand[2] = {t == 2 ? "cjk_sc_ext.ttf" : FONT_TYPE[t].file, t == 2 ? FONT_TYPE[t].file : NULL};
-        for (int i = 0; sl && i < 2 && !f.p; i++) {
-            char p[1024];
-            if (!cand[i] || (size_t)(sl - sf) + 2 + strlen(cand[i]) > sizeof p) continue;
-            snprintf(p, sizeof p, "%.*s/%s", (int)(sl - sf), sf, cand[i]);
-            font_t g = font_map(p);
-            if (!g.p) continue;
-            const char *why = font_unusable(&g);
-            if (why) { LOG("shared font (%s): %s not used: %s", cand[i], p, why); munmap(g.p, g.n); continue; }
-            f = g;
-        }
-    }
-    // PEANUTS end
+    else f = font_first("DM_SHARED_FONT", FONT_TYPE[t].file, FONT_TYPE[t].sys);
     if (!f.p && t) { f = font_resolve(0); fallback = 1; }
     else if (f.p) for (int u = 0; u < t; u++) if (type_f[u].p && !strcmp(type_f[u].src, f.src)) { munmap(f.p, f.n); f = type_f[u]; break; }
     type_f[t] = f;
@@ -531,14 +514,21 @@ static const char *const k_lang_code[] = {"ja", "en-US", "fr", "de", "it", "es",
 // Simplified and Traditional Chinese). Which spelling the system picks for a title is not known: both spellings of
 // one script match here instead, in both operator directions. Do not rewrite GetDesiredLanguage or collapse Make /
 // the available list: newer games use the distinct entries and their indices (SimplifiedChinese 15 / TraditionalChinese 16).
+static int language_code_is(const char *code, const char *expected) {
+    if (!code) return 0;
+    char actual[9];
+    memcpy(actual, code, 8);  // LanguageCode is an eight-byte value, not a C string.
+    actual[8] = 0;
+    return !strcmp(actual, expected);
+}
 static unsigned language_code_matches(int32_t lang, const char *code) {
-    if ((unsigned)lang >= sizeof k_lang_code / sizeof *k_lang_code) return 0;
-    if (!strncmp(k_lang_code[lang], code, 8)) return 1;
+    if ((unsigned)lang >= sizeof k_lang_code / sizeof *k_lang_code || !code) return 0;
+    if (language_code_is(code, k_lang_code[lang])) return 1;
     switch (lang) {
-        case 6:  return !strncmp(code, "zh-Hans", 8);
-        case 15: return !strncmp(code, "zh-CN", 8);
-        case 11: return !strncmp(code, "zh-Hant", 8);
-        case 16: return !strncmp(code, "zh-TW", 8);
+        case 6:  return language_code_is(code, "zh-Hans");
+        case 15: return language_code_is(code, "zh-CN");
+        case 11: return language_code_is(code, "zh-Hant");
+        case 16: return language_code_is(code, "zh-TW");
         default: return 0;
     }
 }

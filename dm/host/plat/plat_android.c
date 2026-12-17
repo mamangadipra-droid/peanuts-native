@@ -616,7 +616,7 @@ static int update_tree(const char *from, const char *to) {
         char pf[4200], pt[4200]; struct stat sf, st;
         snprintf(pf, sizeof pf, "%s/%s", from, e->d_name); snprintf(pt, sizeof pt, "%s/%s", to, e->d_name);
         if (lstat(pt, &st)) continue;
-        if (lstat(pf, &sf) || S_ISDIR(sf.st_mode) != S_ISDIR(st.st_mode) || (S_ISDIR(st.st_mode) && !xattrs_same(pf, pt))) r = swap_rm_tree(pt);
+        if (lstat(pf, &sf) || S_ISDIR(sf.st_mode) != S_ISDIR(st.st_mode)) r = swap_rm_tree(pt);
     }
     closedir(d);
     if (r || !(d = opendir(from))) return -1;
@@ -625,7 +625,11 @@ static int update_tree(const char *from, const char *to) {
         char pf[4200], pt[4200]; struct stat sf, st;
         snprintf(pf, sizeof pf, "%s/%s", from, e->d_name); snprintf(pt, sizeof pt, "%s/%s", to, e->d_name);
         if (lstat(pf, &sf)) { r = -1; break; }
-        if (S_ISDIR(sf.st_mode)) r = lstat(pt, &st) ? plat_clone_tree(pf, pt) : (chmod(pt, sf.st_mode & 07777), update_tree(pf, pt));
+        if (S_ISDIR(sf.st_mode)) {
+            if (lstat(pt, &st)) r = plat_clone_tree(pf, pt);
+            else if (chmod(pt, sf.st_mode & 07777)) r = -1;
+            else { swap_dir_meta(pf, pt); r = update_tree(pf, pt); }
+        }
         else if (!file_same(pf, &sf, pt)) r = (unlink(pt) && errno != ENOENT) ? -1 : copy_entry(pf, &sf, pt);
     }
     int er = errno; closedir(d); errno = er; return r;
@@ -698,21 +702,33 @@ static int swap_stage1(const char *a, const char *b, const swap_keep *k, const c
     int er = errno; closedir(d); errno = er; return r;
 }
 // PEANUTS end
-static int swap_stage2(const char *a, const char *b, int top) {   // move a's files over b's (PEANUTS: top skips .dm-keep)
+static int swap_stage2(const char *a, const char *b, int top) {
     DIR *d = opendir(a); if (!d) return errno == ENOENT ? 0 : -1;
     int r = 0;
     for (struct dirent *e; !r && (e = readdir(d));) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (top && !strcmp(e->d_name, ".dm-keep"))) continue;
         char pa[4096], pb[4096];
-        if (snprintf(pa, sizeof pa, "%s/%s", a, e->d_name) >= (int)sizeof pa || snprintf(pb, sizeof pb, "%s/%s", b, e->d_name) >= (int)sizeof pb) { r = -1; errno = ENAMETOOLONG; break; }
-        struct stat sa, sb; if (lstat(pa, &sa)) continue;
-        if (S_ISDIR(sa.st_mode)) {
-            if (!lstat(pb, &sb) && !S_ISDIR(sb.st_mode) && swap_rm_tree(pb)) r = -1;
-            else if (mkdir(pb, sa.st_mode & 07777) && errno != EEXIST) r = -1;
-            else { chmod(pb, sa.st_mode & 07777); swap_dir_meta(pa, pb); if (!(r = swap_stage2(pa, pb, 0))) rmdir(pa); }   // PEANUTS: the folder's mode and guest name (xattrs) too
+        if (snprintf(pa, sizeof pa, "%s/%s", a, e->d_name) >= (int)sizeof pa ||
+            snprintf(pb, sizeof pb, "%s/%s", b, e->d_name) >= (int)sizeof pb) {
+            r = -1; errno = ENAMETOOLONG; break;
         }
-        else if (!lstat(pb, &sb) && S_ISDIR(sb.st_mode) && swap_rm_tree(pb)) r = -1;   // PEANUTS: a file over a file is one atomic rename (a folder watcher never sees it missing)
-        else r = rename(pa, pb);
+        struct stat sa, sb;
+        if (lstat(pa, &sa)) continue;
+        if (S_ISDIR(sa.st_mode)) {
+            int exists = !lstat(pb, &sb);
+            if (exists && !S_ISDIR(sb.st_mode)) {
+                if (swap_rm_tree(pb)) { r = -1; break; }
+                exists = 0;
+            }
+            if (!exists && mkdir(pb, sa.st_mode & 07777)) { r = -1; break; }
+            if (chmod(pb, sa.st_mode & 07777)) { r = -1; break; }
+            swap_dir_meta(pa, pb);
+            r = swap_stage2(pa, pb, 0);
+            if (!r && rmdir(pa) && errno != ENOENT) r = -1;
+        } else {
+            if (!lstat(pb, &sb) && S_ISDIR(sb.st_mode) && swap_rm_tree(pb)) { r = -1; break; }
+            if (rename(pa, pb)) r = -1;
+        }
     }
     int er = errno; closedir(d); errno = er; return r;
 }
@@ -746,17 +762,21 @@ static int swap_has_files(const char *a) {
 static int swap_apply(const char *a, const char *b, int stage1) {
     char m1[4200], m2[4200]; snprintf(m1, sizeof m1, "%s.pend1", b); snprintf(m2, sizeof m2, "%s.pend2", b);
     if (stage1) {
-        swap_keep k; if (swap_keep_load(a, &k) < 0) return -1;   // PEANUTS: .dm-keep
-        int r = swap_stage1(a, b, &k, ""); swap_keep_free(&k);
-        if (r) return -1;
+        swap_keep k = {0};
+        if (swap_keep_load(a, &k) < 0) return -1;
+        if (swap_stage1(a, b, &k, "")) { swap_keep_free(&k); return -1; }
+        swap_keep_free(&k);
         if (swap_marker(m2, a)) return -1;
-        swap_dir_sync(b);   // PEANUTS: .pend2's directory entry on the storage before .pend1 goes (FAT / exFAT / FUSE may reorder entries)
+        swap_dir_sync(b);
         if (unlink(m1)) return -1;
-    } else if (unlink(m1) && errno != ENOENT) return -1;   // recovery from .pend2: a .pend1 beside it (a stop between writing .pend2 and unlinking .pend1) goes first
+    } else if (unlink(m1) && errno != ENOENT) {
+        return -1;
+    }
     swap_dir_sync(b);
-    if (swap_stage2(a, b, 1)) return -1;
+    int r = swap_stage2(a, b, 1);
+    if (r) return -1;
     swap_sync_dirs(b);
-    unlink(m2); swap_dir_sync(b); return 0;   // PEANUTS: and .pend2's unlink
+    unlink(m2); swap_dir_sync(b); return 0;
 }
 int plat_rename_swap(const char *a, const char *b) {
     if (swap_sync_tree(a)) return -1;   // PEANUTS: a's files on the storage before anything points at them (#195)

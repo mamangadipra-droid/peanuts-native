@@ -35,6 +35,19 @@ def bindings(stage, offsets, flags, cb_slot=0):
     return REFLECT('synthetic', stage, source, res)
 
 
+class ImageAtomics(unittest.TestCase):
+    def test_u64_texture_atomic_has_distinct_host_binding_kind(self):
+        source = ('struct spvDescriptorSetBuffer0\n{\n'
+                  '    texture2d<ulong, access::read_write> cp_i_cb2_4C_rg32ui [[id(0)]];\n'
+                  '};\n'
+                  'void main0() { spvDescriptorSet0.cp_i_cb2_4C_rg32ui.atomic_max(uint2(0), ulong4(1)); }\n')
+        got = REFLECT('cs', 'cs', source, {'sbufs': []})
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]['kind'], 'img')
+        self.assertEqual(got[0]['atomic'], 2)
+        self.assertIn('<ulong', got[0]['msl_type'])
+
+
 class StorageBuffers(unittest.TestCase):
     def test_geometry_driver_table_offsets(self):
         got = bindings('gs', [0x410, 0x430], [1, 1])

@@ -72,7 +72,7 @@ def columns(t, kinds):
     ft = rows(t, 'fps_target')
     pp = GAMES / t / 'patches.py'
     text = pp.read_text(encoding='utf-8', errors='replace') if pp.is_file() else ''
-    steps = bool(rows(t, 'fps_steps')) or (bool(ft) and len(ft[0]) > 1 and ft[0][1].strip() != '0' and re.search(r'(?m)^\s*FRAME_STEP\s*=', text) is not None)
+    steps = (bool(rows(t, 'fps_steps')) or (bool(ft) and len(ft[0]) > 1 and ft[0][1].strip() != '0' and re.search(r'(?m)^\s*FRAME_STEP\s*=', text) is not None)) and not rows(t, 'fps_step_elapsed')
     only = [w for r in rows(t, 'android_builds') for v in r[1:] for w in v.split()]
     mains = [next((x[5:] for x in c[3:] if x.startswith('main=')), None) for c in rows(t, 'build') if not only or c[1].strip() in only]
     mains = [m for m in mains if m]
@@ -86,7 +86,15 @@ def columns(t, kinds):
 
 
 def release():
-    return [t for t in (REPO / 'peanuts/release-titles.txt').read_text().split() if t.strip()]
+    """Only profiles included by the Android APK have frame-rate caps to assert.
+
+    release-titles.txt can also carry catalog entries that have no local profile yet;
+    android_games.py independently checks that nxGames is exactly the profile-backed set.
+    """
+    for line in (REPO / 'android/app/gradle.properties').read_text(encoding='utf-8').splitlines():
+        if line.startswith('nxGames='):
+            return [t.strip() for t in line[len('nxGames='):].split(',') if t.strip()]
+    return []
 
 
 def table(titles):
@@ -152,7 +160,7 @@ class ReleaseGameCaps(unittest.TestCase):
         kinds = lock_kinds()
         # PEANUTS: plus Paper Mario: The Thousand-Year Door (frame step, 2026-12-01)
         self.assertEqual(sorted(t for t in release() if columns(t, kinds)[18] == '1'),
-                         sorted(['01002B00111A2000', '01007300020FA000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000', '0100F2C0115B6000']))
+                         sorted(['01002B00111A2000', '01007EF00011E000', '010093801237C000', '0100ECD018EBE000']))
 
     def test_b5_nothing_above_the_display(self):
         got = run_harness(release())
@@ -229,9 +237,11 @@ EXPECTED = {
     '0100B63016916000': ('My Time at Sandrock', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100B8E016F76000': ('NieR:Automata The End of YoRHa Edition (Asian release)', 'limit', '-', 'own,60,45,40,30', 'own,60,45,40,30', 'own,60,45,40,30', '-', '-'),
     '0100BA4026E94000': ("Castlevania: Belmont's Curse", 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100C1F0051B6000': ('Donkey Kong Country: Tropical Freeze', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
     '0100C2901153C000': ('Yoru, Tomosu', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
     '0100C49025D3E000': ('EA Sports FC 27', 'target', '-', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'own,60,45,40,30,20,15', 'profile 30', '-'),
     '0100C510166F0000': ('Chained Echoes', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100D7C01F254000': ('DRAGON QUEST I & II HD-2D Remake', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', 'profile 60', '-'),
     '0100DCA0064A6000': ("Luigi's Mansion 3", 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100F2C0115B6000': ('The Legend of Zelda: Tears of the Kingdom', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '0100F43008C44000': ('Pokémon Legends: Z-A', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
@@ -362,6 +372,17 @@ EXPECTED = {
     # PEANUTS: Hades II and Tiebreak on the 0.1.10 release list (2026-12-02)
     '0100A00019DE0000': ('Hades II', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
     '010008301AA96000': ('Tiebreak: Official Game of the ATP and WTA', 'limit', '-', 'own,60,45,40,30,20', 'own,90,60,45,40,30,20', 'own,120,90,60,45,40,30,20', '-', 'high'),
+    # PEANUTS: release catalogue entry without a local dm/games profile; this is the parser's fallback, not a claim of game-specific caps.
+    '010008C00B2F2000': ('Steven Universe: Save the Light', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    # PEANUTS: eight profile-backed release titles added to nxGames (2026-12-15); caps derived from each pinned game.tsv through Profile.java / FrameRateCaps.java.
+    '010038B015560000': ('FINAL FANTASY TACTICS - The Ivalice Chronicles', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '010067300059A000': ('Mario + Rabbids Kingdom Battle', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100B99019412000': ('Mario vs. Donkey Kong', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100B04011742000': ('Monster Hunter Rise', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', 'profile 60', '-'),
+    '010062B01525C000': ('Persona 4 Golden', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100801011C3E000': ('Persona 5 Strikers', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '0100D9F01D474000': ('Rhythm Heaven Groove', 'target', '-', 'own,60,30,20,15', 'own,60,30,20,15', 'own,60,30,20,15', '60', '-'),
+    '01007B102141A000': ('The Legend of Heroes: Trails beyond the Horizon', 'limit', '-', 'own,60,30', 'own,60,30', 'own,60,30', '-', '-'),
 }
 
 if __name__ == '__main__':

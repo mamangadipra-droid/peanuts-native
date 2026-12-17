@@ -1,6 +1,8 @@
 // Exercise production memory policy with native/old/wrong-build images, at
 // every FPS choice. No game assets or executable guest code are needed.
+#include <time.h>
 #include "../hle_fpslock.c"
+uint64_t now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
 static module_t modules[1];
 module_t *g_mod = modules; int g_nmod = 1;
 static int writes;

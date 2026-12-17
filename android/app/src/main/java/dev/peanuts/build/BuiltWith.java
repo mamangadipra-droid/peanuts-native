@@ -27,14 +27,14 @@ public final class BuiltWith {
     static final String[][] RELEASES = {
             {"4b1886941d10", "9b2613d5216b", "0.1.0"}, {"c3959e8b8f88", "9b2613d5216b", "0.1.1"}, {"4d3a924dcd04", "9474b20069ad", "0.1.3"},
             {"c13dc8b37b0f", "20aaebbe3106", "0.1.4"}, {"dfebef5d68a9", "a6bde736ed83", "0.1.5"}, {"e084efc69b46", "cdcf140b1558", "0.1.6"},
-            {"c679ddfbc5db", "cdcf140b1558", "0.1.7"}, {"327c6383b614", "cdcf140b1558", "0.1.8"}};
+            {"c679ddfbc5db", "cdcf140b1558", "0.1.7"}, {"327c6383b614", "cdcf140b1558", "0.1.8"}, {"67daf7a35f16", "cdcf140b1558", "0.1.9"}};
     /**
      * This release's test builds before its own chains (DMSH_VK_CHAIN, DMSH_CHAIN): they read as this app version when the upgrade takes them. 0.1.9 moved the
      * chains once (#572, the translator rebuilt), to the build's own, so it has none
      */
     static final String[][] THIS_CYCLE = {};
     /** vk_android_upgrade.py HOPS as (from, to) DMSH_VK_CHAIN pairs, in its order (test_built_with.py checks they are the tool's) */
-    static final String[][] HOPS = {{"c679ddfbc5db", "c9337a3f4e01"}, {"c9337a3f4e01", "68162be2976c"}, {"68162be2976c", "327c6383b614"}};
+    static final String[][] HOPS = {{"c679ddfbc5db", "c9337a3f4e01"}, {"c9337a3f4e01", "68162be2976c"}, {"68162be2976c", "327c6383b614"}, {"327c6383b614", "67daf7a35f16"}, {"67daf7a35f16", "dce7356a36de"}, {"dce7356a36de", "8adf3b3371ce"}};
     /** The oldest release whose library still plays while its shaders are made again once (its ABI is this host's or one it also plays, vka_abi_compat.h) */
     static final String REMAKE_FROM = "0.1.7";
 

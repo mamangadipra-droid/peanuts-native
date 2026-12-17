@@ -119,9 +119,9 @@ int main(int argc, char **argv) {
         dm_coop_set_event(NULL); c_state(NULL, 0);
         CHECK(signals == 1, "cleared event binding is not signalled");
         {   // PEANUTS(upstream-candidate) begin: the play history key (hle_friends.c): Ryujinx's layout, a UUID per user and player ID, zero HMAC
-            uint8_t uid[16] = {0x11, 0x22, 0x33}, zero[16] = {0}, k1[0x40], k2[0x40], k3[0x40], nil[0x20] = {0};
+            uint8_t uid[16] = {0x11, 0x22, 0x33}, zero[16] = {0}, k1[0x40], k2[0x40], k3[0x40], zero_hmac[0x20] = {0};
             CHECK(plain_h_fr_GetPHKey(k1, uid, 0x101) == RES_OK && k1[0] == 1 && k1[1] == 1 && k1[2] == 0 && k1[3] == 0 && k1[4] == 1 &&
-                  !memcmp(k1 + 5, nil, 11) && memcmp(k1 + 0x10, zero, 16) && !memcmp(k1 + 0x20, nil, 0x20), "play history key: type 0x101, the bool's low bit, a UUID, zero HMAC");
+                  !memcmp(k1 + 5, zero_hmac, 11) && memcmp(k1 + 0x10, zero, 16) && !memcmp(k1 + 0x20, zero_hmac, 0x20), "play history key: type 0x101, the bool's low bit, a UUID, zero HMAC");
             setenv("DM_UID", "33333333333333334444444444444444", 1);
             CHECK(plain_h_fr_GetPHKey(k2, uid, 0) == RES_OK && k2[4] == 0 && memcmp(k1 + 0x10, k2 + 0x10, 16) &&
                   plain_h_fr_GetPHKey(k3, uid, 0) == RES_OK && !memcmp(k2, k3, 0x40), "another player ID gives another UUID; the same one the same key");

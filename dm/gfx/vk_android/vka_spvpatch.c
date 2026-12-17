@@ -1352,7 +1352,8 @@ int vka_spv_fout_comps(const uint32_t *w, size_t nw, uint8_t comp[8]) {
             int chain = (op == OpAccessChain || op == OpInBoundsAccessChain) && len >= 5;
             for (uint32_t k = 1; k < len; k++) {
                 uint32_t id = w[i + k]; if (id >= bound || !var[id]) continue;
-                uint32_t l = loc[id], all = (1u << ncomp_of[l]) - 1;
+                uint32_t l = loc[id]; if (l >= 8) goto out;   // var[id] is only set for a valid location in pass 1; keep the table bound explicit here too
+                uint32_t all = (1u << ncomp_of[l]) - 1;
                 if (chain && k == 3) { uint32_t x = w[i + 4]; comp[l] |= (uint8_t)(x < bound && isc[x] && cval[x] < ncomp_of[l] ? 1u << cval[x] : all); }
                 else comp[l] |= (uint8_t)all;
             }

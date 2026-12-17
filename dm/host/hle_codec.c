@@ -107,7 +107,7 @@ HLE_FORCE_BIG("_ZN2nn5codec33DecodeOpusInterleavedWithHardwareEPNS0_23HardwareOp
         if (in && in_size > 8) { unsigned c = ((const uint8_t *)in)[8] >> 3; int k = c < 12 ? c / 4 : c < 16 ? 3 + (c >= 14) : c < 20 ? 0 : c < 24 ? 2 : c < 28 ? 3 : 4; atomic_fetch_add(&bw[k], 1); }
         if (r) atomic_fetch_add(&bad, 1); else if (samples) atomic_fetch_add(&smp, (uint64_t)*samples);
         { static FILE *df; static int on = -1; if (on < 0) { const char *e = getenv("DM_OPUS_DUMP"); on = e && (df = fopen(e, "wb")); }   // PEANUTS: DM_OPUS_DUMP=<file>: each decode as "OPKT", decoder, rate, channels, packet bytes, samples, 0 (32-bit each), the packet, the PCM
-          if (df && !r && samples && out) { int32_t h[5] = {h_codec_HwOpusRate(hw), h_codec_HwOpusCh(hw), (int32_t)in_size, *samples, 0}; uint64_t id = (uint64_t)(uintptr_t)hw;
+          if (df && !r && samples && out && in) { int32_t h[5] = {h_codec_HwOpusRate(hw), h_codec_HwOpusCh(hw), (int32_t)in_size, *samples, 0}; uint64_t id = (uint64_t)(uintptr_t)hw;
               fwrite("OPKT", 1, 4, df); fwrite(&id, 8, 1, df); fwrite(h, 4, 5, df); fwrite(in, 1, in_size, df); fwrite(out, 2, (size_t)*samples * (size_t)h[1], df); } }
         if (atomic_fetch_add(&n, 1) % 2000 == 1999) LOG("codec: Opus packets %llu: %s %llu, %s %llu, %s %llu, %s %llu, %s %llu; failed %llu; %llu samples a channel out", (unsigned long long)atomic_load(&n),
             nm[0], (unsigned long long)bw[0], nm[1], (unsigned long long)bw[1], nm[2], (unsigned long long)bw[2], nm[3], (unsigned long long)bw[3], nm[4], (unsigned long long)bw[4], (unsigned long long)bad, (unsigned long long)smp);
@@ -235,7 +235,7 @@ HLE_FORCE("_ZN2nn5codec29InitializeHardwareOpusDecoderEPNS0_23HardwareOpusDecode
     if (r) { free(d->work); free(d->soft); free(d); return r; }
     d->m = m; d->ch = ch; d->gd = gd;
     pthread_mutex_lock(&m->lock);
-    if (m->ndec == m->cap) { m->cap *= 2; if (!(m->dec = realloc(m->dec, (size_t)m->cap * sizeof *m->dec))) die("Opus manager realloc"); }
+    if (m->ndec == m->cap) { m->cap *= 2; opus_dec **dec = realloc(m->dec, (size_t)m->cap * sizeof *m->dec); if (!dec) die("Opus manager realloc"); m->dec = dec; }
     m->dec[m->ndec++] = d;
     pthread_mutex_unlock(&m->lock);
     if (opus_mdec_find(gd, 0)) die("Opus decoder %p initialized twice without Finalize", gd);

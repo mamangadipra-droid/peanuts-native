@@ -51,6 +51,8 @@ def linted(r):
 def make_targets(d):
     # every t_* target of a test Makefile (the graphics and host tests), without the sanitizer variants (their sources are the plain tests')
     ts = re.findall(r'^(t_[a-z0-9_]+):', (REPO / d / 'Makefile').read_text(), re.M)
+    if sys.platform == 'darwin' and d == 'dm/host/tests':
+        ts = [t for t in ts if t != 't_audio_feed']   # Android AAudio backend test; it is built/run on Linux, not the Mac lint runner
     return sorted({t for t in ts if not re.search(r'tsan|asan|sanitize', t)})
 
 def dry_run(d, targets, game):

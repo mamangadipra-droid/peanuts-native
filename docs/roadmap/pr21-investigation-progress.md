@@ -19,35 +19,48 @@ The six original binaries are retained unchanged and their SHA-256 identities we
 | `libunoodle.so` | `043deac4a35228013a3943dd49982f5d9c8e18ff88e07f4fc575f6ab2c0a74da` |
 | `libzbicdec.so` | `fa7cb470748b8f50c3fd0c1588fa00c8a1de5161186177a8a999eb92230974b1` |
 
-## Verified findings added — 2026-12-17
+## Verified findings — 2026-12-17
 
-### libzbicdec.so
+### libzbicdec.so — Findings 16
 
 - Exports `zbic_decompress` at VA `0x191b8` and `zbic_error_name` at VA `0x19200`.
 - Contains Zstandard 1.5.7 version text and Zstandard error messages.
-- Its dynamic undefined imports are libc allocation/memory routines; no dynamic `ZSTD_*` imports were found.
+- Dynamic undefined imports are libc allocation/memory routines; no dynamic `ZSTD_*` imports were found.
 - `zbic_decompress` clamps its second register argument to `INT64_MAX`, calls internal routine `0x16634`, and converts an error-like result to a negative return through helpers `0x8fb4` and `0x8fcc`.
-- Internal routine `0x16634` allocates a `0x176e0)-byte context/workspace, initializes it, calls `0x15e64` with the four saved register arguments, then cleans up.
+- Internal routine `0x16634` allocates `0x176e0` bytes for context/workspace, initializes it, calls `0x15e64` with the four saved register arguments, then cleans up.
 - `zbic_error_name` returns `"no error"` for non-negative input; negative values are mapped through internal lookup `0x8fd8`.
-- The exact exported prototype, argument order, and full return contract are not yet proven. A one-shot Zstandard decode wrapper is a strong interpretation, not a fully validated ABI contract.
+- Exact exported prototype, argument order, and full return contract remain unproven. A one-shot Zstandard decode wrapper is a strong interpretation, not a validated ABI contract.
 - No runtime frame decode was performed.
 
-Detailed evidence: `PR21_decoder_static_findings_16.txt` (local analysis artifact; hash `2db544894fc94188c0bfe7ab7f808220a394a224e8d1bb2785225926533446b1`).
+Detailed evidence: local artifact `PR21_decoder_static_findings_16.txt`, SHA-256 `2db544894fc94188c0bfe7ab7f808220a394a224e8d1bb2785225926533446b1`.
 
-### Earlier verified findings retained
+### libnximport.so ↔ libzbicdec.so — Findings 17
+
+- NXIMPORT contains NCZ-related strings: `NCZBLOCK`, `NCZSECTN`, `NCZSECT2`, Zstd window-limit diagnostics, LZ4 block diagnostics, compression-table errors, and decompressed-section bounds errors. This establishes an NCZ section/block handling path, but strings alone do not identify its implementation.
+- NXIMPORT DT_NEEDED includes `liblog.so`, `libz.so`, `libm.so`, `libdl.so`, and `libc.so`.
+- Its dynamic undefined symbols include `inflateInit2_`, `inflate`, and `inflateEnd`; no undefined `zbic_decompress`, `zbic_error_name`, `ZSTD_*`, or `LZ4_*` symbols were found.
+- A string scan found no `zbic_decompress`, `zbic_error_name`, `dlopen`, or `dlsym` text in NXIMPORT.
+- Therefore a straightforward named dynamic import or obvious string-based loader path is not visible. This does not rule out function-pointer dispatch, hidden/internal code, or loading by another component.
+- Previously observed zlib inflate call sites were in key and firmware-font contexts; they are not proven to be the NCZ block decoder.
+- Direct NXIMPORT → `zbic_decompress` call edge: **not established**. Shared caller/loader/function-pointer relationship: **not established**.
+
+Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256 `2a7fcae4c3fafed7dcacd9407a32cb4832d84e0938894f4a02260bb571e70a4d`.
+
+### Earlier findings retained
 
 - `libnxlaunch` directly imports/calls `nxhost_main`.
 - `libnxpack` embeds Python 3.14 and runs Python tools through an isolated embedded-Python bridge; no evidence yet that the library itself is a game decoder.
 - `libunoodle` contains a stream parser and dispatch paths associated with Kraken, Mermaid, and Leviathan IDs; visible LZNA and BitKnit dispatch targets are failure stubs in this binary.
 - `libnxhost` contains an Oodle-related module/symbol-resolution path and Oodle job/serve diagnostics; a direct NXHOST-to-LIBUNOODLE call edge has not been established.
-- `libnximport` contains NCZ/Zstd/LZ4-related diagnostics, but its observed zlib inflate call sites so far are in key and firmware-font contexts; an NCZ-to-`zbic_decompress` call edge remains unproven.
 
 ## Next investigation steps
 
-1. Trace all references/callers of `zbic_decompress` across the available binaries and identify the actual NXIMPORT NCZ/Zstd decode path.
-2. Reconstruct the NXHOST Oodle job/serve state flow and separately trace Zstd diagnostic call sites.
-3. Map each library's caller/callee edges and argument contracts before designing a decoder API.
-4. Preserve evidence/hypothesis separation and recheck original SHA-256 values after any further inspection.
+1. Locate NXIMPORT code references to NCZ markers and reconstruct the NCZ section/block loop, including source offsets, compressed lengths, expected output lengths, codec fields, and bounds checks.
+2. Inspect NXIMPORT references to libdl APIs through relocations and call sites, not only strings.
+3. Check NXHOST for a possible ZBICDEC loading/dispatch relationship.
+4. Reconstruct NXHOST Oodle job/serve state flow separately.
+5. Map caller/callee edges and argument contracts before designing a decoder API.
+6. Recheck original SHA-256 values after further inspection.
 
 ## Guardrails
 

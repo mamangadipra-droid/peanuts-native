@@ -117,3 +117,18 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Static only: no runtime loading or decompression was performed. PR20 and PR27 remain untouched; PR21 remains active and incomplete.
 - Detailed local evidence: `PR21_decoder_static_findings_21.txt`, SHA-256 `abf80038ddd049266f49176513760e2c8ff2af82b8e57d0ba266e905f6002fd2`.
 
+
+
+### NXHOST Oodle streaming decoder lifecycle — Findings 22
+
+- Rechecked protected NXHOST SHA-256: `a01e5995d6e1e5c4d25e0a83e323a90800f789dc9e121a47c69fba396943abf6`.
+- At `0x4f927c–0x4f9288`, code stores the string VA `0x89eb1` (`OodleLZDecoder_DecodeSome`) as the discovered symbol name in global slot `+0xa78`, alongside four module-relative function addresses in slots `+0xa98`, `+0xaa0`, `+0xab0`, and `+0xaa8`.
+- Slot `+0xa98` is called indirectly at `0x4f960c` with a codec selector and size-related argument; its returned size is checked.
+- Slot `+0xaa0` is called indirectly at `0x4f9660` to create a decoder/context; null is treated as failure.
+- Slot `+0xab0` is called repeatedly at `0x4f96d0` with decoder/context, input/output pointers, bounds, and progress fields. Returned counters are read and accumulated in a loop.
+- Slot `+0xaa8` is called at `0x4f9710` with the decoder/context pointer before temporary memory is freed.
+- This forms strong static evidence of a streaming-decoder lifecycle. Given the associated symbol-name string, `+0xab0` is strongly indicated as `OodleLZDecoder_DecodeSome`; exact identities of the other three functions and exact ABI prototypes remain unproven.
+- This streaming path is distinct from the direct `OodleLZ_Decompress` pointer path (`+0xa80`, call at `0x4f9598`) and the separate pointer at `+0xa88` (call at `0x4f9544`).
+- The originating module is still not identified as `libunoodle.so`. Static only; no runtime decode or device test. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+- Detailed local evidence: `PR21_decoder_static_findings_22.txt`, SHA-256 `c5ca37b066da79121db41b1e00e724257700c2ee04fc098fa725484c075a689d`.
+

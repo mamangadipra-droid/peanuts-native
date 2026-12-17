@@ -455,7 +455,7 @@ def heap_signals(log, g):
     """{key: (value, reason)} from a heap-check run's host log (hle_svc.c SetHeapSize); g is the profile the run used"""
     out = {}
     req = [int(x, 16) for x in re.findall(r'SetHeapSize OOM: req (0x[0-9a-f]+)', log)]
-    if req and all(k in g for k in ('mem_reserve', 'mem_stack', 'mem_alias')):   # the heap region is too small; incomplete profiles cannot determine the heap / alias split give it the request (rounded up to 128 MB) and the alias region the rest of the block (Tears of the Kingdom: 0x86000000 → its 0x98000000)
+    if req and all(k in g for k in ('mem_reserve', 'mem_stack', 'mem_alias')):   # the heap region is too small: give it the request (rounded up to 128 MB) and the alias region the rest of the block (Tears of the Kingdom: 0x86000000 → its 0x98000000); incomplete profiles skip this inference
         reserve, stack = int(g.get('mem_reserve'), 0), int(g.get('mem_stack'), 0)
         heap = -(-max(req) // 0x8000000) * 0x8000000
         alias = reserve - 0x10000000 - stack - heap

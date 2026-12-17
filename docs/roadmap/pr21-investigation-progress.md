@@ -206,3 +206,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Correction: `0x1B7C0) is the key/XOR transform, not the cache reader. `0x1B598) is the TLS-backed range/cache reader.
 - Detailed local evidence: `PR21_decoder_static_findings_28.txt`, SHA-256 `d231ade98dff11f2e6eab691bbdb12fb3f35cd4978f06d495aafaeaa09686e65`.
 
+
+
+### NXIMPORT NCZ per-block read/decode worker — Findings 29
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- At VA `0x1BA18), a block worker reads the NCZ context's block count (`+0x574)), block-size parameter (`+0x578)), file size (`+0x538)), per-block expected output length array (`+0x588)), and per-block physical offset array (`+0x580)).
+- It computes the final block length separately, checks/grows the output buffer with `realloc`, then reads the selected compressed block from the backing file through helper `0x133CC).
+- If its reusable decode-context slot is null, it creates one through helper `0x34BEC). It then calls helper `0x35F00` with the context, compressed input, expected output length, and compressed block length. The returned byte count is checked against the expected block output length. Helpers `0x2F09C` and `0x2F0A8` participate in status/cleanup handling.
+- This is the first concrete static link from the NCZ block metadata arrays to a per-block read/decode worker. The codec identity and implementation behind `0x35F00) are still unresolved; no zlib, ZBICDEC, or LIBUNOODLE relationship is claimed.
+- Separate wrapper `0x1C858` allocates a temporary buffer and calls `0x154B0`, then formats an error through `0x1C75C` on failure. Its relationship to the NCZ block worker needs further call-graph tracing.
+- Clarification to Findings 28: `0x1B7C0` is a separate section-record lookup/key-dependent XOR transform; it is not the NCZ block decompressor. `0x1BA18` is the per-block read/decode worker. The earlier cache/TLS interpretation is not used as proof of codec behavior.
+- Detailed local evidence: `PR21_decoder_static_findings_29.txt`, SHA-256 `bf495e5c0afe6458d96270c466512b1a686ed19e4f6787d2c88c65ad0501694b`.
+- Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+

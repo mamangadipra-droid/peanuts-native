@@ -243,3 +243,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Consequently, the actual decode operation used by NCZ worker `0x1BA18` remains unresolved. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge is established.
 - Detailed local evidence: `PR21_decoder_static_findings_31.txt`, SHA-256 `019c6c4c1a1424d4b7d8bd3808f6e67e7ebe680755fb219feeb7532154d72d9c`.
 - Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT NCZ worker reaches framed-stream parser — Finding 32
+
+- Rechecked NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Worker `0x1BA18` calls `0x35F00` after reading the selected compressed block and ensuring a reusable context exists (`0x1BB10–0x1BB38`).
+- Reinspection shows `0x35F00` is lifecycle cleanup/dispatch: it may release a nested allocator-backed object through its release callback, clears state, zeroes auxiliary arguments, and tail-branches to `0x357F4` while preserving the primary arguments (`0x35F00–0x35FF4`). The nested `+0x6AC8` callback is not codec dispatch.
+- `0x357F4` is a substantial incremental framed-stream parser/decoder. It validates input bounds, maintains stream cursors/state, parses frame flags and variable-width fields, and calls internal helper `0x3686C` for one block mode (`0x35D14–0x35D30`); other branches use memory movement/fill and helpers `0x36A54`/`0x36C04` for further processing.
+- The parser compares an input word's upper bits against constant `0x184D2A5` (`0x35900–0x35904`), strongly matching the conventional LZ4 frame magic byte sequence in little-endian form. Together with NXIMPORT's LZ4 diagnostics and absence of dynamic LZ4 imports, this makes an internal LZ4-frame processing path a strong hypothesis, but not yet a proven full codec identification.
+- Next critical targets: reconstruct `0x3686C` (likely block operation; exact role unknown) and inspect `0x36A54`/`0x36C04` for checksum/validation semantics. Do not claim LZ4 API/prototype or successful decompression until those helpers are understood.
+- Detailed local evidence: `PR21_decoder_static_findings_32.txt`, SHA-256 `7396a0c440778d2ecc017a23d032e4bc6f01e8114e408cf6769c0988a762205a`.
+- No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

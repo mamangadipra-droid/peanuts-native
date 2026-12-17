@@ -268,3 +268,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Combined with frame magic `0x184D2A5` from Finding 32, the evidence strongly supports LZ4-frame-compatible parsing with XXH64 checksum validation, but exact compatibility and checksum scope still require specification-level field mapping.
 - Detailed local evidence: `PR21_decoder_static_findings_33.txt`, SHA-256 `c97c62515924eae01b97bf707386a6957944e4dbd0bab2c0547ff33264322df1`.
 - Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT helper 0x3686C block parser and mode-dependent paths — Finding 34
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- `0x3686C` is called by the framed-stream parser at `0x35D2C` and `0x362DC); additional callers are present at `0x3D8BC` and `0x3D930`.
+- Entry `0x3686C` uses context state rooted at `+0x7000), checks state flag `+0x75E0), enforces configured length at `+0x74F8), or a default 0x20000 (128 KiB) ceiling, and rejects an over-limit request with -72.
+- It calls `0x39200`, which parses a structured header: low two bits select a mode/class, and further branches extract packed fields with explicit minimum-input checks and bounds/error returns. Exact field semantics remain unresolved.
+- It also calls `0x397CC`, a bounded variable-length/packed-field parser. Its complete encoding semantics remain unresolved.
+- The helper dispatches to substantial mode-dependent routines: `0x39BC4`, `0x3BBCC`, or `0x3CF54`. The latter routines maintain input/output cursors and context state and contain extensive bounds/error paths. Their exact algorithms and codec identity are not yet proven.
+- This establishes `0x3686C` as a bounded structured-block parser/dispatcher, not a checksum helper. It does **not** yet establish that any selected routine implements the LZ4 block algorithm; literal/match/distance or entropy-table behavior still needs to be identified.
+- Finding 32's frame-magic observation and Finding 33's XXH64 update/finalization evidence continue to support an LZ4-frame-compatible parsing hypothesis, but exact frame fields, checksum scope, and codec compatibility remain open.
+- Detailed local evidence: `PR21_decoder_static_findings_34.txt`, SHA-256 `147d4abd140144a2e289dce7e8d12d7d1098ba8734f5fce548fa020173ccfc3b`.
+- No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

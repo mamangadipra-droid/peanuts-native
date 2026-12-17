@@ -231,3 +231,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - A separate initializer at `0x360C8) allocates a large state object (size immediate `0x176E0)) and invokes `0x35F00) as part of initialization/cleanup sequencing. This supports a callback-driven codec/plugin architecture in NXIMPORT, but does not identify the callback implementation or codec.
 - Combined with Finding 29, the NCZ per-block worker reaches a reusable context whose decode operation is indirect. The next critical task is to trace where the callback at nested state `+0x6AC8) is installed and whether it points to zlib, an internal codec, or a separately loaded module.
 - No direct NXIMPORT → `zbic_decompress` edge is established. No runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched.
+
+
+### NXIMPORT callback-pair semantics and correction to Finding 30 — Finding 31
+
+- Rechecked NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Cross-references show context initializer `0x34B1C` loads a pair of function pointers from its input structure, calls the first with userdata and size `0x176E0`, then stores the pair at context offsets `+0x75B0` and `+0x75B8`, with userdata at `+0x75C0` (`0x34B1C–0x34BA0`). Parallel initializer `0x3773C` follows the same pattern.
+- Consumer `0x37CE0` invokes `+0x75B0` with userdata and a requested byte count. Path `0x38AF8–0x38B44` invokes `+0x75B8` to release an object and `+0x75B0` to allocate a replacement. These callsites strongly support an allocator/deallocator callback pair.
+- Nested object setup `0x3455C` copies a two-pointer pair to `+0x6AC0) and userdata to `+0x6AD0`. `0x34664` invokes the first callback to obtain memory and then performs `memcpy`; cleanup paths invoke the second callback. Thus nested `+0x6AC8` is a release callback, not evidence of a codec decoder callback.
+- **Correction to Finding 30:** the earlier interpretation that `BLR` through nested `+0x6AC8` proves codec/plugin dispatch was too strong and is withdrawn. The surrounding allocation, copy, and cleanup paths identify this as an allocator/release interface. Helper `0x35F00` is consistent with lifecycle cleanup; it is not established as codec dispatch.
+- Consequently, the actual decode operation used by NCZ worker `0x1BA18` remains unresolved. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge is established.
+- Detailed local evidence: `PR21_decoder_static_findings_31.txt`, SHA-256 `019c6c4c1a1424d4b7d8bd3808f6e67e7ebe680755fb219feeb7532154d72d9c`.
+- Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

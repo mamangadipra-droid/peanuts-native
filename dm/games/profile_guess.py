@@ -455,7 +455,7 @@ def heap_signals(log, g):
     """{key: (value, reason)} from a heap-check run's host log (hle_svc.c SetHeapSize); g is the profile the run used"""
     out = {}
     req = [int(x, 16) for x in re.findall(r'SetHeapSize OOM: req (0x[0-9a-f]+)', log)]
-    if req:   # the heap region is too small: give it the request (rounded up to 128 MB) and the alias region the rest of the block (Tears of the Kingdom: 0x86000000 → its 0x98000000)
+    if req and all(k in g for k in ('mem_reserve', 'mem_stack', 'mem_alias')):   # the heap region is too small; incomplete profiles cannot determine the heap / alias split give it the request (rounded up to 128 MB) and the alias region the rest of the block (Tears of the Kingdom: 0x86000000 → its 0x98000000)
         reserve, stack = int(g.get('mem_reserve'), 0), int(g.get('mem_stack'), 0)
         heap = -(-max(req) // 0x8000000) * 0x8000000
         alias = reserve - 0x10000000 - stack - heap
@@ -466,8 +466,8 @@ def heap_signals(log, g):
             out['mem_reserve'] = (f'{0x10000000 + have + stack + heap:#x}', f'the game asked for a {max(req) / 2**30:.2f} GB heap: a {heap / 2**30:.3f} GB heap region beside a {have / 2**30:.3f} GB alias region')
             if have != int(g.get('mem_alias'), 0): out['mem_alias'] = (f'{have:#x}', 'the smallest alias region the heap check leaves')
     top = [float(x) for x in re.findall(r'\[mem\] alias region mapped up to \+([0-9.]+) GB', log)]
-    alias = int(g.get('mem_alias'), 0) / 2**30
-    if not req and '[mem] heap ' not in log and int(g.get('sys_resource', '0'), 0) and top and max(top) > alias - 0.25 and int(g.get('app_pool'), 0) > 0x40000000:
+    alias = int(g.get('mem_alias', '0'), 0) / 2**30  # used only when the complete-key guard below passes
+    if not req and all(k in g for k in ('mem_alias', 'sys_resource', 'app_pool')) and '[mem] heap ' not in log and int(g.get('sys_resource', '0'), 0) and top and max(top) > alias - 0.25 and int(g.get('app_pool'), 0) > 0x40000000:
         # no heap, and the alias region nearly full within seconds: nninitStartup handed pool − used to StandardAllocator as one address region and the game reserves regions of its own
         # beside it (Unity 2020 / 2022: Ace Attorney Investigations Collection, Brain Memory Training Academy, Patrick's Parabox, Monster Train 2, AI: THE SOMNIUM FILES - nirvanA Initiative,
         # whose heap check reached +4.26 GB of 4.38 in 5 s with the 3.2 GB pool); Unity 2018.3 maps only in StandardAllocator's region (Raging Loop keeps the hardware pool)

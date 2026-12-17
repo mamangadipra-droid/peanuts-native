@@ -171,3 +171,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - This establishes that each module record contains structured metadata beyond its name. It gives us a concrete way to test whether a module image's offsets and size metadata match the resolver's descriptor fields, but it does **not** prove the affected installation has malformed metadata or identify the runtime root cause.
 - Still required: decode every directive key, reconcile parser fields with the registry and resolver data flow, and inspect the actual installed `pack.tsv`. No runtime loading/decode or device test was performed. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
 - Detailed local evidence: `PR21_decoder_static_findings_25.txt`, SHA-256 `b6dc711ded86803adfe32d0cb9aeffb549423c2c49456bf2e892bdd72e1b346a`.
+
+
+### Six-library ELF export/dependency verification and NXHOST directive cross-check — Findings 26
+
+- Rechecked SHA-256 identities for all six protected ARM64 libraries; all match the established manifest.
+- Independently re-read ELF headers, DT_NEEDED entries, and defined dynamic function symbols for NXIMPORT, NXLAUNCH, NXP ACK, LIBUNOODLE, and ZBICDEC; all are ELF64 AArch64 shared objects.
+- NXIMPORT depends on liblog, libz, libm, libdl, libc and exposes ROMFS, NUP, ExeFS, key/font/icon, cancellation, and JNI importer functions.
+- Game-specific NXLAUNCH explicitly depends on `libnxhost_0100830004FB6000.so` plus Android/log/math/dl/libc libraries. Its exports include lifecycle, input/motion, FPS/presentation, device, overlay, frame-generation, and Java bridge functions. This proves an ELF dependency, not a complete runtime call graph.
+- NXP ACK depends on Python 3.14/dl/libc and exports `dm_pack_init/run/interrupt` plus JNI wrappers. LIBUNOODLE depends on math/dl/libc and exports `unoodle_main/unoodle_source`. ZBICDEC depends on dl/libc and exports `zbic_decompress/zbic_error_name`.
+- NXHOST parser cross-check confirms additional directive comparisons including `BACK_OFF` and `BACK_LEN`, alongside previously confirmed `PATCH_OFF` and `IMAGE_SIZE`. Their complete record-field semantics are not assigned here without further data-flow validation.
+- The export/dependency inventory does not establish that NXHOST calls LIBUNOODLE or ZBICDEC in the affected graphics path; nor does NXIMPORT's zlib dependency prove a particular asset decoder call path.
+- Actual `pack.tsv`, module image, runtime loader trace, and crash reproduction remain unavailable. Root cause is not proven. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+- Detailed local evidence: `PR21_decoder_static_findings_26.txt`, SHA-256 `e52bb18bf2c2d80888a9b0fc96f76409a979e9d0df653c49ede637b5fd4fa130`.

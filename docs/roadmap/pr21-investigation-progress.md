@@ -306,3 +306,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The three tables passed through `0x399EC` are not yet mapped to literal/length, distance, or code-length alphabets. Their consumers and symbol semantics remain unresolved.
 - Detailed local evidence: `PR21_decoder_static_findings_36.txt`, SHA-256 `fa0d0db796a9e8600d5dc1e66b7b0422f772a01d83e669bc283c3203b10975b0`.
 - No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT decode lookup consumption and output-copy paths — Finding 37
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- In `0x39BC4`, the decode path initializes three table cursors from context fields `+0x75A8`, `+0x7690`, and `+0x7698`, then prepares bit-buffer state from the input stream.
+- At `0x3A020–0x3A05C`, it indexes three distinct tables. Each record uses an 8-byte stride and fields at offsets `+0x00` (16-bit), `+0x02` (byte), `+0x03` (byte), and `+0x04` (32-bit), matching the record layout written by `0x36FC8` at `0x37200–0x37218`.
+- At `0x3A068–0x3A100`, the routine consumes additional bit fields according to per-record byte values, updates the bit count, and combines extracted values with 32-bit table-derived values. This directly establishes that `0x39BC4` consumes the lookup records built by `0x36FC8` during bitstream decoding.
+- The routine extracts fields from a buffered 64-bit input word, updates byte/bit cursors, checks input bounds, and branches to error paths when bit counts or source ranges are invalid.
+- It writes decoded data into an output buffer and includes scalar/vector copy loops plus overlap-aware copy paths around `0x3B468–0x3B5F0`. This is compatible with history/reference copying, but the exact token grammar and whether the copy is a match/back-reference are not yet proven.
+- High confidence: `0x39BC4` is a table-driven bitstream decoder consuming the records produced by `0x36FC8`, and it emits output bytes. The three tables are not yet assigned semantic roles.
+- Do not label the tables literal/length, distance, or code-length tables, and do not name the block codec. The earlier LZ4-frame-compatible hypothesis remains unproven as an identification of the block codec.
+- Detailed local evidence: `PR21_decoder_static_findings_37.txt`, SHA-256 `6db357c925bacab6aacdfe73c73c0c683b3d4d953a060bc6c83d3376677fa9aa`.
+- No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` call edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

@@ -334,3 +334,14 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Do not assign table roles (literal/length/distance/code-length) or name a codec family yet. No NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` call edge is established.
 - Detailed local evidence: `PR21_decoder_static_findings_38.txt`, SHA-256 `a8b95c0fc9a919df8b9d6ef883cd37bca12151d5303e8cf0796459205ed9fb3c`.
 - Static only; no runtime decode, game/device test, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### Correction and complete table-consumer address map — Finding 39
+
+- Correction to Finding 38: the three-record lookup sequence at `0x3D2DC–0x3D30C` belongs to `0x3CF54`, not `0x3BBCC`. The earlier routine attribution was incorrect; the record-layout observation remains valid.
+- Reinspection found two three-record lookup sequences inside `0x3BBCC`: `0x3BF7C–0x3BFB4` and `0x3C84C–0x3C884`. Both scale indices by 8 and read record fields at `+0x00) (16-bit), `+0x02/+0x03` (bytes), and `+0x04` (32-bit).
+- The corresponding sequence inside `0x3CF54` is at `0x3D2D0–0x3D30C`, with the same index scaling and field layout.
+- Together with `0x39BC4` at `0x3A020–0x3A05C` (Finding 37), all three decoder paths now have direct evidence of consuming the same compact 8-byte lookup-record layout.
+- High confidence: the three routines share a table representation or compatible table-driven decoding subsystem. This does not prove identical symbol grammar, table roles, or codec family. The two lookup phases inside `0x3BBCC` need separate tracing.
+- Detailed local evidence: `PR21_decoder_static_findings_39.txt`, SHA-256 `7bc0ea3b6cda192f66b23912d6d12c6e80e53059c4839a8befd917cc6a07f254`.
+- Static only; no runtime decode, game/device test, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

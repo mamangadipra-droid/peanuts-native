@@ -76,6 +76,18 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - No NXHOST → `libzbicdec` or NXHOST → `libunoodle` decoder-loading/call edge was established in this pass. Other loader callsites and indirect dispatch remain open.
 - Detailed local evidence: `PR21_decoder_static_findings_19.txt`, SHA-256 `ce1004a242e09008dc8018a50f3fee15da865b4e2947b237a291da23d4567e32`.
 
+
+
+### NXHOST loader callsite classification — Findings 20
+
+- Rechecked the protected NXHOST SHA-256: `a01e5995d6e1e5c4d25e0a83e323a90800f789dc9e121a47c69fba396943abf6`.
+- Dynamic relocations confirm `dladdr`, `dlopen`, `dlsym`, `dlerror`, and `dlclose` are available in NXHOST.
+- Inspected callsites classify to the graphics stack: `0x58e1c0` opens `libvulkan.so`; `0x5bece4` opens `libnxadreno.so`; `0x5ec230` and `0x5ec248` open `libEGL.so` and `libGLESv2.so`; `0x5f0bac` opens/resolves the Vulkan path. The EGL/GLES initializer stores handles and later resolves requested symbols through `dlsym`, including an indirect branch through the resolved pointer.
+- These inspected loader paths are graphics initialization/resolution, not evidence of ZBICDEC/Zstandard or LIBUNOODLE loading.
+- Oodle markers and diagnostics remain present, but this pass did not establish an Oodle shared-library load target or direct NXHOST → `libunoodle.so` call edge. The Oodle job/serve flow remains a separate trace task.
+- No runtime loading/decompression was performed; this is a bounded static callsite classification, not proof that no other indirect path exists.
+- Detailed local evidence: `PR21_decoder_static_findings_20.txt`, SHA-256 `fc32793b0620601f6af2fee21eaa280bcdeeb990a248a4781ba955aa3e00452c`.
+
 ## Next investigation steps
 
 1. Locate NXIMPORT code references to NCZ markers and reconstruct the NCZ section/block loop, including source offsets, compressed lengths, expected output lengths, codec fields, and bounds checks.

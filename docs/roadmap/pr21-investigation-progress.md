@@ -132,3 +132,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The originating module is still not identified as `libunoodle.so`. Static only; no runtime decode or device test. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
 - Detailed local evidence: `PR21_decoder_static_findings_22.txt`, SHA-256 `c5ca37b066da79121db41b1e00e724257700c2ee04fc098fa725484c075a689d`.
 
+
+
+### NXHOST Oodle resolver metadata-to-address trace — Findings 23
+
+- Rechecked all six protected binary SHA-256 identities; all remain unchanged.
+- NXHOST forms the four streaming callback addresses by adding metadata-derived offsets to a module image base loaded from descriptor field `[descriptor+0x10]`. The resulting slots are `+0xa98`, `+0xaa0`, `+0xab0`, and `+0xaa8`; they are not fixed absolute code addresses.
+- Resolver helper `0x4f9c2c` obtains a bounded image region from descriptor fields `+0x28` and `+0x30`, searches it with `memmem` for the requested symbol name, and retains up to 16 candidate offsets.
+- The candidate path checks MOD0 magic `0x30444f4d`, reads a signed header-relative offset, and parses compact metadata records through `0x4fa04c`.
+- `0x4fa04c` directly shows type-dependent reads: type 3 reads 32 bits, type 4 reads 64 bits, and type 0xb reads a sign-extended 32-bit value; it advances a caller-owned cursor and applies base/offset adjustment selected by flag bits. Other types enter an error path.
+- This establishes that the Oodle streaming callbacks are resolved from structured metadata in a MOD0-bearing module image, rather than being hard-coded NXHOST addresses. Combined with Finding 22, slot `+0xab0` remains strongly indicated as `OodleLZDecoder_DecodeSome`.
+- Exact metadata specification, module identity, descriptor producer, ABI prototypes, and whether the image is `libunoodle.so` remain unproven. No runtime loading/decompression or device test was performed.
+- Detailed local evidence: `PR21_decoder_static_findings_23.txt`, SHA-256 `1ec1fb9dd1e0a2ddd5756ecca46602ef1600465a4159661fc6e0d30a83a20528`.
+

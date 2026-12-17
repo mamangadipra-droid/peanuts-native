@@ -82,7 +82,7 @@ final class RuntimeShaders {
      * files are rewriter cache hashes, NOT NSO Build IDs.
      */
     static boolean profileMatchesDump(Context c, String titleId, File dump, File jobFile) throws IOException {
-        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || dump == null || !dump.isDirectory()
+        if (!"0100830004FB6000".equalsIgnoreCase(titleId) || dump == null || !dump.exists()
                 || jobFile == null || !jobFile.isFile()) return false;
         try {
             JSONObject job = new JSONObject(new String(Files.readAllBytes(jobFile.toPath()), StandardCharsets.UTF_8));
@@ -124,9 +124,16 @@ final class RuntimeShaders {
                 }
             }
             if (!titleId.equalsIgnoreCase(packTitle) || !"0".equals(packVersion) || romfsPath.isEmpty()) return false;
-            File root = dump.getCanonicalFile();
-            File romfs = new File(root, romfsPath).getCanonicalFile();
-            if (!romfs.isDirectory() || !romfs.toPath().startsWith(root.toPath())) return false;
+            if (dump.isDirectory()) {
+                File root = dump.getCanonicalFile();
+                File romfs = new File(root, romfsPath).getCanonicalFile();
+                if (!romfs.isDirectory() || !romfs.toPath().startsWith(root.toPath())) return false;
+            } else {
+                // NUP dumps use a virtual "<file>.nup:base/..." path in pack.tsv; the
+                // packer has already opened that package and only writes this manifest
+                // after the selected base RomFS has been accepted.
+                if (!romfsPath.startsWith(dump.getName() + ":base/")) return false;
+            }
 
             JSONArray modules = job.optJSONArray("code_modules");
             if (modules == null || modules.length() != 5) return false;

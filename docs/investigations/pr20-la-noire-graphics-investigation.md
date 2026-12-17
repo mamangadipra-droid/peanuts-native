@@ -148,3 +148,63 @@ This is evidence that the four captured code payloads are absent from the four s
 2. Identify additional package inputs/archives that may contain their code.
 3. Correlate the repeatedly missing vertex key `1149559205114c75` and the other three keys with the affected draw/render-target sequence before proposing any graphics fix.
 4. Keep source, archive, and runtime configuration unchanged until that causal link is established.
+
+
+## Checkpoint — validated runtime dumps and archive-coverage root cause (2026-12-17)
+
+### Runtime dump integrity
+
+The user supplied `pr20-shader-evidence-20261217.tar.gz`. The archive opened successfully (5,849,305 bytes; 22 tar entries). It contains all four package BINs and both dump directories.
+
+The two dump directories are byte-for-byte identical for all eight files. Each key has a 2,104-byte control section and a 512-byte code area. The control header is NVN1 (`34 12 76 98`); control +0x20 declares `0x838` bytes and +0x704 declares `0x200` code bytes. Each code area begins with graphics magic `0x12345678`; SPH word 0 at +0x30 yields stage bits 1 for the three vertex shaders and 5 for the pixel shader, consistent with runtime stage slots 0 and 1.
+
+Recomputed `SHA256(ctl || code)[:8]` exactly matches every filename:
+- `c044d8759d2a5c7d`
+- `46a916b6c242e79e`
+- `17d6f46fab363d91`
+- `1149559205114c75`
+
+Per-file SHA-256:
+| Key | CTL SHA-256 | CODE SHA-256 |
+|---|---|---|
+| `c044d8759d2a5c7d` | `b77f9ee195b00ecdeedd7b177804e4570b1faddd1500b62ab0644aad43c10850` | `99fe857aa3cc7ad0cc2d2e90adf3528e1e28e550a617f518f3f6d1ff67a7067f` |
+| `46a916b6c242e79e` | `565de4117d8f2d0a804e48a2789e62573e025e79fc9fca2427c68b86bbede8ef` | `eb0bab07d40e2932a3fee6d1d4a1b0a4a806880d905d7bf732191a03133bc885` |
+| `17d6f46fab363d91` | `700d419c03b6be597d6d5787ad6c683d577e2e355d01385a316114e4af84daab` | `996dc4c2e9fa9573364acdbbe2fe9558423a1ad5e27a01e0f2fd051de60e84eb` |
+| `1149559205114c75` | `fb03d8d2c43bef1772d6a446de269da216240c5f470e22dadc9571485139a50d` | `a18baed71b0b29e5c6beccc185166d84efe6f5f354c0f956ad2468fbb10ca24e` |
+
+### Archive comparison
+
+All four supplied BTCDBTCD files were independently parsed to exact EOF using the package format described in `vk_android_build.py:record_key()`:
+- `vs_final.bin`: 919 records; exact EOF at 5,624,592 bytes.
+- `ps_final.bin`: 3,561 records; exact EOF at 16,845,552 bytes.
+- `vs_main.bin`: 1 record; exact EOF at 2,672 bytes.
+- `ps_main.bin`: 5 records; exact EOF at 26,160 bytes.
+
+For each of the four runtime code SHA-256 values, there are zero matching code records in those four package files; there are also zero exact runtime-key matches. This conclusion is limited to these four package BINs and does not exclude other game archives or transformed code.
+
+### Source-level explanation for incomplete shader coverage
+
+Inspected PR20 branch source at the then-current head `730d5f097c1c11709ccb1f99fcecdc89ae564925`:
+- `dm/gfx/tools/shader_split.py:4387-4422` already has a bounded L.A. Noire WAD reader path. It scans WAD members individually and gives special handling to `programs.vfp.nx` through `noire_vfp_shaders()`; other members are scanned for known shader/GLSLC formats.
+- `dm/gfx/tools/shader_split.py:4497-4510` explicitly states large L.A. Noire `.big.nx` archives are not decoded by current member readers. It only performs a read-only raw signature scan and returns incomplete coverage; for `populated.bd.big.nx`, it explicitly names undecoded `.env.chunkpack.nx` / `.graphics.pvscell.chunk.nx` payloads.
+- `dm/gfx/tools/shader_split.py:5048-5057` expects captured runtime GLSLC outputs under `glslc_capture` and host-missing-shader dumps under `nvn_shdump`. The latter are taken after scanning files; file-derived copies take precedence.
+- `dm/gfx/tools/shader_split.py:493-514` validates saved dump files by stage, control/code consistency, and recomputed key before accepting them.
+- `dm/games/0100830004FB6000/game.tsv` marks the profile experimental and explicitly says runtime GLSLC is expected; the RomFS identity/provenance remains unverified.
+- `dm/gfx/vk_android/vka_shader.c:1044-1084` records a library miss as `VKA_BAD_MISSING`, logs the missing key, and optionally saves its control/code bytes.
+
+### Device build-log evidence
+
+The supplied 2026-12-17 07:52 build log (PR branch build commit shown as `10d8dc1`) reports:
+- Full shader translation attempted for 4,486 map entries; 4,486 translated/validated and 4,518 SPIR-V modules validated.
+- Despite tool exit code 0, Prepare deliberately stopped with: `Try anyway made only a partial shader library; L.A. Noire's 4,486-entry map is not covered by the six shaders visible in this dump. Do not continue to Pack with this fallback result. The BIG.NX/chunkpack archive decoder must recover the mapped shaders first.`
+- This is a safe blocker, not a translator crash or a failed archive read. The build did not proceed to Pack.
+
+### Conclusions and boundaries
+
+**Confirmed:** runtime dump files are valid and internally key-consistent; the four code payloads are absent by exact SHA-256 from the four supplied package BINs; the current splitter explicitly lacks large BIG.NX/chunkpack member decoding; Prepare detects incomplete coverage and stops safely.
+
+**Not established:** which BIG.NX member contains each of the four shaders; whether these exact four runtime shaders are GLSLC outputs; whether their absence alone caused the teal screen; whether the pre-rasterization pipeline-library refusal caused the teal screen.
+
+**Next engineering target:** develop or validate a strictly read-only, bounds-checked decoder for the actual `.big.nx` / nested chunkpack formats, using the existing device archive and offset-sidecar evidence. Do not reuse the unvalidated trailer-table formula previously rejected for `populated.bd.big.nx`. Correlate recovered shader records against the 4,486 map entries and four runtime code hashes before changing production split logic.
+
+No source, runtime configuration, game archive, or APK was modified during this checkpoint. PR20 remains Draft and unmerged.

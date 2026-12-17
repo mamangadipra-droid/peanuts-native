@@ -53,6 +53,18 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - `libunoodle` contains a stream parser and dispatch paths associated with Kraken, Mermaid, and Leviathan IDs; visible LZNA and BitKnit dispatch targets are failure stubs in this binary.
 - `libnxhost` contains an Oodle-related module/symbol-resolution path and Oodle job/serve diagnostics; a direct NXHOST-to-LIBUNOODLE call edge has not been established.
 
+
+
+### NXIMPORT marker xref and libdl audit — Findings 18
+
+- Rechecked the protected NXIMPORT binary identity: SHA-256 remains `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- ELF layout: `.rodata` VA/file offset `0x2550`, size `0x5b58`; `.text` VA `0x10c50`, file offset `0xcc50`, size `0x2fe00`.
+- NCZ marker byte occurrences include `NCZBLOCK` at `0x2e40`, `NCZSECT2` at `0x31a8` and `0x5608`, and `NCZSECTN` at `0x4a79` and `0x5434`.
+- Full dynamic undefined-symbol and relocation audit found no direct `dlopen`, `dlsym`, `dlclose`, or `dlerror` imports/relocations. The observed zlib JUMP_SLOT relocations are `inflateInit2_`, `inflate`, and `inflateEnd`.
+- A first AArch64 disassembly xref sweep did not identify direct ADR/ADRP+ADD-style references resolving to the NCZ marker strings. This is a bounded negative result only; pointer tables, indirect address materialization, or other code paths remain possible.
+- Consequently, NCZ strings remain string-level evidence; the executable NCZ parser and its block loop are not yet reconstructed. Direct NXIMPORT → `zbic_decompress` remains unproven.
+- Local detailed evidence: `PR21_decoder_static_findings_18.txt`, SHA-256 `db0438b643405bb477b5fc83e61e34948749b3c54a79424c49adbd26e316ad34`.
+
 ## Next investigation steps
 
 1. Locate NXIMPORT code references to NCZ markers and reconstruct the NCZ section/block loop, including source offsets, compressed lengths, expected output lengths, codec fields, and bounds checks.

@@ -115,12 +115,12 @@ public final class RuntimeShaderMapTest {
     def test_la_noire_baseline_and_captured_keys_are_both_required(self):
         title = '0100830004FB6000'
         profile = (
-            'vs_static.bin\\t0\\tvertex\\t0000000000000001\\t/base/vertex\\n'
-            'ps_static.bin\\t0\\tpixel\\t0000000000000002\\t/base/pixel\\n'
+            'vs_static.bin\t0\tvertex\t0000000000000001\t/base/vertex\n'
+            'ps_static.bin\t0\tpixel\t0000000000000002\t/base/pixel\n'
         )
         split = (
-            'vs_capture.bin\\t0\\tvertex\\t0000000000000003\\t/glslc_capture/one.glslc\\n'
-            'ps_capture.bin\\t0\\tpixel\\t0000000000000004\\t/glslc_capture/two.glslc\\n'
+            'vs_capture.bin\t0\tvertex\t0000000000000003\t/glslc_capture/one.glslc\n'
+            'ps_capture.bin\t0\tpixel\t0000000000000004\t/glslc_capture/two.glslc\n'
         )
         entries = {f'dm/games/{title}/shader_map.tsv': profile}
 

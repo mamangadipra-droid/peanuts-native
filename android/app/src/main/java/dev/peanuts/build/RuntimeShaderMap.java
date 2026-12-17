@@ -276,7 +276,7 @@ public final class RuntimeShaderMap {
                 if (map) found = true;
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
                 for (String line; (line = r.readLine()) != null; ) {
-                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("package\\t")) continue;
+                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("package\t")) continue;
                     String[] cols = line.split("\\t");
                     try {
                         if (map && cols.length >= 5 && cols[0].endsWith(".bin") && !cols[4].startsWith("/glslc_capture/")) keys.add(Long.parseUnsignedLong(cols[3], 16));

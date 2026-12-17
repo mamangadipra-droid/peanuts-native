@@ -220,3 +220,14 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Detailed local evidence: `PR21_decoder_static_findings_29.txt`, SHA-256 `bf495e5c0afe6458d96270c466512b1a686ed19e4f6787d2c88c65ad0501694b`.
 - Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
 
+
+
+### NXIMPORT block worker codec callback dispatch — Findings 30
+
+- Rechecked NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Follow-up disassembly of helper `0x35F00` shows it is a dispatch/cleanup wrapper, not the codec body itself.
+- It reads state at offsets `+0x75E8`, `+0x75F0), and `+0x7600) from its context. The nested state contains a callback pointer at `+0x6AC8) and an associated opaque pointer at `+0x6AD0).
+- On the active path it loads the callback into `x28` and invokes it indirectly with `BLR x28`, passing the associated context pointer and either a nested object or its payload pointer. It then clears state fields and returns through common worker `0x357F4).
+- A separate initializer at `0x360C8) allocates a large state object (size immediate `0x176E0)) and invokes `0x35F00) as part of initialization/cleanup sequencing. This supports a callback-driven codec/plugin architecture in NXIMPORT, but does not identify the callback implementation or codec.
+- Combined with Finding 29, the NCZ per-block worker reaches a reusable context whose decode operation is indirect. The next critical task is to trace where the callback at nested state `+0x6AC8) is installed and whether it points to zlib, an internal codec, or a separately loaded module.
+- No direct NXIMPORT → `zbic_decompress` edge is established. No runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched.

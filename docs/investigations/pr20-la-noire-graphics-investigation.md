@@ -79,3 +79,19 @@ python3 compare_shader_dumps_btcd_audited.py --pkg-dir "$HOME/la-noire-pr20-rese
 ## Evidence discipline
 
 Keep observed output separate from interpretation. Do not infer that missing shader keys caused the teal screen without a demonstrated connection to the affected draw/render-target path. Do not patch or relaunch solely on the basis of this checkpoint.
+
+
+## Checkpoint — runtime shader dump discovery (2026-12-17)
+
+**User-provided Termux command (read-only):**
+```bash
+find "$HOME" /sdcard/Android/data/dev.nxnative.android.lanoire/files -type f \\( -name '*.ctl' -o -name '*.code' \\) -print 2>/dev/null | grep -E 'c044d8759d2a5c7d|46a916b6c242e79e|17d6f46fab363d91|1149559205114c75'
+```
+
+**Observed paths:** all four target keys have both `.ctl` and `.code` files in each of these two directories:
+- `~/la-noire-pr20-evidence-20261217/shdump_app`
+- `~/la-noire-pr20-restore-test/shdump_app`
+
+**What this establishes:** eight expected dump files per directory (four control files and four code files) were found by filename. It does not yet establish that the two directory sets are byte-identical, that the dump contents are complete/valid, or that their computed keys match their filenames.
+
+**Next step:** compare file sizes and SHA-256 across both dump directories without modifying them. If they are identical, run the audited matcher against one directory; if they differ, preserve and compare both results separately. No game relaunch, source edit, archive edit, or runtime configuration change is required at this stage.

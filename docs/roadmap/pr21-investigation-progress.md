@@ -184,3 +184,25 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The export/dependency inventory does not establish that NXHOST calls LIBUNOODLE or ZBICDEC in the affected graphics path; nor does NXIMPORT's zlib dependency prove a particular asset decoder call path.
 - Actual `pack.tsv`, module image, runtime loader trace, and crash reproduction remain unavailable. Root cause is not proven. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
 - Detailed local evidence: `PR21_decoder_static_findings_26.txt`, SHA-256 `e52bb18bf2c2d80888a9b0fc96f76409a979e9d0df653c49ede637b5fd4fa130`.
+
+
+### NXIMPORT NCZ section/block parser reconstruction — Findings 27
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- At VA `0x19F78`, code reads a 16-byte header from file offset `0x4000) through helper `0x133CC`, then compares the first 64-bit word against NCZSECT2 and NCZSECTN magic values.
+- NCZSECT2 takes an explicit unsupported-newer-layout error path. NCZSECTN continues into table parsing.
+- The NCZSECTN path reads a count/parameter, performs overflow and bounds checks, allocates a staging buffer and metadata arrays, then iterates 64-byte records. It inspects fields at record offsets `+0x08`, `+0x10`, `+0x20), and `+0x30); exact semantic names remain unresolved.
+- After the section table, code checks for NCZBLOCK. If absent, it selects a fallback/legacy path. If present, it reads and validates a 24-byte block-table header, a codec/type byte, block count, and power-of-two block-size parameter, then builds block-size and physical-offset arrays with bounds checks.
+- This establishes a parser for NCZSECTN plus optional NCZBLOCK metadata. It does not yet identify the codec dispatch target or prove a call into LIBZBICDEC.
+- Detailed local evidence: `PR21_decoder_static_findings_27.txt`, SHA-256 `cd354e7cee6e0fd1d2adc9cc27633e0ad4055616959816a94d2efb4c9c810514`.
+
+### NXIMPORT TLS range cache and key/XOR transform — Findings 28
+
+- Rechecked all six protected binary SHA-256 identities; all remain unchanged.
+- In the caller at `0x1A638), requested ranges are validated against context size. The code handles a leading partial 16-KiB chunk, passes the remaining range to `0x1B598), then passes the acquired bytes to `0x1B7C0).
+- `0x1B598) initializes/retrieves a pthread TLS object, allocating a 56-byte per-thread state when absent. It derives a chunk index using context shift metadata, uses 16-KiB chunk geometry, maintains a reusable buffer, and grows it with `realloc` when required. It copies the requested in-chunk range to the caller.
+- `0x1B7C0) is a separate routine. It binary-searches a sorted 0x20-byte record array, validates ranges and record type, obtains key material through helper `0x116A8), and applies a key-dependent XOR transform. SIMD and bytewise paths are both visible. The caller invokes this transform after range acquisition.
+- This supports a two-stage mechanism: range/cache read, followed by key-dependent transformation. It is **not yet proven** that this is the NCZ block decode path; context and call-graph ownership must be resolved before assigning it to NCZ.
+- Correction: `0x1B7C0) is the key/XOR transform, not the cache reader. `0x1B598) is the TLS-backed range/cache reader.
+- Detailed local evidence: `PR21_decoder_static_findings_28.txt`, SHA-256 `d231ade98dff11f2e6eab691bbdb12fb3f35cd4978f06d495aafaeaa09686e65`.
+

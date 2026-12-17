@@ -57,11 +57,11 @@ DM_PROBE_ALL=1
 - `main+0x502480`: entry to a separate memory-manager setup routine. It calls `nn::os::QueryMemoryInfo`, computes an aligned size, calls `nn::os::SetMemoryHeapSize`, then calls `nn::os::AllocateMemoryBlock`.
 - `main+0x5024a0`: after the aligned-size calculation; `x19` is the size passed onward.
 - `main+0x5024b0`: immediately before the `bl` to `nn::os::AllocateMemoryBlock`; this is the safe `mov x1, x19` instruction, with `x0` pointing to the local output pointer and `x1` holding the requested size.
-- `main+0x5024bc`: reached only when `AllocateMemoryBlock` returns success (w0 = 0); `x0` is then the allocated memory-block pointer. The following call to `main+0x220` initializes the global memory-manager object at `0x1e48000 + 0xd8/e0/e8`, which makes the allocation helper's guard nonzero.
+- `main+0x5024bc`: reached only when `AllocateMemoryBlock` returns success (w0 = 0); `x0` is then the allocated memory-block pointer. the following call to `main+0x220` initializes the global memory-manager object at `0x1e48000 + 0xd8/e0/e8`, which makes the allocation helper's guard nonzero.
 - `main+0x5024c8`: the setup routine's common epilogue. Comparing this hit with `main+0x5024bc` distinguishes a successful memory-block allocation from the error branch that skips global memory-manager initialization.
 - `main+0x68d5d8`: after the slot-0 allocation's null check and optional store. `x0` is the returned region pointer: zero means the allocation did not provide slot 0; nonzero means it did.
 
-The observed `main+0x408` instruction is `adrp x0, ...`, a PC-relative instruction. It is **not** a safe probe site and must not be used. The safe callback-present site is `main+0x404`.
+The observed `main+0x408` instruction is `adrp x0` with a PC-relative page target. It is not a safe probe site and must not be used. The safe callback-present site is `main+0x404`.
 
 The 2026-12-06 device log confirms the 868 MiB request and shows `x0=0` at `main+0x68d5d8`. It also records the old `main+0x408` probe as installed but never hit. Since `main+0x408` follows the `cbz x8, 0x420` at `main+0x400`, this is consistent with the pool-size guard being zero and the helper taking its null path. The `x8=0` printed at the `main+0x3f0` entry is stale because the global load has not executed yet; it is not evidence by itself.
 
@@ -79,7 +79,7 @@ A later device log (`0100801011C3E000-20261205-235210.log`, same main build ID) 
 
 The requested heap plus the three modules exceeds the configured app pool. The module image total is 0x4200000 (66 MiB), while the reported used-memory baseline is 0x4000000 (64 MiB). The repository's separate `heap_signals` pool-check rule would round the module total to 66 MiB and propose `mem_used=0x4600000` (70 MiB, including its 4 MiB margin) **if the same failure is reproduced by the normal host heap check**. This is a candidate for the *used-memory accounting key only*, not a reason to enlarge the heap, alias region, reserve, stack, or app pool.
 
-This line is **not** the helper's `SetHeapSize OOM: req ...` signal and supplies no alias-region high-water mark. The current host implementation in `dm/host/hle_svc.c` returns `ResultLimitReached` when `size + module image` exceeds `APP_POOL`; the game's startup path is documented in that source as retrying in 2 MiB decrements. Therefore this log line may be the first rejected heap-size attempt rather than the final outcome. The supplied log has no later `[mem] heap ...` success line, so it does not show whether the retry succeeded. It does not determine the heap/alias split and does not explain the later write to `0x9fff30`. Confirm the retry outcome and reproduce this pool-check line in the repository's normal heap-check run before changing `mem_used`. Keep the runtime crash diagnosis separate.
+This line is not the helper's `SetHeapSize OOM: req ...` signal and supplies no alias-region high-water mark. The current host implementation in `dm/host/hle_svc.c` returns `ResultLimitReached` when `size + module image` exceeds `APP_POOL`; the game's startup path is documented in that source as retrying in 2 MiB decrements. Therefore this log line may be the first rejected heap-size attempt rather than the final outcome. The supplied log has no later `[mem] heap ...` success line, so it does not show whether the retry succeeded. It does not determine the heap/alias split and does not explain the later write to `0x9fff30`. Confirm the retry outcome and reproduce this pool-check line in the repository's normal heap-check run before changing `mem_used`. Keep the runtime crash diagnosis separate.
 
 ## Device-log-derived app-pool accounting correction — 2026-12-06 01:05:42
 
@@ -96,6 +96,8 @@ This is a **profile-level accounting correction**, not a larger heap or a device
 This is the first runtime-profile change justified by the supplied device log. It is **not yet proof that the game boots**: the next Android build must confirm that the log reports a successful `[mem] heap ...` line and that the region-0 allocation at `main+0x3f0` returns a non-null pointer. If the 868 MiB allocation still fails after the heap is opened, continue with the allocator callback and mapping investigation; do not increase `mem_reserve`, `mem_alias`, `mem_stack`, or `app_pool` based on this signal.
 
 ## Required diagnosis before runtime changes
+
+Do not infer a replacement memory layout from a device pool-fit warning or a partial log.
 
 1. Re-run profile generation against the exact user-supplied ExeFS and NPDM. Record the detected system-resource size, the main module imports (especially `nn::os::SetMemoryHeapSize`), each loaded module's image/BSS sizes, and the generated values.
 2. When the profile has virtual-address memory and the game calls `SetMemoryHeapSize`, run the repository's normal host heap check and preserve its raw log. Use `profile_guess.heap_signals` only on those actual heap-check signals. The later device log contains a failed pool-fit line that suggests a 70 MiB `mem_used` candidate, but it is not the host heap-check result and cannot size the heap/alias split.

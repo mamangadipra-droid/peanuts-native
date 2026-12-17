@@ -294,3 +294,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Exact table semantics and codec family remain unresolved. Do not call this Huffman, FSE/ANS, LZ4 block, or any other named codec until table construction, output writes, and literal/match/distance behavior are traced.
 - Detailed local evidence: `PR21_decoder_static_findings_35.txt`, SHA-256 `e91503060ab12da4c1f7ea6baec86ea95b44e4ecf558862123d74ac5a48aceb4`.
 - No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT helper 0x36FC8 code-length table construction — Finding 36
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Helper `0x36FC8`, called by the mode-2 path of `0x399EC`, receives a signed 16-bit per-entry array plus symbol/table inputs and table-width parameters.
+- It iterates the signed 16-bit values, treats `-1` specially, maintains per-length counters, initializes lookup-table regions (including SIMD table initialization), and fills slots using length-dependent indexing.
+- Its final construction loop uses `CLZ`-derived bit positions, increments per-length counters, and writes compact records containing code/bit-length-related values, byte-sized symbols, and 32-bit table values.
+- High-confidence interpretation: `0x36FC8` builds a code-length-driven decode lookup table, strongly consistent with a Huffman-style table builder. This identifies a Huffman-style component inside NXIMPORT; it does **not** identify the outer block codec or prove LZ4 compatibility.
+- The three tables passed through `0x399EC` are not yet mapped to literal/length, distance, or code-length alphabets. Their consumers and symbol semantics remain unresolved.
+- Detailed local evidence: `PR21_decoder_static_findings_36.txt`, SHA-256 `fa0d0db796a9e8600d5dc1e66b7b0422f772a01d83e669bc283c3203b10975b0`.
+- No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

@@ -320,3 +320,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Do not label the tables literal/length, distance, or code-length tables, and do not name the block codec. The earlier LZ4-frame-compatible hypothesis remains unproven as an identification of the block codec.
 - Detailed local evidence: `PR21_decoder_static_findings_37.txt`, SHA-256 `6db357c925bacab6aacdfe73c73c0c683b3d4d953a060bc6c83d3376677fa9aa`.
 - No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` call edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT comparison of decoder paths 0x39BC4, 0x3BBCC, and 0x3CF54 — Finding 38
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Dispatcher callsites at `0x369E4`, `0x36A0C`, and `0x36A14` select three distinct routines: `0x39BC4`, `0x3BBCC`, and `0x3CF54`. They are separate code paths, not aliases.
+- `0x3BBCC` initializes state and loads context fields including `+0x75A8` and `+0x7698`; it performs bounded bit-buffer parsing. At `0x3D2DC–0x3D30C`, it computes three record addresses using 8-byte index scaling, then reads fields at `+0x00` (16-bit), `+0x02` (byte), `+0x03` (byte), and `+0x04` (32-bit). This matches the record layout previously observed in the `0x36FC8` builder and `0x39BC4` consumer.
+- At `0x3D314–0x3D3BC`, `0x3BBCC` conditionally extracts additional bit fields using record byte fields, adjusts bit counts, and combines extracted values with 32-bit record values.
+- `0x3CF54` is a distinct routine. Its initial input cursor depends on context state at `+0x683C/+0xE64`: when nonzero it loads `+0x7690`; otherwise it derives a cursor from the supplied input pointer and offset. It also loads `+0x75A8` and `+0x75C8` for bounded setup.
+- In `0x39BC4`, output-copy paths around `0x3B1BC–0x3B248` and `0x3B468–0x3B5FC` derive a source position from a maintained source cursor plus decoded state, check it against a context boundary, and copy bytes/vectors into the advancing output pointer. Overlap-aware paths are present. This establishes history/reference-style copying at the memory-operation level, but not the exact distance/length grammar.
+- High confidence: `0x39BC4` and `0x3BBCC` consume three 8-byte lookup-record streams with the same field layout. Medium confidence: the three routines are related decoder variants/modes within one structured bitstream subsystem. Their exact mode distinctions and symbol grammar remain unresolved.
+- Do not assign table roles (literal/length/distance/code-length) or name a codec family yet. No NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` call edge is established.
+- Detailed local evidence: `PR21_decoder_static_findings_38.txt`, SHA-256 `a8b95c0fc9a919df8b9d6ef883cd37bca12151d5303e8cf0796459205ed9fb3c`.
+- Static only; no runtime decode, game/device test, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

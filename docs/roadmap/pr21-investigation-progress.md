@@ -145,3 +145,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Exact metadata specification, module identity, descriptor producer, ABI prototypes, and whether the image is `libunoodle.so` remain unproven. No runtime loading/decompression or device test was performed.
 - Detailed local evidence: `PR21_decoder_static_findings_23.txt`, SHA-256 `1ec1fb9dd1e0a2ddd5756ecca46602ef1600465a4159661fc6e0d30a83a20528`.
 
+
+
+### NXHOST module registry and six-library ELF boundary inventory — Findings 24
+
+- Rechecked SHA-256 identities for all six protected ARM64 libraries; all remain unchanged.
+- In `nxhost_graphics_set` (entry VA `0x4f5d94`), NXHOST reads a module count through global pointer `[0xd08000 + 0xcd8]` and a module-record array through `[0xd08000 + 0xce0]`.
+- Records are traversed with stride `0x2e0`; the first field is compared as a module-name string and field `+0x10` is used as the image base. Records are passed to resolver `0x4f9c2c`.
+- The same function passes a selected record to the resolver with `OodleLZ_Decompress` at `0x4f9114–0x4f9134`, and later resolves the streaming callback offsets before adding them to the image base at `0x4f9244–0x4f9288`.
+- This establishes that the Oodle resolver consumes records from NXHOST's populated module registry. The registry producer, exact matching module name, and identity of the image containing the callbacks remain unproven; in particular, no direct link to `libunoodle.so` is established.
+- ELF boundary inventory: NXHOST depends on Android audio/media/log, math, dl, zlib and libc; NXIMPORT depends on log, zlib, math, dl and libc; game-specific NXLAUNCH depends on NXHOST plus Android/log/math/dl/libc; NXP ACK depends on Python 3.14/dl/libc; LIBUNOODLE depends on math/dl/libc; ZBICDEC depends on dl/libc. Export surfaces include NXHOST graphics/bridge functions, NXIMPORT ROMFS/NUP/ExeFS functions, NXLAUNCH JNI bridge functions, NXP ACK `dm_pack_*`, LIBUNOODLE `unoodle_main/unoodle_source`, and ZBICDEC `zbic_decompress/zbic_error_name`.
+- DT_NEEDED and exports describe ELF boundaries only; they do not prove full internal call graphs or exclude indirect function-pointer relationships. No runtime loading/decode or device test was performed.
+- Detailed local evidence: `PR21_decoder_static_findings_24.txt`, SHA-256 `7787ac03488c247bc793c917a0a241f5ad16e010b87dcfe09ca418b1eb30471f`.
+

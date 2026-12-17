@@ -345,3 +345,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - High confidence: the three routines share a table representation or compatible table-driven decoding subsystem. This does not prove identical symbol grammar, table roles, or codec family. The two lookup phases inside `0x3BBCC` need separate tracing.
 - Detailed local evidence: `PR21_decoder_static_findings_39.txt`, SHA-256 `7bc0ea3b6cda192f66b23912d6d12c6e80e53059c4839a8befd917cc6a07f254`.
 - Static only; no runtime decode, game/device test, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT lookup phases and overlap-sensitive output copying — Finding 40
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- In `0x3BBCC`, the first three-table lookup phase is at `0x3BF70–0x3BF84), with record field reads at `0x3BF88–0x3BFB4`. It combines lookup-derived values with extracted bit fields at `0x3BFBC–0x3C040`.
+- A second distinct three-table lookup phase occurs at `0x3C840–0x3C854), with the same 8-byte record field reads at `0x3C858–0x3C884`. It repeats bit extraction and updates table index/base pairs at `0x3C888–0x3C9B0`. The two phases must be traced separately.
+- In `0x3CF54`, three index/base pairs are restored at `0x3D2C4–0x3D2D8`, scaled by 8, and consumed at `0x3D2DC–0x3D30C` using the same record layout.
+- Output-copy logic in `0x3CF54) forms an output-relative address at `0x3D494` and a related source-relative address at `0x3D49C`, performs range checks at `0x3D4A0–0x3D4B8`, and includes vector-copy and overlap-sensitive handling. A bounded `memmove` path is visible at `0x3D504–0x3D50C`.
+- High confidence: all three major paths consume the same compact 8-byte lookup-record representation; `0x3BBCC) has at least two distinct lookup/bit-extraction phases; and `0x3CF54) performs bounded output copying with overlap handling.
+- The memory operations do not yet prove that particular fields encode match distance/length. Table roles, exact symbol grammar, and inner block codec remain unresolved. Frame-magic/XXH64 evidence supports only an LZ4-frame-compatible outer-framing hypothesis, not identification of the inner block grammar.
+- Detailed local evidence: `PR21_decoder_static_findings_40.txt`, SHA-256 `dcc3063035461ad21c3ecfe14c7907e6cb574848492bd6efadab44996f530b32`.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

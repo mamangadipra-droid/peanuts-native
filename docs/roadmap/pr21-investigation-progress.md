@@ -158,3 +158,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - DT_NEEDED and exports describe ELF boundaries only; they do not prove full internal call graphs or exclude indirect function-pointer relationships. No runtime loading/decode or device test was performed.
 - Detailed local evidence: `PR21_decoder_static_findings_24.txt`, SHA-256 `7787ac03488c247bc793c917a0a241f5ad16e010b87dcfe09ca418b1eb30471f`.
 
+
+
+### NXHOST pack.tsv header parser format and metadata fields — Findings 25
+
+- Rechecked protected NXHOST SHA-256: `a01e5995d6e1e5c4d25e0a83e323a90800f789dc9e121a47c69fba396943abf6`.
+- Parser entry `0x516DC8` opens the generated `%s/pack.tsv` path, reads lines with `fgets`, and calls `sscanf` at `0x516F10`.
+- Direct byte extraction at the referenced format-string file offset confirms the exact parser format: `# %47s %lx`. The parser therefore recognizes comment-style key/hex-value directives, not only ordinary tab-separated module rows.
+- Two directive names are independently confirmed: `PATCH_OFF` stores its parsed value at record offset `+0x1E8`; `IMAGE_SIZE` stores at `+0x1F0`.
+- Additional branches write parsed values to record offsets `+0x200`, `+0x208`, `+0x38`, `+0x40`, `+0x20`, `+0x28`, `+0x30`, `+0x1B0`, `+0x1D8`, `+0x48`, `+0x50`, and `+0x58`. Their complete semantic names are not all decoded yet.
+- A separate path parses an offset-like value with `strtoll` into `+0x1E0). A repeated-entry path allows up to eight 0x28-byte records, copying a string (bounded to 31 bytes) and storing an associated pointer/value at entry `+0x20`.
+- This establishes that each module record contains structured metadata beyond its name. It gives us a concrete way to test whether a module image's offsets and size metadata match the resolver's descriptor fields, but it does **not** prove the affected installation has malformed metadata or identify the runtime root cause.
+- Still required: decode every directive key, reconcile parser fields with the registry and resolver data flow, and inspect the actual installed `pack.tsv`. No runtime loading/decode or device test was performed. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+- Detailed local evidence: `PR21_decoder_static_findings_25.txt`, SHA-256 `b6dc711ded86803adfe32d0cb9aeffb549423c2c49456bf2e892bdd72e1b346a`.

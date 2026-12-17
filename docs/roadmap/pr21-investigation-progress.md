@@ -103,3 +103,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - PR20 rendering investigation and PR27 community integration remain untouched.
 - PR21 is the six-library investigation; PR22 is the universal decoder; PR23 is EXE game support.
 - Do not mark PR21 complete until call relationships, contracts, and test evidence are sufficient.
+
+
+### NXHOST Oodle symbol resolution and indirect call — Findings 21
+
+- Rechecked protected NXHOST SHA-256: `a01e5995d6e1e5c4d25e0a83e323a90800f789dc9e121a47c69fba396943abf6`.
+- At VA `0x4f9114–0x4f9134`, code materializes the exact string `OodleLZ_Decompress` (string VA `0x632b5`) and passes it to helper `0x4f9c2c`. This is a code reference, not merely an unreferenced string.
+- Helper `0x4f9c2c` uses bounded `memmem` scanning, retains up to 16 candidate offsets, and checks module metadata for MOD0 magic `0x30444f4d`; it calls parser helper `0x4fa04c`. The exact MOD0 table semantics are not fully reconstructed.
+- On the successful resolution path, code computes a module-relative candidate address and stores it in global slot `[0x1c76000 + 0xa80]`; the associated symbol-name pointer is stored separately at `[0x1c76000 + 0xa78]`.
+- At `0x4f9550–0x4f9598`, NXHOST loads the pointer from slot `+0xa80`, checks it for null, prepares a multi-register/stack argument set, and invokes it indirectly with `BLR x8` at `0x4f9598`. Together with the preceding exact symbol-name lookup, this is strong static evidence that NXHOST resolves and calls `OodleLZ_Decompress`.
+- A distinct pointer in slot `+0xa88` is called at `0x4f9544`; it must not be conflated with the resolved Oodle symbol. Other callback slots `+0xa98`, `+0xaa0`, `+0xab0`, and `+0xaa8` are used in a chunk/counter-oriented decode-like pipeline, but their exact names and prototypes remain unproven.
+- The trace does **not** identify the module image as `libunoodle.so`; no direct NXHOST → LIBUNOODLE edge is established. Exact C prototypes, argument meanings, ownership, and return semantics remain open. The string `OodleLZDecoder_DecodeSome` still needs its own xref/resolver trace.
+- Static only: no runtime loading or decompression was performed. PR20 and PR27 remain untouched; PR21 remains active and incomplete.
+- Detailed local evidence: `PR21_decoder_static_findings_21.txt`, SHA-256 `abf80038ddd049266f49176513760e2c8ff2af82b8e57d0ba266e905f6002fd2`.
+

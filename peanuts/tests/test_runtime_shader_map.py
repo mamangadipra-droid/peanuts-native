@@ -26,6 +26,7 @@ public final class RuntimeShaderMapTest {
             if (args.length == 2 && args[1].equals("all-runtime")) System.out.println(RuntimeShaderMap.allRuntime(new File(args[0])));   // PEANUTS
             else if (args.length > 2 && args[2].equals("capture-keys")) System.out.println("[" + RuntimeShaderMap.captureKeys(new FileInputStream(args[0]), args[1]) + "]");
             else if (args.length > 3 && args[3].equals("runtime-files")) System.out.println(RuntimeShaderMap.missingRuntime(new File(args[0]), new File(args[2])));
+            else if (args.length > 4 && args[4].equals("profile-capture")) System.out.println(RuntimeShaderMap.missingProfileAndCaptured(new FileInputStream(args[0]), new File(args[3]), args[1], new File(args[2])));
             else if (args.length > 4) System.out.println(RuntimeShaderMap.matchesBuild(new FileInputStream(args[0]), args[1], java.util.Arrays.asList(args[4].split(","))));
             else if (args.length > 3) System.out.println(RuntimeShaderMap.missingStatic(new FileInputStream(args[0]), args[1], new File(args[2])));
             else if (args.length > 2) System.out.println(RuntimeShaderMap.missing(new FileInputStream(args[0]), args[1], new File(args[2])));
@@ -67,6 +68,19 @@ public final class RuntimeShaderMapTest {
                            check=True, capture_output=True, text=True)
         return r.stdout.strip()
 
+    def missing_profile_capture(self, entries, title, split_text, library):
+        archive = self.root / 'tools-profile-capture.zip'
+        with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
+            for name, text in entries.items():
+                z.writestr(name, text)
+        split_map = self.root / 'split-capture-shader-map.tsv'
+        split_map.write_text(split_text)
+        r = subprocess.run(
+            ['java', '-cp', str(self.root), 'dev.peanuts.build.RuntimeShaderMapTest',
+             str(archive), title, str(library), str(split_map), 'profile-capture'],
+            check=True, capture_output=True, text=True)
+        return r.stdout.strip()
+
     def test_capture_keys(self):
         t = '0100F9F00C696000'
         shipped = {f'dm/games/{t}/game.tsv': (REPO / f'dm/games/{t}/game.tsv').read_text()}
@@ -97,6 +111,31 @@ public final class RuntimeShaderMapTest {
         }
         # The explicit L.A. Noire runtime marker must enable capture even when static shader rows exist.
         self.assertEqual(self.detect(entries, title), 'true')
+
+    def test_la_noire_baseline_and_captured_keys_are_both_required(self):
+        title = '0100830004FB6000'
+        profile = (
+            'vs_static.bin\\t0\\tvertex\\t0000000000000001\\t/base/vertex\\n'
+            'ps_static.bin\\t0\\tpixel\\t0000000000000002\\t/base/pixel\\n'
+        )
+        split = (
+            'vs_capture.bin\\t0\\tvertex\\t0000000000000003\\t/glslc_capture/one.glslc\\n'
+            'ps_capture.bin\\t0\\tpixel\\t0000000000000004\\t/glslc_capture/two.glslc\\n'
+        )
+        entries = {f'dm/games/{title}/shader_map.tsv': profile}
+
+        # Missing both capture outputs must be detected even with the complete baseline.
+        lib = self.library(title, [('0000000000000001', 1), ('0000000000000002', 1)])
+        self.assertEqual(self.missing_profile_capture(entries, title, split, lib), '2')
+
+        # Captures alone cannot mask a missing baseline shader.
+        lib = self.library(title, [('0000000000000002', 1), ('0000000000000003', 1), ('0000000000000004', 1)])
+        self.assertEqual(self.missing_profile_capture(entries, title, split, lib), '1')
+
+        # A complete baseline and all captured outputs pass.
+        lib = self.library(title, [('0000000000000001', 1), ('0000000000000002', 1),
+                                   ('0000000000000003', 1), ('0000000000000004', 1)])
+        self.assertEqual(self.missing_profile_capture(entries, title, split, lib), '0')
 
     def test_provisional_fallback_does_not_hide_malformed_map(self):
         title = '0100830004FB6000'

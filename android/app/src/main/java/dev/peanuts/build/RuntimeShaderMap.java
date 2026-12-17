@@ -247,6 +247,23 @@ public final class RuntimeShaderMap {
 
     /** Required file-based shaders: optional keys and deliberately selected libraries are not incomplete packs. */
     static int missingStatic(InputStream tools, String titleId, File library) throws IOException {
+        return missingKeys(profileStaticKeys(tools, titleId), titleId, library);
+    }
+
+    /**
+     * Check the immutable file-backed profile baseline together with keys emitted by the
+     * current full split's runtime-capture rows. The two sets are unioned so a key present
+     * in both sources is checked once, not counted twice.
+     */
+    public static int missingProfileAndCaptured(InputStream tools, File splitMap, String titleId, File library) throws IOException {
+        Set<Long> keys = profileStaticKeys(tools, titleId);
+        if (splitMap != null && splitMap.isFile()) {
+            for (String key : capturedKeys(splitMap)) keys.add(Long.parseUnsignedLong(key, 16));
+        }
+        return missingKeys(keys, titleId, library);
+    }
+
+    private static Set<Long> profileStaticKeys(InputStream tools, String titleId) throws IOException {
         Set<Long> keys = new HashSet<>(), optional = new HashSet<>();
         String root = "dm/games/" + titleId + "/";
         boolean found = false, selected = false;
@@ -259,8 +276,8 @@ public final class RuntimeShaderMap {
                 if (map) found = true;
                 BufferedReader r = new BufferedReader(new InputStreamReader(zip, StandardCharsets.UTF_8));
                 for (String line; (line = r.readLine()) != null; ) {
-                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("package\t")) continue;
-                    String[] cols = line.split("\t");
+                    if (line.isEmpty() || line.startsWith("#") || line.startsWith("package\\t")) continue;
+                    String[] cols = line.split("\\t");
                     try {
                         if (map && cols.length >= 5 && cols[0].endsWith(".bin") && !cols[4].startsWith("/glslc_capture/")) keys.add(Long.parseUnsignedLong(cols[3], 16));
                         else if (opt) optional.add(Long.parseUnsignedLong(cols[0], 16));
@@ -268,9 +285,9 @@ public final class RuntimeShaderMap {
                 }
             }
         }
-        if (!found) return 0;   // a generated profile may live only with its pack: no shipped map to compare
+        if (!found || selected) return new HashSet<>();
         keys.removeAll(optional);
-        return selected ? 0 : missingKeys(keys, titleId, library);
+        return keys;
     }
 
     private static int missingKeys(Set<Long> keys, String titleId, File library) throws IOException {

@@ -95,3 +95,56 @@ find "$HOME" /sdcard/Android/data/dev.nxnative.android.lanoire/files -type f \\(
 **What this establishes:** eight expected dump files per directory (four control files and four code files) were found by filename. It does not yet establish that the two directory sets are byte-identical, that the dump contents are complete/valid, or that their computed keys match their filenames.
 
 **Next step:** compare file sizes and SHA-256 across both dump directories without modifying them. If they are identical, run the audited matcher against one directory; if they differ, preserve and compare both results separately. No game relaunch, source edit, archive edit, or runtime configuration change is required at this stage.
+
+
+## Checkpoint — four runtime shader dumps validated and compared (2026-12-17)
+
+**Evidence input:** user-uploaded `pr20-shader-evidence-20261217.tar.gz` (5,849,305 bytes). The archive contained the four package shader files and both complete `shdump_app` directories.
+
+### Dump set integrity
+
+Both directories contain all eight expected files (four `.ctl`, four `.code`). Every corresponding file in the evidence and restore-test directories is byte-for-byte identical.
+
+For all four keys, each `.ctl` is 2,104 bytes and each `.code` is 512 bytes. Recomputed `SHA256(ctl || code)[:8]` matches the runtime filename exactly:
+
+| Runtime key | Recomputed key | .ctl bytes | .code bytes |
+|---|---|---:|---:|
+| `c044d8759d2a5c7d` | `c044d8759d2a5c7d` | 2,104 | 512 |
+| `46a916b6c242e79e` | `46a916b6c242e79e` | 2,104 | 512 |
+| `17d6f46fab363d91` | `17d6f46fab363d91` | 2,104 | 512 |
+| `1149559205114c75` | `1149559205114c75` | 2,104 | 512 |
+
+SHA-256 of the four `.code` payloads:
+- `c044d8759d2a5c7d`: `99fe857aa3cc7ad0cc2d2e90adf3528e1e28e550a617f518f3f6d1ff67a7067f`
+- `46a916b6c242e79e`: `eb0bab07d40e2932a3fee6d1d4a1b0a4a806880d905d7bf732191a03133bc885`
+- `17d6f46fab363d91`: `996dc4c2e9fa9573364acdbbe2fe9558423a1ad5e27a01e0f2fd051de60e84eb`
+- `1149559205114c75`: `a18baed71b0b29e5c6beccc185166d84efe6f5f354c0f956ad2468fbb10ca24e`
+
+### Independent package record scan and comparison
+
+Used the repository's documented BTCDBTCD record layout from `dm/gfx/tools/vk_android_build.py:record_key()` and `dm/gfx/tools/shader_split.py:package_record()`: record header `BTCDBTCD`, control length at +0x28, code length at +0x2c, then 0x38-byte header + code + control. Read-only parser validated every record boundary and recomputed the runtime-style key from control followed by code.
+
+| Archive | Records parsed | Final byte offset | File size | Boundary errors |
+|---|---:|---:|---:|---:|
+| `vs_final.bin` | 919 | 5,624,592 | 5,624,592 | 0 |
+| `ps_final.bin` | 3,561 | 16,845,552 | 16,845,552 | 0 |
+| `vs_main.bin` | 1 | 2,672 | 2,672 | 0 |
+| `ps_main.bin` | 5 | 26,160 | 26,160 | 0 |
+
+For each of the four runtime code payload SHA-256 values, the scan found **zero exact code-byte matches** in all 4,486 package records. It also found zero records whose recomputed full runtime key matched any of the four keys.
+
+### Supported conclusion and limits
+
+- Both dump sets are byte-identical.
+- All four runtime dump pairs are internally validated: their control+code hashes reproduce the reported runtime keys.
+- All four supplied package archives were parsed completely to EOF with no record-boundary errors.
+- None of the four runtime code payloads appears byte-for-byte in those 4,486 records.
+
+This is evidence that the four captured code payloads are absent from the four supplied package archives as exact byte sequences. It does **not** prove runtime GLSLC is the source: another package/archive, a runtime transformation, or a different source path remains possible. It also does not prove these four shaders caused the teal screen; the render/draw relationship still needs evidence.
+
+### Next investigation
+
+1. Trace how these four code payloads are produced and whether any runtime transformation occurs before `nvnProgramSetShaders()`.
+2. Identify additional package inputs/archives that may contain their code.
+3. Correlate the repeatedly missing vertex key `1149559205114c75` and the other three keys with the affected draw/render-target sequence before proposing any graphics fix.
+4. Keep source, archive, and runtime configuration unchanged until that causal link is established.

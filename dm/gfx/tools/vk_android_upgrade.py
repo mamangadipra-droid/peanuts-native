@@ -256,13 +256,15 @@ HOPS = [('c679ddfbc5db', 'c9337a3f4e01', '3d4e8bb1e1e8', '3d4e8bb1e1e8', hop_dua
         ('68162be2976c', '327c6383b614', '288a138fa7d1', '288a138fa7d1', pure_restamp, has_stage(VK['STAGE_TES'])),
         ('327c6383b614', '67daf7a35f16', '288a138fa7d1', '288a138fa7d1', hop_split_input_arrays, None),
         # Only dmsh_atomic.py changed in DMSH_CHAIN; it is Metal-only and not used by Vulkan job construction.
-        ('67daf7a35f16', 'dce7356a36de', '288a138fa7d1', '288a138fa7d1', pure_restamp, None)]
+        ('67daf7a35f16', 'dce7356a36de', '288a138fa7d1', '288a138fa7d1', pure_restamp, None),
+        # The Vulkan inputs are unchanged; the new DMSH_CHAIN digest only reflects the Metal atomic helper above.
+        ('dce7356a36de', '8adf3b3371ce', '288a138fa7d1', '288a138fa7d1', pure_restamp, None)]
 
 
-# This exact VK and front-chain transition is safe to restamp: the only DMSH_CHAIN input changed
-# from f36... to 8ea... is dmsh_atomic.py, which the Vulkan builder's borrowed job functions do not call.
-# Bind the exception to both VK versions and both chain hashes; unknown chain transitions still refuse.
-KNOWN_CHAIN_RESTAMPS = {('67daf7a35f16', 'dce7356a36de', 'f36b2a1bcf19', '8ea9f16dfb9a')}
+# This exact VK and front-chain transition is safe to restamp: dmsh_atomic.py is the only changed DMSH_CHAIN input,
+# and the Vulkan builder neither imports it nor calls it through its borrowed job functions. Bind both VK versions
+# and both chain hashes; unknown chain transitions still refuse.
+KNOWN_CHAIN_RESTAMPS = {('dce7356a36de', '8adf3b3371ce', 'f36b2a1bcf19', '9be06f86732f')}
 
 
 def path_of(version, abi, target=None, hops_table=None):

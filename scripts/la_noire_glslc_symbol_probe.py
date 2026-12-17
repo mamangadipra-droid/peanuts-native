@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Inspect L.A. Noire ExeFS dynamic symbols relevant to NVN and GLSLC.
 
 Usage:

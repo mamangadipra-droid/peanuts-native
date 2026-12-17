@@ -255,3 +255,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Next critical targets: reconstruct `0x3686C` (likely block operation; exact role unknown) and inspect `0x36A54`/`0x36C04` for checksum/validation semantics. Do not claim LZ4 API/prototype or successful decompression until those helpers are understood.
 - Detailed local evidence: `PR21_decoder_static_findings_32.txt`, SHA-256 `7396a0c440778d2ecc017a23d032e4bc6f01e8114e408cf6769c0988a762205a`.
 - No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT XXH64 checksum helpers and block-operation boundary — Finding 33
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Helper `0x36A54` maintains a streaming 64-bit hash state. Its constants `0x9E3779B185EBCA87` and `0xC2B2AE3D27D4EB4F`, four-lane 32-byte stripe processing, buffered tail, and state updates match the XXH64 streaming update algorithm.
+- Helper `0x36C04` uses the same XXH64 prime constants, rotations, and avalanche sequence to finalize the state. This is high-confidence algorithm identification as XXH64.
+- Parser `0x357F4` calls `0x36A54` at `0x35D54` and `0x36568` to update the state at context offset `+0x7538). It calls `0x36C04` at `0x35DE4` and `0x36364`, then compares the digest's low 32 bits with a 32-bit stream field; mismatch follows an error path.
+- This makes the XXH64 checksum-validation role high confidence. The exact checksum scope (block, content, or other frame field) is not yet mapped completely.
+- Block helper `0x3686C` is a separate path. It performs bounds/state checks and delegates to `0x39200`, `0x397CC`, and mode-dependent helpers `0x39BC4`, `0x3BBCC`, or `0x3CF54`. `0x39200` parses block header bits/size and checks source/output limits; `0x397CC` parses a variable-length field with input-bound checks. Exact codec/prototype remains unresolved.
+- Combined with frame magic `0x184D2A5` from Finding 32, the evidence strongly supports LZ4-frame-compatible parsing with XXH64 checksum validation, but exact compatibility and checksum scope still require specification-level field mapping.
+- Detailed local evidence: `PR21_decoder_static_findings_33.txt`, SHA-256 `c97c62515924eae01b97bf707386a6957944e4dbd0bab2c0547ff33264322df1`.
+- Static only; no runtime decode/game/device test or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

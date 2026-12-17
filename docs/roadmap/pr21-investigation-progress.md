@@ -65,6 +65,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Consequently, NCZ strings remain string-level evidence; the executable NCZ parser and its block loop are not yet reconstructed. Direct NXIMPORT → `zbic_decompress` remains unproven.
 - Local detailed evidence: `PR21_decoder_static_findings_18.txt`, SHA-256 `db0438b643405bb477b5fc83e61e34948749b3c54a79424c49adbd26e316ad34`.
 
+
+
+### NXHOST dynamic-loader callsite classification — Findings 19
+
+- Rechecked the protected NXHOST binary identity; SHA-256 remains `a01e5995d6e1e5c4d25e0a83e323a90800f789dc9e121a47c69fba396943abf6`.
+- NXHOST has dynamic `dlopen`, `dlsym`, and `dladdr` symbols/PLT relocations.
+- At VA `0x58e1b4–0x58e1d0`, code passes the string `libvulkan.so` to `dlopen` with flags `2` (RTLD_NOW), then passes `vkGetInstanceProcAddr` to `dlsym`. The returned pointer is stored and called indirectly to resolve further Vulkan functions.
+- This classifies the observed dynamic-loader path as Vulkan initialization. It is **not** evidence that NXHOST dynamically loads ZBICDEC, Zstandard, or Oodle.
+- No NXHOST → `libzbicdec` or NXHOST → `libunoodle` decoder-loading/call edge was established in this pass. Other loader callsites and indirect dispatch remain open.
+- Detailed local evidence: `PR21_decoder_static_findings_19.txt`, SHA-256 `ce1004a242e09008dc8018a50f3fee15da865b4e2947b237a291da23d4567e32`.
+
 ## Next investigation steps
 
 1. Locate NXIMPORT code references to NCZ markers and reconstruct the NCZ section/block loop, including source offsets, compressed lengths, expected output lengths, codec fields, and bounds checks.

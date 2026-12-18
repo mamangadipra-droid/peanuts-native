@@ -68,7 +68,8 @@ public final class CaptureAttempt {
     }
 
     public boolean wasStarted() {
-        return validEvent(new File(directory, STARTED));
+        try { return pid() > 0 && processStartTicks() > 0; }
+        catch (IOException e) { return false; }
     }
 
     /** PID acknowledged by this attempt, or -1 when its Activity has not started. */

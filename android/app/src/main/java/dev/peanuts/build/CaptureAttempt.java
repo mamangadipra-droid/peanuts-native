@@ -3,6 +3,7 @@ package dev.peanuts.build;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
@@ -128,28 +129,25 @@ public final class CaptureAttempt {
         return "Capture Activity failed without a diagnostic message";
     }
 
-    private boolean validEvent(File file) {
-        if (!file.isFile()) return false;
-        try {
-            String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-            return text.startsWith("id=" + id + "\n");
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
     private static void writeNew(File file, String text) throws IOException {
         Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void publish(File file, String text) throws IOException {
-        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-        Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        // Unique temporary files prevent concurrent/recreated Activities from
+        // truncating one another's in-progress event before the final rename.
+        File tmp = Files.createTempFile(file.getParentFile().toPath(),
+                file.getName() + ".", ".tmp").toFile();
         try {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            Files.write(tmp.toPath(), text.getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp.toPath());
         }
     }
 }

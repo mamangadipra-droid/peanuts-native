@@ -464,3 +464,20 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - For comparison, mode 1 at `0x39AA0–0x39AD8` builds its separate compact record; mode 2 calls `0x2DF8C` then `0x36FC8`; mode 3 performs the checks/prefetch described above. Mode 0 follows its zero/special-result path.
 - Detailed evidence: direct AArch64 disassembly of `0x39A00–0x39B3C`. No binary modification or runtime test.
 - Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT helper 0x2DF8C: bounded packed-length extraction — Finding 49
+
+- Reverified the protected NXIMPORT image SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- At the mode-2 callsite in `0x399EC), caller `0x397CC` prepares:
+  - `x0 = sp+0x1E`: destination buffer for the helper's 16-bit entries.
+  - `x1 = sp+0x18) and `x2 = sp+0x14`: addresses of two scalar output slots.
+  - `x3 = x5), `x4 = x6): input pointer and input-byte count forwarded from the selected subrecord.
+  - After return, caller checks the returned value against error threshold `-120`, reads the scalar at `sp+0x14` and compares it with the selected limit in `w24`; then passes the generated 16-bit array at `sp+0x1E) to builder `0x36FC8` as `x1`. It passes the other scalar at `sp+0x18` as builder parameter `w2). See `0x39A44–0x39A90`.
+- In `0x2DF8C), arguments are retained as destination `x0), scalar-output pointers `x1/x2), input pointer `x3), and input length `x4`. If `x4 <= 7), it copies that short input into a zero-initialized local 8-byte buffer and re-enters the same routine with length 8 (`0x2DFC4–0x2DFF8)). Otherwise it enters the packed-input path.
+- The packed-input path reads 32-bit words from the input, uses leading-zero/bit-position calculations to extract variable-width fields, updates a running bit position, and writes 16-bit values into the destination array (`strh` at `0x2E19C)). It bounds the number of emitted entries against a count derived from the first input word (`w25)); malformed/truncated cases return negative errors including `-72), `-48), or `-20` depending on the failing condition.
+- On its successful exit, it stores the emitted-entry count through `[x19]` and returns a consumed-input measure computed from the final bit position and input cursor (`0x2E260–0x2E278)). The caller then uses the returned measure to advance through the sequential subrecords. This confirms that the helper is both a bounded packed-field reader and a producer of a 16-bit value sequence.
+- The routine also contains a separate nested path beginning at `0x2E284), which calls `0x2E2D4) and then `0x2E874). The latter checks a minimum size of `0x200), calls back into `0x2DF8C), validates count/size arithmetic, and continues into further bitstream/table processing. Its complete role and relationship to the short-input path are not yet established; do not collapse it into the simple packed-length path without further tracing.
+- High confidence: in the mode-2 caller, `0x2DF8C` produces a bounded sequence of 16-bit entries, returns a consumed-input measure, and exposes an entry count through an output pointer; the caller uses those outputs to invoke `0x36FC8`. The precise semantic identity of the 16-bit entries and the packed format remains unresolved.
+- Detailed evidence: direct AArch64 disassembly of `0x2DF8C–0x2E278`, caller `0x39A44–0x39A90), and nested path `0x2E284–0x2EA80`. No binary modification or runtime test.
+- Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.

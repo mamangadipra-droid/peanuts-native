@@ -10,8 +10,9 @@ public final class CaptureAttemptJvmTest {
             CaptureAttempt a = CaptureAttempt.create(root);
             if (a.id() == null || a.id().isEmpty()) throw new AssertionError("missing ID");
             if (a.wasStarted() || a.pid() != -1) throw new AssertionError("new attempt already started");
-            a.activityStarted(4321);
-            if (!a.wasStarted() || a.pid() != 4321) throw new AssertionError("start acknowledgement not read");
+            long ticks = CaptureAttempt.readProcessStartTicks((int) ProcessHandle.current().pid());
+            a.activityStarted(4321, ticks);
+            if (!a.wasStarted() || a.pid() != 4321 || a.processStartTicks() != ticks) throw new AssertionError("start acknowledgement not read");
             if (a.failure() != null) throw new AssertionError("unexpected failure");
             a.activityFailed("native startup failed\nwith detail");
             if (!"native startup failed with detail".equals(a.failure())) throw new AssertionError("failure not normalized");

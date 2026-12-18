@@ -240,6 +240,7 @@ final class RuntimeShaders {
         } finally {
             endGame(attempt);   // only the Activity acknowledged by this attempt may be stopped
         }
+        if (cancelled.getAsBoolean()) throw new IOException("Build cancelled.");
         return openEnded ? captured(dir) > 0 : captured(dir) >= need;
     }
 

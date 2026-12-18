@@ -207,7 +207,6 @@ final class RuntimeShaders {
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
         File save = new File(work, "shader-capture-save");
         CaptureAttempt attempt = CaptureAttempt.create(dir);
-        Files.deleteIfExists(ShaderCapture.error(dir).toPath());
         try {
             p.on(0, "Finishing graphics setup");
             Intent i = ShaderCapture.intent(c, titleId, game, pack, dir, save, captureKeys(c, titleId), attempt.id());
@@ -241,8 +240,6 @@ final class RuntimeShaders {
         } finally {
             endGame(attempt);   // only the Activity acknowledged by this attempt may be stopped
         }
-        File error = ShaderCapture.error(dir);
-        if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
         return openEnded ? captured(dir) > 0 : captured(dir) >= need;
     }
 

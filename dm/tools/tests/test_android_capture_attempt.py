@@ -13,7 +13,6 @@ CAPTURE = REPO / "android/app/src/main/java/dev/peanuts/build/ShaderCapture.java
 ACTIVITY = REPO / "android/app/src/main/java/dev/nxnative/android/GameActivity.java"
 
 
-@unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "no JDK")
 class CaptureAttempt(unittest.TestCase):
     def test_capture_never_targets_gameplay_exit_record_or_unowned_pid(self):
         runtime = RUNTIME.read_text(encoding="utf-8")
@@ -30,11 +29,10 @@ class CaptureAttempt(unittest.TestCase):
         self.assertEqual(activity.count("ShaderCapture.active(this)"), 1)
         self.assertIn("captureSession = dev.peanuts.build.ShaderCapture.active(this)", activity)
         self.assertIn("if (!captureSession) ExitWatch.stopped()", activity)
-        self.assertIn("captureSession = dev.peanuts.build.ShaderCapture.active(this)", activity)
-        self.assertIn("if (!captureSession) ExitWatch.stopped()", activity)
-        self.assertIn("if (capture) dev.peanuts.build.ShaderCapture.started(this)", activity)
+        self.assertIn("if (captureSession) dev.peanuts.build.ShaderCapture.started(this)", activity)
         self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
 
+    @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "no JDK")
     def test_attempt_identity_and_events(self):
         with tempfile.TemporaryDirectory(prefix="capture_attempt_") as tmp:
             subprocess.run(

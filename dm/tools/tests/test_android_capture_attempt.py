@@ -20,12 +20,15 @@ class CaptureAttempt(unittest.TestCase):
         capture = CAPTURE.read_text(encoding="utf-8")
         activity = ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("endGame(attempt)", runtime)
+        self.assertIn("attemptAlive(attempt)", runtime)
+        self.assertIn("CaptureAttempt.readProcessStartTicks(pid) != startTicks", runtime)
         self.assertNotIn('new File(c.getFilesDir(), "last-exit.txt")', runtime)
         self.assertNotIn("killProcess(p.pid)", runtime)
         self.assertIn('s.startsWith("NX_EXIT_RECORD=")', capture)
         self.assertIn('env.add("NX_EXIT_RECORD=" + exitRecord(a).getPath())', capture)
         self.assertIn("ShaderCapture.onNewIntent(this, i)", activity)
         self.assertIn("if (capture) dev.peanuts.build.ShaderCapture.started(this)", activity)
+        self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
 
     def test_attempt_identity_and_events(self):
         with tempfile.TemporaryDirectory(prefix="capture_attempt_") as tmp:

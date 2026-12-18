@@ -36,7 +36,7 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn("captureRequested && !dev.peanuts.build.ShaderCapture.active(this)", activity)
         self.assertIn("rejected incomplete capture intent", capture)
         self.assertEqual(activity.count("ShaderCapture.active(this)"), 1)
-        self.assertIn("captureSession = dev.peanuts.build.ShaderCapture.active(this)", activity)
+        self.assertIn("captureSession = captureRequested", activity)
         self.assertIn("if (!captureSession) ExitWatch.stopped()", activity)
         self.assertIn("if (captureSession) dev.peanuts.build.ShaderCapture.started(this)", activity)
         self.assertIn("else if (captureSession)", activity)

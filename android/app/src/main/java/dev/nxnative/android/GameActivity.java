@@ -103,7 +103,16 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             fail("The shader-capture request has an invalid or stale attempt identity. Graphics setup was stopped safely.");
             return;
         }
-        if (captureSession) dev.peanuts.build.ShaderCapture.started(this);
+        if (captureSession) {
+            try {
+                dev.peanuts.build.ShaderCapture.started(this);
+            } catch (IOException e) {
+                android.util.Log.e("peanuts.build", "capture acknowledgement failed", e);
+                setContentView(new FrameLayout(this));
+                fail("Shader-capture process acknowledgement failed: " + e.getMessage());
+                return;
+            }
+        }
         dev.peanuts.ui.GameControls.host(controlsHost = peanutsControls());   // PEANUTS: the stats page's console mode and frame rate cap pop-ups
         peanutsCtl = dev.peanuts.ctl.GameLink.register(this);   // PEANUTS: the same controls for the adb control's game command, from the launcher's process
         fitOrientation();

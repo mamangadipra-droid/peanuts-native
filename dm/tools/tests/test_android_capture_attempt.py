@@ -8,10 +8,25 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 SRC = REPO / "android/app/src/main/java/dev/peanuts/build/CaptureAttempt.java"
 TEST = REPO / "android/app/src/jvmtest/java/dev/peanuts/build/CaptureAttemptJvmTest.java"
+RUNTIME = REPO / "android/app/src/main/java/dev/peanuts/build/RuntimeShaders.java"
+CAPTURE = REPO / "android/app/src/main/java/dev/peanuts/build/ShaderCapture.java"
+ACTIVITY = REPO / "android/app/src/main/java/dev/nxnative/android/GameActivity.java"
 
 
 @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "no JDK")
 class CaptureAttempt(unittest.TestCase):
+    def test_capture_never_targets_gameplay_exit_record_or_unowned_pid(self):
+        runtime = RUNTIME.read_text(encoding="utf-8")
+        capture = CAPTURE.read_text(encoding="utf-8")
+        activity = ACTIVITY.read_text(encoding="utf-8")
+        self.assertIn("endGame(attempt)", runtime)
+        self.assertNotIn('new File(c.getFilesDir(), "last-exit.txt")', runtime)
+        self.assertNotIn("killProcess(p.pid)", runtime)
+        self.assertIn('s.startsWith("NX_EXIT_RECORD=")', capture)
+        self.assertIn('env.add("NX_EXIT_RECORD=" + exitRecord(a).getPath())', capture)
+        self.assertIn("ShaderCapture.onNewIntent(this, i)", activity)
+        self.assertIn("if (capture) dev.peanuts.build.ShaderCapture.started(this)", activity)
+
     def test_attempt_identity_and_events(self):
         with tempfile.TemporaryDirectory(prefix="capture_attempt_") as tmp:
             subprocess.run(

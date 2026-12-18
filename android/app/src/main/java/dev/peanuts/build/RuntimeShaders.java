@@ -310,15 +310,22 @@ final class RuntimeShaders {
      */
     private void endGame(CaptureAttempt attempt) {
         int pid;
-        try { pid = attempt.pid(); }
-        catch (IOException e) { Log.w(TAG, "capture: cannot read owned Activity PID: " + e); return; }
-        if (pid <= 0) return;
+        long startTicks;
+        try { pid = attempt.pid(); startTicks = attempt.processStartTicks(); }
+        catch (IOException e) { Log.w(TAG, "capture: cannot read owned Activity identity: " + e); return; }
+        if (pid <= 0 || startTicks <= 0) return;
         ActivityManager am = c.getSystemService(ActivityManager.class);
         List<ActivityManager.RunningAppProcessInfo> processes = am == null ? null : am.getRunningAppProcesses();
         if (processes == null) return;
         String expected = c.getPackageName() + ":game";
         for (ActivityManager.RunningAppProcessInfo process : processes) {
             if (process.pid == pid && expected.equals(process.processName)) {
+                try {
+                    if (CaptureAttempt.readProcessStartTicks(pid) != startTicks) {
+                        Log.w(TAG, "capture: refusing cleanup because the PID was reused");
+                        return;
+                    }
+                } catch (IOException e) { Log.w(TAG, "capture: cannot verify process identity; refusing cleanup: " + e); return; }
                 android.os.Process.killProcess(pid);
                 SystemClock.sleep(1500);
                 return;

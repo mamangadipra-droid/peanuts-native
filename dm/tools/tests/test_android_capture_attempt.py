@@ -43,6 +43,11 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn("shader-capture Activity was recreated", activity)
         self.assertIn("if (!captureSession) pruneLogs(id)", activity)
         self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
+        self.assertIn("public static void started(Activity a) throws IOException", capture)
+        self.assertIn("capture acknowledgement failed", activity)
+        attempt_source = (REPO / "android/app/src/main/java/dev/peanuts/build/CaptureAttempt.java").read_text(encoding="utf-8")
+        self.assertIn("Files.createTempFile(file.getParentFile().toPath()", attempt_source)
+        self.assertIn("AtomicMoveNotSupportedException", attempt_source)
 
     @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "no JDK")
     def test_attempt_identity_and_events(self):

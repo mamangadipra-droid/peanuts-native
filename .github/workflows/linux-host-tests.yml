@@ -36,4 +36,6 @@ jobs:
       - name: Linux guest mapping test
         run: make -C dm/host/tests guestmap
       - name: CPU texture layout and deswizzle test
-        run: make -C dm/gfx/tex/tests t_tex
+        run: |
+          make -C dm/gfx/tex/tests t_tex
+          dm/gfx/tex/tests/t_tex

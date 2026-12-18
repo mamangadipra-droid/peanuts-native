@@ -35,6 +35,24 @@ public final class ShaderCapture {
         catch (IOException e) { android.util.Log.w("peanuts.build", "stale capture intent: " + e); return false; }
     }
 
+    /** Handles a singleTask delivery without replacing an unrelated live game with a capture. */
+    public static boolean onNewIntent(Activity activity, Intent incoming) {
+        if (!incoming.hasExtra(DIR) || !incoming.hasExtra(ATTEMPT)) return false;
+        String incomingId = incoming.getStringExtra(ATTEMPT);
+        if (active(activity) && incomingId != null
+                && incomingId.equals(activity.getIntent().getStringExtra(ATTEMPT))) {
+            activity.setIntent(incoming);
+            return true;
+        }
+        try {
+            CaptureAttempt.open(new File(incoming.getStringExtra(DIR)), incomingId)
+                    .activityFailed("A game Activity was already active; capture launch was rejected.");
+        } catch (IOException e) {
+            android.util.Log.w("peanuts.build", "cannot reject stale capture intent: " + e);
+        }
+        return true;
+    }
+
     public static void started(Activity a) {
         if (!active(a)) return;
         try { attempt(a).activityStarted(android.os.Process.myPid()); }

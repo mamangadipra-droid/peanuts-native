@@ -28,7 +28,23 @@ public final class ShaderCapture {
                 .putExtra("no_pause", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
-    public static boolean active(Activity a) {\n        Intent i = a.getIntent();\n        if (!i.hasExtra(DIR) || !i.hasExtra(ATTEMPT)) return false;\n        try { CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT)); return true; }\n        catch (IOException e) { android.util.Log.w("peanuts.build", "stale capture intent: " + e); return false; }\n    }\n\n    public static void started(Activity a) {\n        if (!active(a)) return;\n        try { attempt(a).activityStarted(android.os.Process.myPid()); }\n        catch (IOException e) { android.util.Log.w("peanuts.build", "capture acknowledgement: " + e); }\n    }\n\n    private static CaptureAttempt attempt(Activity a) throws IOException {\n        Intent i = a.getIntent();\n        return CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT));\n    }
+    public static boolean active(Activity a) {
+        Intent i = a.getIntent();
+        if (!i.hasExtra(DIR) || !i.hasExtra(ATTEMPT)) return false;
+        try { CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT)); return true; }
+        catch (IOException e) { android.util.Log.w("peanuts.build", "stale capture intent: " + e); return false; }
+    }
+
+    public static void started(Activity a) {
+        if (!active(a)) return;
+        try { attempt(a).activityStarted(android.os.Process.myPid()); }
+        catch (IOException e) { android.util.Log.w("peanuts.build", "capture acknowledgement: " + e); }
+    }
+
+    private static CaptureAttempt attempt(Activity a) throws IOException {
+        Intent i = a.getIntent();
+        return CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT));
+    }
 
     public static File save(Activity a) throws IOException {
         if (!active(a)) return null;
@@ -82,8 +98,10 @@ public final class ShaderCapture {
     }
 
     public static void failure(Activity a, String why) {
-        try { Files.write(error(new File(a.getIntent().getStringExtra(DIR))).toPath(), why.getBytes(StandardCharsets.UTF_8)); }
-        catch (IOException e) { android.util.Log.w("peanuts.build", "capture error: " + e); }
+        try {
+            attempt(a).activityFailed(why);
+            Files.write(error(new File(a.getIntent().getStringExtra(DIR))).toPath(), why.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) { android.util.Log.w("peanuts.build", "capture error: " + e); }
     }
 
     static File error(File dir) { return new File(dir, "capture-error.txt"); }

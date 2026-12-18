@@ -2,6 +2,7 @@ package dev.peanuts.build;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class CaptureAttemptJvmTest {
     public static void main(String[] args) throws Exception {
@@ -14,14 +15,16 @@ public final class CaptureAttemptJvmTest {
             a.activityStarted(4321, ticks);
             if (!a.wasStarted() || a.pid() != 4321 || a.processStartTicks() != ticks) throw new AssertionError("start acknowledgement not read");
             Thread[] writers = new Thread[8];
+            AtomicReference<Throwable> writeFailure = new AtomicReference<>();
             for (int i = 0; i < writers.length; i++) {
                 writers[i] = new Thread(() -> {
                     try { a.activityStarted(4321, ticks); }
-                    catch (java.io.IOException e) { throw new AssertionError("concurrent event publication failed", e); }
+                    catch (Throwable e) { writeFailure.compareAndSet(null, e); }
                 });
                 writers[i].start();
             }
             for (Thread writer : writers) writer.join();
+            if (writeFailure.get() != null) throw new AssertionError("concurrent event publication failed", writeFailure.get());
             if (!a.wasStarted() || a.pid() != 4321 || a.processStartTicks() != ticks)
                 throw new AssertionError("concurrent acknowledgement publication corrupted the event");
             File[] leftovers = a.directory().listFiles((dir, name) -> name.endsWith(".tmp"));

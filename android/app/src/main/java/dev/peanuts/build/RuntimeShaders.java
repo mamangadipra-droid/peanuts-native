@@ -239,7 +239,7 @@ final class RuntimeShaders {
                 p.on(pct, detail);
             }
         } finally {
-            endGame();   // also on cancellation, a start failure or timeout
+            endGame(attempt);   // only the Activity acknowledged by this attempt may be stopped
         }
         File error = ShaderCapture.error(dir);
         if (error.isFile()) throw new IOException("Finishing graphics setup stopped. " + Prepare.RETRY_SHARE + "\n" + new String(Files.readAllBytes(error.toPath()), StandardCharsets.UTF_8));
@@ -307,18 +307,26 @@ final class RuntimeShaders {
         return false;
     }
 
-    /** Ends the ":game" process (the game and its activity: GameActivity runs in it), as the system does when a game is swiped away */
-    private void endGame() {
-        // The run's exit record (ExitWatch: <files>/last-exit.txt, "state=running" while the game runs) gets the player's own "stopped" line first, so the launcher
-        // does not tell the player that the game ended unexpectedly: this end is the build's
-        File rec = new File(c.getFilesDir(), "last-exit.txt");
-        if (rec.isFile()) {
-            try { Files.write(rec.toPath(), "state=stopped\n".getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND); } catch (IOException e) { Log.w(TAG, "capture: exit record " + e); }
-        }
+    /**
+     * Ends only the :game PID acknowledged by this capture attempt. Never edits the
+     * gameplay last-exit.txt record and never kills an unrelated :game process.
+     */
+    private void endGame(CaptureAttempt attempt) {
+        int pid;
+        try { pid = attempt.pid(); }
+        catch (IOException e) { Log.w(TAG, "capture: cannot read owned Activity PID: " + e); return; }
+        if (pid <= 0) return;
         ActivityManager am = c.getSystemService(ActivityManager.class);
-        List<ActivityManager.RunningAppProcessInfo> l = am == null ? null : am.getRunningAppProcesses();
-        if (l != null) for (ActivityManager.RunningAppProcessInfo p : l) if (p.processName != null && p.processName.equals(c.getPackageName() + ":game")) android.os.Process.killProcess(p.pid);
-        SystemClock.sleep(1500);
+        List<ActivityManager.RunningAppProcessInfo> processes = am == null ? null : am.getRunningAppProcesses();
+        if (processes == null) return;
+        String expected = c.getPackageName() + ":game";
+        for (ActivityManager.RunningAppProcessInfo process : processes) {
+            if (process.pid == pid && expected.equals(process.processName)) {
+                android.os.Process.killProcess(pid);
+                SystemClock.sleep(1500);
+                return;
+            }
+        }
     }
 
     static String withLine(String text, String line) {

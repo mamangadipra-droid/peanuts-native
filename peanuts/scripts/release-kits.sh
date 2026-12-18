@@ -52,6 +52,9 @@ dir=android/app/build/nxkits
 manifest=$dir/kits-$version.tsv
 index=$dir/kits-index-$version.tsv
 kits() { python3 peanuts/scripts/kits.py "$@"; }
+# Select the release channel for this app version; --mods follows the tree version.
+kits_tag=$(kits tag ${version:+"$version"})
+line=${kits_tag#kits}; line=${line#-}
 run() { if [ -n "$dry" ]; then echo "would run: $*"; else "$@"; fi; }
 only_args=''
 for id in $only; do only_args="$only_args --only $id"; done
@@ -76,16 +79,16 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/online" "$tmp/prev"
 release=''
-if gh release view kits --repo "$repo" >/dev/null 2>&1; then
+if gh release view "$kits_tag" --repo "$repo" >/dev/null 2>&1; then
     release=1
-    gh release view kits --repo "$repo" --json assets --jq '.assets[].name' > "$tmp/there"
+    gh release view "$kits_tag" --repo "$repo" --json assets --jq '.assets[].name' > "$tmp/there"
 else
     : > "$tmp/there"
 fi
-fetch() { [ -f "$2/$1" ] || gh release download kits --repo "$repo" --pattern "$1" --dir "$2" >/dev/null; }
+fetch() { [ -f "$2/$1" ] || gh release download "$kits_tag" --repo "$repo" --pattern "$1" --dir "$2" >/dev/null; }
 made=$release   # the release is there, or was made by this run
 make_release() {
-    [ -n "$made" ] || run gh release create kits --repo "$repo" --prerelease --title "Build kits" \
+    [ -n "$made" ] || run gh release create "$kits_tag" --repo "$repo" --prerelease --title "Build kits${line:+ $line}" \
         --notes "Each game's build kit for the app's builds, one manifest per app version and the kits' history, and the mod kits with their list. The app downloads them itself; nothing to do here. Developed by @davdxpx."
     made=1
 }
@@ -115,10 +118,10 @@ mod_publish() {
     n=0
     for f in $(awk -F'\t' 'NR == FNR { if ($1 == "kit") here[$7] = 1; next } $1 == "kit" && ($7 in here) { print $7 }' "$moddir/modkits.tsv" "$mod_list"); do
         if grep -qx "$f" "$tmp/there"; then continue; fi
-        run gh release upload kits "$moddir/$f" --repo "$repo"
+        run gh release upload "$kits_tag" "$moddir/$f" --repo "$repo"
         n=$((n + 1))
     done
-    run gh release upload kits "$mod_list" "$mod_list.sig" --repo "$repo" --clobber
+    run gh release upload "$kits_tag" "$mod_list" "$mod_list.sig" --repo "$repo" --clobber
     echo "mod kits on $repo: $n uploaded, and the list${dry:+ (dry run: nothing changed)}"
 }
 if [ -n "$mods" ]; then
@@ -180,10 +183,10 @@ new=0 kept=0 bytes=0
 for f in $(awk -F'\t' '!/^#/ { print $3 }' "$tmp/kits-$version.tsv"); do
     if grep -qx "$f" "$tmp/there"; then kept=$((kept + 1)); continue; fi
     [ -f "$dir/$f" ] || { echo "$f: the manifest names it, neither $dir nor the release has it" >&2; exit 1; }
-    run gh release upload kits "$dir/$f" --repo "$repo"
+    run gh release upload "$kits_tag" "$dir/$f" --repo "$repo"
     new=$((new + 1)); bytes=$((bytes + $(wc -c < "$dir/$f")))
 done
-for f in $signed; do run gh release upload kits "$f" "$f.sig" --repo "$repo" --clobber; done
+for f in $signed; do run gh release upload "$kits_tag" "$f" "$f.sig" --repo "$repo" --clobber; done
 
 # prune: the kits no manifest of the last three versions names (nor this one's)
 cp "$tmp/kits-$version.tsv" "$tmp/keep-$version.tsv"
@@ -194,7 +197,7 @@ awk -F'\t' '!/^#/ { print $3 }' "$tmp"/keep-*.tsv | sort -u > "$tmp/keep"
 gone=0
 for f in $(grep -x 'kit-[0-9A-F]*-[0-9a-f]*\.zip' "$tmp/there" || true); do
     grep -qx "$f" "$tmp/keep" && continue
-    run gh release delete-asset kits "$f" --repo "$repo" -y
+    run gh release delete-asset "$kits_tag" "$f" --repo "$repo" -y
     gone=$((gone + 1))
 done
 

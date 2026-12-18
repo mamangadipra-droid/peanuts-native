@@ -6,8 +6,8 @@
 // it switches to this thread's host stack (512 KB, mapped on first use, with a guard page), calls the implementation with x0-x8 / d0-d7 untouched, and switches back after it returns; outside the guest block (a host thread, or already on the host stack) it jumps straight through.
 // The implementation's own return address is then the instruction after the entry's call, not the game's call site: the entry keeps the game's return address beside the saved sp at the top of the host stack,
 // and dm_bigstack_caller (hle.h) gives it back, so take-overs that log their call site (audio Start / Stop / Close) name the game's code on either path.
-// Register arguments are carried over, and the first two stack slots of the caller (a 9th and 10th integer argument, or the first two stack-passed floating-point or variadic ones), copied onto
-// the host stack below the saved sp and return address. Functions that take more on the stack cannot use it   // PEANUTS: the two stack slots
+// Register arguments are carried over. HLE_FORCE_BIG_N declares how many of the first two caller stack slots (a 9th / 10th integer argument, or stack-passed floating-point slots) are copied
+// onto the host stack below the saved sp and return address; N=0 performs no caller-stack read. Functions that take more than two stack slots cannot use it.
 // iOS does not allow generating executable code at run time, so the stubs are generated at compile time by the macro, not written at run time as DM_HLECOUNT does
 #include <pthread.h>
 #include <stdatomic.h>   // PEANUTS(upstream-candidate): g_bs_ready for dm_bigstack_guest_ctx
@@ -41,15 +41,16 @@ uintptr_t dm_bigstack_top(uintptr_t sp) {
     return (uintptr_t)top;
 }
 
-// x16 = implementation. Frame (on the original stack, 0xa0 bytes): +0x00 x0-x8, x16, +0x50 d0-d7, +0x90 x29 / x30. After the switch the original sp and the game's return address are stored at the new stack top; the sp is restored when the implementation returns
+// x16 = implementation, x15 = number (0..2) of caller stack argument slots. Frame (on the original stack, 0xb0 bytes): +0x00 x0-x8, x16, +0x50 d0-d7, +0x90 x29 / x30, +0xa0 stack-slot count. The caller's outgoing area begins at frame + 0xb0.
 __asm__(
     ".text\n"
     ".p2align 2\n"
     ".globl " PLAT_ASM_SYM(dm_bigstack_enter) "\n"
     PLAT_ASM_HIDDEN " " PLAT_ASM_SYM(dm_bigstack_enter) "\n"
     PLAT_ASM_SYM(dm_bigstack_enter) ":\n"
-    "    sub sp, sp, #0xa0\n"
+    "    sub sp, sp, #0xb0\n"
     "    stp x29, x30, [sp, #0x90]\n"
+    "    str x15, [sp, #0xa0]\n"
     "    add x29, sp, #0x90\n"
     "    stp x0, x1, [sp, #0x00]\n"
     "    stp x2, x3, [sp, #0x10]\n"
@@ -84,20 +85,30 @@ __asm__(
     "    stp x25, x26, [sp, #-16]!\n"
     "    stp x27, x28, [sp, #-16]!\n"
     // PEANUTS(upstream-candidate) end
-    "    ldp x11, x12, [x9, #0xa0]\n"   // PEANUTS: the caller's first two stack slots (its sp before the entry's frame), below the saved sp / return address
-    "    stp x11, x12, [sp, #-16]!\n"
-    "    blr x16\n"
+    // Keep a fixed 16-byte host outgoing area so the return-frame offsets stay stable.
+    // N=0 never touches caller memory; N=1 copies one 64-bit slot; N=2 copies both.
+    "    sub sp, sp, #16\n"
+    "    stp xzr, xzr, [sp]\n"
+    "    ldr x13, [x9, #0xa0]\n"
+    "    cbz x13, 2f\n"
+    "    ldr x11, [x9, #0xb0]\n"
+    "    str x11, [sp]\n"
+    "    cmp x13, #1\n"
+    "    b.eq 2f\n"
+    "    ldr x12, [x9, #0xb8]\n"
+    "    str x12, [sp, #8]\n"
+    "2:  blr x16\n"
     ".globl " PLAT_ASM_SYM(dm_bigstack_ret) "\n"
     PLAT_ASM_HIDDEN " " PLAT_ASM_SYM(dm_bigstack_ret) "\n"
     PLAT_ASM_SYM(dm_bigstack_ret) ":\n"
     "    ldr x9, [sp, #96]\n"   // PEANUTS(upstream-candidate): the saved guest frame, above the 2 copied arg slots and saved x19..x28
     "    mov sp, x9\n"
     "    ldp x29, x30, [sp, #0x90]\n"
-    "    add sp, sp, #0xa0\n"
+    "    add sp, sp, #0xb0\n"
     "    ret\n"
     "1:\n"
     "    ldp x29, x30, [sp, #0x90]\n"
-    "    add sp, sp, #0xa0\n"
+    "    add sp, sp, #0xb0\n"
     "    br x16\n");
 
 // The return address inside an implementation that came through the switch is _dm_bigstack_ret; the game's own is in the slot the entry stored below this thread's host stack top. Only the outermost
@@ -116,7 +127,7 @@ int dm_bigstack_guest_ctx(uintptr_t cur_sp, uint64_t *sp_out, uint64_t *fp_out, 
     uintptr_t hi = (uintptr_t)top, lo = hi - BS_SIZE;
     if (cur_sp < lo || cur_sp >= hi) return 0;
     uint64_t frame = top[-2];
-    *sp_out = frame + 0xa0;
+    *sp_out = frame + 0xb0;
     *fp_out = *(const uint64_t *)(uintptr_t)(frame + 0x90);
     *lr_out = top[-1];
     x19_28[0] = top[-4]; x19_28[1] = top[-3];

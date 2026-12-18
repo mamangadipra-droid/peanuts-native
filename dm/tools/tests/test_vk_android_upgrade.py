@@ -21,9 +21,18 @@ import vk_android_upgrade as U   # noqa: E402
 
 VK = delta.VK
 UPGRADE = TOOLS / 'vk_android_upgrade.py'
-OLD, MID, SAMP = 'c679ddfbc5db', 'c9337a3f4e01', '68162be2976c'
+OLD, MID, SAMP, SPLIT = 'c679ddfbc5db', 'c9337a3f4e01', '68162be2976c', '327c6383b614'
+RESTAMP, OLD_CHAIN = '67daf7a35f16', 'f36b2a1bcf19'
 OLD_ABI = '3d4e8bb1e1e8'
-NEW, NEW_ABI = U.committed('DMSH_VK_CHAIN'), U.committed('DMSH_VK_ABI')
+def committed_text(name: str) -> str:
+    value = U.committed(name)
+    if not isinstance(value, str):
+        raise AssertionError(f'{name} must be a committed string')
+    return value
+
+
+NEW = committed_text('DMSH_VK_CHAIN')
+NEW_ABI = committed_text('DMSH_VK_ABI')
 T2 = 'fp_t_cb720898_2000005A'      # handle type 2: sampler ID in uniform slot 7, byte 0 (test_vk_android_type2_sampler.py)
 T3 = 'fp_t_cb65538_3041005C'       # handle type 3: left alone
 
@@ -115,12 +124,12 @@ class Upgrade(unittest.TestCase):
         self.base = assemble(FS)
         self.vs = assemble(FS.replace('OpEntryPoint Fragment %main "main" %o0 %o1', 'OpEntryPoint Fragment %main "main" %o0').replace('OpDecorate %o1 Location 1', 'OpDecorate %o1 Location 2'))
 
-    def old_lib(self, version=OLD, abi=OLD_ABI, name='old/dmsh_vk.lib'):
+    def old_lib(self, version: str = OLD, abi: str = OLD_ABI, name: str = 'old/dmsh_vk.lib', chain: str | None = None):
         p = self.d / name
         write_lib(p, version, abi, [
             (0x10, VK['STAGE_FS'], [rec(5, VK['KIND_SAMP'], -1, 0), rec(6, VK['KIND_SAMP_ID'], 3, 0)], b'\x01\x02\x03',
              [mod(VK['MOD_BASE'], self.base), mod(VK['MOD_DUAL'], old_dual(self.base))]),
-            (0x20, VK['STAGE_VS'], [rec(6, VK['KIND_SAMP_ID'], 3, 0)], b'', [mod(VK['MOD_BASE'], self.vs)])])
+            (0x20, VK['STAGE_VS'], [rec(6, VK['KIND_SAMP_ID'], 3, 0)], b'', [mod(VK['MOD_BASE'], self.vs)])], chain=chain)
         return p
 
     def cli(self, *args):
@@ -128,9 +137,11 @@ class Upgrade(unittest.TestCase):
         return r.returncode, r.stdout
 
     def test_path_known_versions(self):
-        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {NEW}\n'))
-        self.assertEqual(self.cli('--path', self.old_lib(SAMP, NEW_ABI, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib()), (0, f'{OLD} {MID} {SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib(MID, name='mid/dmsh_vk.lib')), (0, f'{MID} {SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
+        samp_abi = NEW_ABI
+        self.assertEqual(self.cli('--path', self.old_lib(SAMP, samp_abi, name='samp/dmsh_vk.lib')), (0, f'{SAMP} {SPLIT} {RESTAMP} {NEW}\n'))
+        self.assertEqual(self.cli('--path', self.old_lib(RESTAMP, NEW_ABI, name='restamp/dmsh_vk.lib')), (0, f'{RESTAMP} {NEW}\n'))
 
     def test_domain_shader_refused(self):
         """68162be2976c -> 327c6383b614 (bb3158fb) reads a domain shader's control section, which the library does not keep: a library with a domain shader has no path"""
@@ -142,7 +153,7 @@ class Upgrade(unittest.TestCase):
 
     def test_path_refused(self):
         for version, abi in (('deadbeef0000', OLD_ABI), (NEW, NEW_ABI), (OLD, NEW_ABI), (OLD, '')):
-            p = self.old_lib(version, abi, name=f'{version}-{abi or "none"}/dmsh_vk.lib')
+            p = self.old_lib(str(version), str(abi), name=f'{version}-{abi or "none"}/dmsh_vk.lib')
             self.assertEqual(self.cli('--path', p)[0], 3, (version, abi))
             out = self.d / f'out-{version}-{abi}' / 'dmsh_vk.lib'
             self.assertEqual(self.cli(p, out)[0], 3); self.assertFalse(out.parent.exists())
@@ -163,9 +174,12 @@ class Upgrade(unittest.TestCase):
 
     def test_unchecked_marker_names_its_library(self):
         # the marker refuses the library whose id it holds (shader_reuse.py library_id), not a library rebuilt at that path since
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'peanuts/reuse'))
-        try: import shader_reuse as sr
-        finally: sys.path.pop(0)
+        reuse_dir = Path(__file__).resolve().parents[2] / 'peanuts/reuse'
+        spec = __import__('importlib.util', fromlist=['spec_from_file_location']).spec_from_file_location(
+            'shader_reuse', reuse_dir / 'shader_reuse.py')
+        assert spec is not None and spec.loader is not None
+        sr = __import__('importlib.util', fromlist=['module_from_spec']).module_from_spec(spec)
+        spec.loader.exec_module(sr)
         p = self.old_lib(); L = delta.Library(str(p)); lid = sr.library_id(L); L.close()
         self.assertEqual(U.library_id(str(p)), lid)
         m = Path(str(p) + U.UNCHECKED)
@@ -216,6 +230,73 @@ class Upgrade(unittest.TestCase):
         L.close()
         self.assertEqual(dmsh_chain.read_stamp(str(new.parent)), {'game': '0100000000010000', 'inputs': '0123456789ab'})
         self.assertEqual(sorted(os.listdir(new.parent)), ['dmsh_vk.lib', 'inputs.tsv'])
+
+    def test_known_metal_chain_change_is_restamped(self):
+        old = self.old_lib(RESTAMP, NEW_ABI, name='old-chain/dmsh_vk.lib', chain=OLD_CHAIN)
+        new = self.d / 'new-chain/dmsh_vk.lib'
+        code, message = self.cli(old, new)
+        self.assertEqual(code, 0, message)
+        before, after = delta.Library(str(old)), delta.Library(str(new))
+        try:
+            self.assertEqual((after.version, after.abi, after.chain), (NEW, NEW_ABI, dmsh_chain.version()))
+            self.assertEqual(before.entry(0)[2:], after.entry(0)[2:])   # bindings, c1 and stored modules are unchanged
+        finally:
+            before.close(); after.close()
+
+    def test_vertex_input_array_is_split_like_a_full_build(self):
+        source = '''OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint Vertex %main "main" %vin %pos %vid
+OpDecorate %vin Location 0
+OpDecorate %pos BuiltIn Position
+OpDecorate %vid BuiltIn VertexIndex
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%f32 = OpTypeFloat 32
+%i32 = OpTypeInt 32 1
+%u32 = OpTypeInt 32 0
+%v4 = OpTypeVector %f32 4
+%c16 = OpConstant %u32 16
+%c15 = OpConstant %i32 15
+%arr = OpTypeArray %v4 %c16
+%pin = OpTypePointer Input %arr
+%pinv = OpTypePointer Input %v4
+%pini = OpTypePointer Input %i32
+%pout = OpTypePointer Output %v4
+%vin = OpVariable %pin Input
+%pos = OpVariable %pout Output
+%vid = OpVariable %pini Input
+%main = OpFunction %void None %fn
+%label = OpLabel
+%id = OpLoad %i32 %vid
+%k = OpBitwiseAnd %i32 %id %c15
+%pa = OpAccessChain %pinv %vin %k
+%a = OpLoad %v4 %pa
+%pb = OpAccessChain %pinv %vin %c15
+%b = OpLoad %v4 %pb
+%s = OpFAdd %v4 %a %b
+OpStore %pos %s
+OpReturn
+OpFunctionEnd
+'''
+        original = assemble(source)
+        expected = spv.Module(original)
+        self.assertEqual(spv.split_input_arrays(expected), list(range(16)))
+        p = self.d / 'array/dmsh_vk.lib'
+        write_lib(p, SPLIT, NEW_ABI, [
+            (0x30, VK['STAGE_VS'], [], b'', [mod(VK['MOD_BASE'], original)])
+        ], chain=dmsh_chain.version())
+        out = self.d / 'array-upgraded/dmsh_vk.lib'
+        code, message = self.cli(p, out)
+        self.assertEqual(code, 0, message)
+        self.assertIn('1 input-array', message)
+        L = delta.Library(str(out))
+        try:
+            self.assertEqual((L.version, L.abi), (NEW, NEW_ABI))
+            got = delta.spirv(L.entry(0)[4][0][2], L.entry(0)[4][0][3], U.zstd)
+            self.assertEqual(got, expected.data())
+        finally:
+            L.close()
 
     def test_dual_declined_drops_the_module(self):
         """A shader using output 1 in a way the new dual_source does not rewrite (here a function call argument): its MOD_DUAL leaves the entry, nmods with it"""

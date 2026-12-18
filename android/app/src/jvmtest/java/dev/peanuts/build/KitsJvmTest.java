@@ -68,6 +68,13 @@ public final class KitsJvmTest {
     interface IORunnable { void run() throws IOException; }
 
     public static void main(String[] args) throws Exception {
+        check(Kits.releaseTag("0.1.12").equals("kits"), "legacy kit channel through 0.1.x");
+        check(Kits.releaseTag("0.2.0").equals("kits-0.2") && Kits.releaseTag("0.2.9").equals("kits-0.2"), "0.2 channel follows the app version");
+        check(Kits.releaseTag("1.3.4").equals("kits-1.3"), "major release channel follows the app version");
+        check(Kits.releaseTag("not-a-version").equals("kits"), "invalid version falls back to legacy channel");
+        check(Kits.releaseBase("0.1.10").equals("https://github.com/igawa6/peanuts-native/releases/download/kits/"), "legacy kit download URL");
+        check(Kits.releaseBase("0.2.0").equals("https://github.com/igawa6/peanuts-native/releases/download/kits-0.2/"), "versioned kit download URL");
+        check(Kits.releasePage().equals("https://github.com/igawa6/peanuts-native/releases/tag/kits"), "manual download opens this app's kit release page");
         byte[] kit = zip("kit.tsv", "format\t1\ntitle_id\t" + ID + "\n", "dm/games/" + ID + "/game.tsv", "name\tKit's game.tsv\n",
                 "dm/games/" + ID + "/shader_pairs.tsv", "00000000000000aa\t00000000000000bb\n", "dm/games/" + ID + "/sub/table.tsv", "x\n",
                 "profiles/" + ID + ".profile.bin", "PNRP");

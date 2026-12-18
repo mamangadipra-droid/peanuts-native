@@ -14,16 +14,33 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 static int g_val;
+static int run_spirv_val(const char *arg, const char *path) {
+    char *const argv[] = {"spirv-val", (char *)arg, "vulkan1.3", (char *)path, NULL};
+    pid_t pid; int status;
+    if (posix_spawnp(&pid, "spirv-val", NULL, NULL, argv, environ)) return 127;
+    if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status)) return 127;
+    return WEXITSTATUS(status);
+}
+static int has_spirv_val(void) {
+    char *const argv[] = {"spirv-val", "--version", NULL};
+    pid_t pid; int status;
+    if (posix_spawnp(&pid, "spirv-val", NULL, NULL, argv, environ)) return 0;
+    return waitpid(pid, &status, 0) >= 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
 static int validate(const uint32_t *w, size_t n, const char *tag) {
     if (!g_val) return 1;
     char path[256]; snprintf(path, sizeof path, "/tmp/t_memu_%d.spv", (int)getpid());
-    FILE *f = fopen(path, "wb"); if (!f) return 0; fwrite(w, 4, n, f); fclose(f);
-    char cmd[400]; snprintf(cmd, sizeof cmd, "spirv-val --target-env vulkan1.3 %s", path);
-    int r = system(cmd);
+    FILE *f = fopen(path, "wb"); if (!f) return 0;
+    size_t written = fwrite(w, 4, n, f); int close_status = fclose(f);
+    if (written != n || close_status) { remove(path); return 0; }
+    int r = run_spirv_val("--target-env", path);
     if (r) { char keep[300]; snprintf(keep, sizeof keep, "/tmp/t_memu_fail_%s.spv", tag); rename(path, keep); printf("  spirv-val failed on %s (kept as %s)\n", tag, keep); }
     else remove(path);
     return r == 0;
@@ -94,7 +111,8 @@ static void t_order(void) {
         CHECK(vka_memu_order_find(&o, c) == -1 && vka_memu_order_take(&o, b) == 1 && vka_memu_order_take(&o, a) == 2, "c's entry is gone, b and a's later meeting stay");
         CHECK(vka_memu_order_cut(&o, bar, 1) == 0 && o.n == 3, "nothing past it: no entry dropped");
         vka_memu_order_reset(&o); for (int i = 0; i < 5; i++) vka_memu_order_add(&o, a);
-        CHECK(vka_memu_order_take(&o, a) == 0 && vka_memu_order_take(&o, a) == 1 && vka_memu_order_cut(&o, bar, 0) == 3 && o.n == 2 && o.next == 2, "the first barrier not taken: the entries before it stay");
+        int first = vka_memu_order_take(&o, a), second = vka_memu_order_take(&o, a), dropped = vka_memu_order_cut(&o, bar, 0);
+        CHECK(first == 0 && second == 1 && dropped == 3 && o.n == 2 && o.next == 2, "the first barrier not taken: the entries before it stay");
     }
     // full
     vka_memu_order_reset(&o); for (int i = 0; i < VKA_MEMU_ORDER_MAX; i++) vka_memu_order_add(&o, a);
@@ -114,7 +132,7 @@ static void t_feeds(void) {
 }
 
 int main(void) {
-    g_val = system("spirv-val --version >/dev/null 2>&1") == 0;
+    g_val = has_spirv_val();
     t_order();
     t_feeds();
     char err[256]; vka_memu_layout L; size_t on;
@@ -151,6 +169,19 @@ int main(void) {
         free(o);
         o = vka_memu_fs_flat(MEMU_MESH_TRI, sizeof MEMU_MESH_TRI / 4, &on, err, sizeof err);
         CHECK(!o && !err[0], "a module without per-primitive inputs: nothing to do");
+
+        // A minimal fragment module: ID 1 is a valid PerPrimitive target and ID 2
+        // equals the bound. Pass one sees ID 1; pass two must reject ID 2.
+        const uint32_t bad_fs[] = {
+            0x07230203, 0x00010400, 0, 2, 0,
+            5u << 16 | 15u, 4, 1, 0x6e69616d, 0,   // OpEntryPoint Fragment %1 "main"
+            3u << 16 | 71u, 1, 5271,                // OpDecorate %1 PerPrimitiveEXT
+            3u << 16 | 71u, 2, 5271                 // OpDecorate %2 PerPrimitiveEXT (out of bound)
+        };
+        o = vka_memu_fs_flat(bad_fs, sizeof bad_fs / 4, &on, err, sizeof err);
+        CHECK(!o && strstr(err, "exceeds SPIR-V bound") != NULL,
+              "an out-of-bound PerPrimitive target after a valid one is rejected (%s)", err);
+        free(o);
     }
     // A real library (DM_VK_MEMU_LIB)
     const char *lp = getenv("DM_VK_MEMU_LIB"); g_out = getenv("DM_VK_MEMU_OUT");

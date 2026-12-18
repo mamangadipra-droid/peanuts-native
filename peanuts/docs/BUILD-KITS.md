@@ -11,7 +11,7 @@ Build kits are developed by [@davdxpx](https://github.com/davdxpx), and every ki
 
 | | `-PnxKits=bundled` | `-PnxKits=remote` |
 |---|---|---|
-| When | the default, for every build: dev, test, CI, `-PnxGames` bring-up apps, the fake engine, and a release until its kits are published | `-PnxKits=remote`, for a release whose kits are on the kits release |
+| When | the default, for every build: dev, test, CI, `-PnxGames` bring-up apps, the fake engine, and a release until its kits are published | `-PnxKits=remote`, for a release whose kits are on that app version's kit channel |
 | `tools.zip` | every game's `dm/games/<title ID>/` | each game's `game.tsv` only (`PackCheck`), and every `patches.py` (`patch_nso.py` loads them all) |
 | A build | reads the tables from `tools.zip` | gets the game's kit first, then reads it |
 | Settings › App | as before | **Build kits** under Updates |
@@ -30,7 +30,7 @@ A remote APK is about 59 MB smaller for 95 games, and a game added later costs a
   title ID, version, file, size, SHA-256, the build digest and the play digest. A remote APK carries it as `assets/kits/manifest.tsv`.
 - A game's version is the newest of its notes ([The versions](#the-versions)), so the manifest in an APK and the one published agree.
 - `kits-index-<version>.tsv`, the game index: a first line `# build kit index`, `format 1`, `app <version>`, then each game's `NX_PROFILES`
-  row as `Profile.parse` reads it, made from the same rows. A fix on the `kits` release can so change what the app knows of a game, a new
+  row as `Profile.parse` reads it, made from the same rows. A fix on the app version's kit channel (`kits` through 0.1.x, then `kits-MAJOR.MINOR`) can so change what the app knows of a game, a new
   build row for one, without an app update. A fetched index replaces the rows of games the APK has and adds none, and only a row with as
   many columns as the APK's row of the game: a cut row never loses a game's keys. When `Profile.parse` cannot take the result, the app
   starts with the APK's own rows.
@@ -87,7 +87,7 @@ A later app may add kinds and columns: an earlier one shows a sentence of a kind
 
 ## Publishing
 
-`peanuts/scripts/release-kits.sh <version>` puts the kits, the manifest, the index and the history on the `kits` pre-release of this repository. It
+`peanuts/scripts/release-kits.sh <version>` puts the kits, the manifest, the index and the history on the versioned kit-channel pre-release (`kits` through 0.1.x, then `kits-MAJOR.MINOR`). It
 uploads only kits that are not there yet. A fix of a game's tables is a new `kits.py build` from the release's tree with the fixed profile,
 then the script again: the new manifest replaces the old one, and phones use it at their next build. A fix must not change the tools, since
 the app version's own tools and host read the kit, nor a `patches.py`, which no kit carries: both need an app release, and the script refuses a
@@ -145,13 +145,13 @@ deletes and writes nothing.
    through `/data/local/tmp` and `run-as`, checks the test app's version first and each file's SHA-256 after. It never touches the Peanuts
    Native app.
 4. Leave **Download build kits** off: the app builds with these kits and fetches nothing. Turned on, it asks the release for a newer
-   manifest of its version, which would replace yours, so then use a version the `kits` release has none of.
+   manifest of its version, which would replace yours, so then use a version the matching kit channel has none of.
 
 ## In the app (`dev.peanuts.build.Kits`)
 
 - **Build**: before anything is imported, `Kits.fetch` gets this version's newest manifest (four seconds at most, the one in hand
   otherwise), then the game's kit when the cache lacks it, from
-  `https://github.com/igawa6/peanuts-native/releases/download/kits/<file>`. The SHA-256 must match the manifest's, or the file is not used.
+  `https://github.com/igawa6/peanuts-native/releases/download/<kit-channel>/<file>` (the channel follows the app version). The SHA-256 must match the manifest's, or the file is not used.
   A failure stops the build before anything is written (`BuildListener.NO_KIT`): the card and the Builds page offer **Try again** and **Use a kit file…**.
   Before the player allowed downloads, a kit on the phone still builds, and a missing one stops the build with **Allow build kit downloads** in place of
   **Try again**.
@@ -220,7 +220,7 @@ Signing, downloading, the player's yes, the cache and **Use a kit file…** are 
 The list names each port's mod and the files it is known by (`mod` and `match` rows, from the recipe), so the app knows CTGP Deluxe before its kit is
 there: in a zip by its entries, before anything is extracted, in a folder by its files (`ModKits.of`). Then it gets the kit (`dev.peanuts.ui.ModKitGet`):
 
-1. Downloads allowed: the newest list and the port's newest kit this app can run, from the `kits` release. 64 KB for CTGP Deluxe.
+1. Downloads allowed: the newest list and the port's newest kit this app can run, from this app version's kit channel (`kits` through 0.1.x, then `kits-MAJOR.MINOR`). 64 KB for CTGP Deluxe.
 2. Not allowed yet: it asks. Without a kit on the phone, **Allow downloads**, **Use a kit file…** or **Cancel**; a bundled APK, which has one, offers
    **Allow downloads** for the newest or **Use 1.0.0**. Nothing is fetched before the yes.
 3. The download fails: **Try again**, **Use a kit file…** or **Cancel**, with the reason. A kit that is on the phone is used instead.
@@ -304,7 +304,7 @@ when an app update no longer brings it.
 | `kits.py mods verify [<dir>]` | the kits are what this tree makes, one recipe each, no code, the level fits, the texts are words for players |
 | `kits.py mods merge <published list> <new list>` | the published list with this tree's versions |
 | `kits.py mods install --serial <serial> [<dir>]` | list and kits into the test app's cache, for a test without GitHub |
-| `PN_KITS_KEY=<private key file> release-kits.sh --mods [--dry-run]` | checks all of it, signs the list and uploads to the `kits` release. It deletes nothing: a player can go back to every version. A version's publish without `--only` does the same: its APK names the kits. |
+| `PN_KITS_KEY=<private key file> release-kits.sh --mods [--dry-run]` | checks all of it, signs the list and uploads to this app version's kit channel. It deletes nothing: a player can go back to every version. A version's publish without `--only` does the same: its APK names the kits. |
 
 A fix of a conversion: change the recipe, add its version on top of the port's text, open a pull request, and after its merge run
 `release-kits.sh --mods`. It needs no app release unless it needs a higher port level.
@@ -317,7 +317,7 @@ A remote APK installs over one that carried every game's tables, skipped version
   programs, and the preparing list is the one the game made under the old app (`files/peanuts/profiles/<title ID>.pairs`). A game never started there has none until its
   kit comes; it starts the same.
 - The first start asks once (`SmallerApp`), when there are built games and no answer yet: download the kits of the library's games, or ask at each build.
-- A build without its kit stops before anything is written. **Use a kit file…** names the file and opens the kits release.
+- A build without its kit stops before anything is written. **Use a kit file…** names the file and opens that app version's kit-channel release page.
 - A later release whose host reads another form of the profile plays a built game with its own profile until the pack has the newer kit's (`GenericProfile.plays`).
 - A later bundled release always plays with its own files, and a build there removes what a remote app kept (`<pack>/kit/`).
 - Android installs no older version over a newer one. The app says so and never offers to uninstall, which can delete saves.

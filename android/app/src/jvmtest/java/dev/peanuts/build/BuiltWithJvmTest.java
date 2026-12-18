@@ -1,6 +1,6 @@
 // PEANUTS: BuiltWith on the JVM: a library version's release and what the game's sheet says of it (this app version, one the upgrade takes, one made again
 // once while it plays, an older one, an unknown one), and which of a pack's libraries it reads. peanuts/tests/test_built_with.py compiles and runs it. CUR and
-// DM are made up: nothing here depends on this tree's DMSH_VK_CHAIN or DMSH_CHAIN; V18 / DM18 are 0.1.8's, the end of the upgrade tool's hops
+// DM are made up: nothing here depends on this tree's DMSH_VK_CHAIN or DMSH_CHAIN; V19 / DM19 are 0.1.9's, the end of the upgrade tool's hops
 package dev.peanuts.build;
 
 import java.io.File;
@@ -10,26 +10,28 @@ public final class BuiltWithJvmTest {
     private static void check(boolean c, String what) { if (!c) throw new AssertionError(what); }
 
     // PEANUTS begin: 0.1.9, a whole upgrade path to this version with its DMSH_CHAIN, and the REMAKE line for 0.1.7 and 0.1.8
-    static final String CUR = "aaaaaaaaaaaa", DM = "bbbbbbbbbbbb", V18 = "327c6383b614", DM18 = "cdcf140b1558", GAME = "0100ABCD00000000", ABI = "111111111111";
+    static final String CUR = "aaaaaaaaaaaa", DM = "bbbbbbbbbbbb", V17 = "c679ddfbc5db", V18 = "327c6383b614", V19 = "67daf7a35f16", DM18 = "cdcf140b1558", GAME = "0100ABCD00000000", ABI = "111111111111";
 
     static void lib(File pack, String version, String game) throws IOException { ShaderUpgradeJvmTest.lib(new File(pack, "shaders/v-" + version + "/dmsh_vk.lib"), version, game, ABI, 0); }
 
     public static void main(String[] args) throws IOException {
-        // the table, for an app version the upgrade has no path to (0.1.9: another translator front half, no hop to its version)
+        // the current app version is present in the release table and wins before the historical release lookup
         check(BuiltWith.of(CUR, CUR, DM).kind == BuiltWith.Kind.CURRENT && BuiltWith.of(CUR, CUR, DM).release == null, "this app version");
-        for (String[] r : new String[][] {{"c679ddfbc5db", "0.1.7"}, {V18, "0.1.8"}})
+        for (String[] r : new String[][] {{V17, "0.1.7"}, {V18, "0.1.8"}, {V19, "0.1.9"}})
             check(BuiltWith.of(r[0], CUR, DM).kind == BuiltWith.Kind.REMAKE && r[1].equals(BuiltWith.of(r[0], CUR, DM).release), r[1] + " is made again");
         String[][] old = {{"4b1886941d10", "0.1.0"}, {"c3959e8b8f88", "0.1.1"}, {"4d3a924dcd04", "0.1.3"}, {"c13dc8b37b0f", "0.1.4"}, {"dfebef5d68a9", "0.1.5"}, {"e084efc69b46", "0.1.6"}};
         for (String[] o : old) check(BuiltWith.of(o[0], CUR, DM).kind == BuiltWith.Kind.OLD && o[1].equals(BuiltWith.of(o[0], CUR, DM).release), o[0] + " is " + o[1]);
         for (String c : new String[] {"c9337a3f4e01", "68162be2976c", "66d1dd2cd5ff", "", null}) check(BuiltWith.of(c, CUR, DM).kind == BuiltWith.Kind.UNKNOWN, c + ": unknown");
-        check(BuiltWith.of(V18, V18, DM18).kind == BuiltWith.Kind.CURRENT, "the build's own version wins over the table");
+        check(BuiltWith.of(V19, V19, DM18).kind == BuiltWith.Kind.CURRENT, "the build's own version wins over the table");
 
         // the upgrade's path: whole, to this version, and the same DMSH_CHAIN
-        check(BuiltWith.of("c679ddfbc5db", V18, DM18).kind == BuiltWith.Kind.FAST, "on 0.1.8, 0.1.7 upgrades (three hops)");
-        check(BuiltWith.of("c679ddfbc5db", V18, DM).kind == BuiltWith.Kind.REMAKE, "another DMSH_CHAIN: no upgrade");
+        check(BuiltWith.of(V17, V19, DM18).kind == BuiltWith.Kind.FAST, "on 0.1.9, 0.1.7 upgrades (four hops)");
+        check(BuiltWith.of(V18, V19, DM18).kind == BuiltWith.Kind.FAST, "on 0.1.9, 0.1.8 upgrades (one hop)");
+        check(BuiltWith.of(V17, V18, "different-chain").kind == BuiltWith.Kind.REMAKE, "another DMSH_CHAIN: no upgrade");
         check(BuiltWith.of("e084efc69b46", V18, DM18).kind == BuiltWith.Kind.OLD, "no hop from 0.1.6, though its DMSH_CHAIN is 0.1.8's");
         check(BuiltWith.upgradable("c679ddfbc5db", DM18, V18, DM18) && BuiltWith.upgradable("68162be2976c", DM18, V18, DM18), "paths to 0.1.8");
-        check(!BuiltWith.upgradable(V18, DM18, CUR, DM18), "the hops stop at 0.1.8: none to a later version");
+        check(BuiltWith.upgradable(V18, DM18, V19, DM18), "0.1.8 reaches the current 0.1.9 through the new input-array hop");
+        check(BuiltWith.upgradable(V17, DM18, V19, DM18), "0.1.7 reaches 0.1.9 through all four hops");
         check(!BuiltWith.upgradable("c679ddfbc5db", DM18, "68162be2976c" + "x", DM18), "a target the hops never reach is none");
         check(!BuiltWith.upgradable("c679ddfbc5db", null, V18, DM18), "no DMSH_CHAIN: no upgrade");
 
@@ -42,8 +44,8 @@ public final class BuiltWithJvmTest {
             BuiltWith.Result r = BuiltWith.of(c, CUR, DM);
             check(("Built with " + r.release).equals(BuiltWith.label(r)) && BuiltWith.warning(r) == null && note.equals(BuiltWith.note(r)), c + ": a plain line, no warning");
         }
-        check("Built with 0.1.7".equals(BuiltWith.label(BuiltWith.of("c679ddfbc5db", V18, DM18))) && BuiltWith.warning(BuiltWith.of("c679ddfbc5db", V18, DM18)) == null
-                && BuiltWith.note(BuiltWith.of("c679ddfbc5db", V18, DM18)) == null, "a quick upgrade is quiet");
+        check("Built with 0.1.8".equals(BuiltWith.label(BuiltWith.of(V18, V19, DM18))) && BuiltWith.warning(BuiltWith.of(V18, V19, DM18)) == null
+                && BuiltWith.note(BuiltWith.of(V18, V19, DM18)) == null, "a quick upgrade is quiet");
         check("Built with this app version".equals(BuiltWith.label(BuiltWith.of(CUR, CUR, DM))) && BuiltWith.warning(BuiltWith.of(CUR, CUR, DM)) == null
                 && BuiltWith.note(BuiltWith.of(CUR, CUR, DM)) == null, "current is quiet");
         check(BuiltWith.label(BuiltWith.of("66d1dd2cd5ff", CUR, DM)) == null && BuiltWith.warning(BuiltWith.of("66d1dd2cd5ff", CUR, DM)) == null, "unknown says nothing");
@@ -71,12 +73,12 @@ public final class BuiltWithJvmTest {
         check(r.kind == BuiltWith.Kind.OLD && "0.1.6".equals(r.release), "the newest of the game's older libraries: " + r.release);
 
         p = new File(root, "remake");
-        lib(p, "4d3a924dcd04", GAME); lib(p, "c679ddfbc5db", GAME); lib(p, V18, GAME);
+        lib(p, "4d3a924dcd04", GAME); lib(p, V17, GAME); lib(p, V18, GAME);
         r = BuiltWith.of(p, GAME, CUR, DM);
         check(r.kind == BuiltWith.Kind.REMAKE && "0.1.8".equals(r.release), "0.1.8 beside 0.1.7 and 0.1.3: " + r.release);
 
         p = new File(root, "fast");
-        lib(p, "4d3a924dcd04", GAME); lib(p, "c679ddfbc5db", GAME);
+        lib(p, "4d3a924dcd04", GAME); lib(p, V17, GAME);
         r = BuiltWith.of(p, GAME, V18, DM18);
         check(r.kind == BuiltWith.Kind.FAST && "0.1.7".equals(r.release), "on 0.1.8, 0.1.7 beside 0.1.3");
 

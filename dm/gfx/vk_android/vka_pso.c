@@ -1944,15 +1944,20 @@ static void pcl_open(void) {
     } else n = 0;
     // The pairs: 16 bytes a row (the vertex key, the pixel key, each its 16 hexadecimal digits as bytes)
     size_t pn = 0; uint8_t *pd = prep_full() ? pl_slurp(getenv("DM_PROFILE_PAIRS"), &pn) : NULL;
-    // and the profile's program list (DM_PROFILE_PROGRAMS: dm/games/<id>/vk_programs.bin, the learned programs' file of a run of the game, 64 bytes a record): the
-    // programs the game sets that its files do not pair, and the states its draws asked for; after the pairs, as one list
+    // The profile's program list (DM_PROFILE_PROGRAMS: programs learned in an earlier run) and its recorded render-pipeline manifest
+    // (DM_PROFILE_MANIFEST: 64-byte prec records made from pso_manifest.tsv) follow the shader pairs in the same preparing list.
     size_t qn = 0; uint8_t *qd = prep_full() ? pl_slurp(getenv("DM_PROFILE_PROGRAMS"), &qn) : NULL; size_t nq = qn / sizeof(prec);
-    g_npairs = pn / 16; g_pairs = g_npairs + nq ? calloc(g_npairs + nq, sizeof *g_pairs) : NULL; if (!g_pairs) g_npairs = nq = 0;
+    size_t mn = 0; uint8_t *md = prep_full() ? pl_slurp(getenv("DM_PROFILE_MANIFEST"), &mn) : NULL; size_t nm = mn / sizeof(prec);
+    if (mn % sizeof(prec)) { VLOG("profile manifest has %zu trailing bytes: ignored", mn % sizeof(prec)); nm = 0; }
+    g_npairs = pn / 16; g_pairs = g_npairs + nq + nm ? calloc(g_npairs + nq + nm, sizeof *g_pairs) : NULL;
+    if (!g_pairs) g_npairs = nq = nm = 0;
     for (size_t i = 0; i < g_npairs; i++) { memcpy(g_pairs[i].md[0], pd + 16 * i, 8); memcpy(g_pairs[i].md[1], pd + 16 * i + 8, 8); g_pairs[i].n = 2; g_pairs[i].samples = 1; }
     g_pairs_id = g_npairs ? fnv(pd, g_npairs * 16, 1469598103934665603ull) : 0;
     if (nq) { memcpy(g_pairs + g_npairs, qd, nq * sizeof(prec)); for (size_t i = 0; i < nq; i++) if (g_pairs[g_npairs + i].n > 6) g_pairs[g_npairs + i].n = 0;
               g_pairs_id = fnv(qd, nq * sizeof(prec), g_pairs_id ? g_pairs_id : 1469598103934665603ull); g_npairs += nq; }
-    free(pd); free(qd);
+    if (nm) { memcpy(g_pairs + g_npairs, md, nm * sizeof(prec)); for (size_t i = 0; i < nm; i++) if (g_pairs[g_npairs + i].n > 6) g_pairs[g_npairs + i].n = 0;
+              g_pairs_id = fnv(md, nm * sizeof(prec), g_pairs_id ? g_pairs_id : 1469598103934665603ull); g_npairs += nm; }
+    free(pd); free(qd); free(md);
     size_t ln = 0; void *ld = pl_slurp(g_pl_path, &ln);
     pthread_mutex_lock(&g_pl_mu);
     for (size_t i = 0; i < g_npairs; i++) pl_add(prec_hash(&g_pairs[i]));

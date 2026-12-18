@@ -120,7 +120,7 @@ def rules(repo):
     try:
         tools, kits = block(g, "tasks.register('nxPackTools', Zip)"), block(g, "tasks.register('nxKits')")
     except ValueError as e:
-        raise Problem(f'android/app/build.gradle: {e}')
+        raise Problem(f'android/app/build.gradle: {e}') from e
     for want in ('''nxGames.each { include nxKits == 'remote' ? "dm/games/$it/game.tsv" : "dm/games/$it/**" }''', "include 'dm/games/*/patches.py'", "exclude 'dm/games/*/mod_ports/**'"):
         if want not in tools:
             raise Problem(f"build.gradle's nxPackTools no longer has {want}: kits.py's tools_files models a game's includes after it")
@@ -163,7 +163,7 @@ def compare(a, b, an, bn):
 
 
 def release_games(repo):
-    """The release APK's games: android/app/gradle.properties' nxGames (peanuts/release-titles.txt; test_android_games.py keeps the two the same)"""
+    """The games included in the release APK, from its explicit nxGames build list."""
     for line in (repo / 'android/app/gradle.properties').read_text(encoding='utf-8').splitlines():
         if line.startswith('nxGames='):
             return [g.strip() for g in line[len('nxGames='):].split(',') if g.strip()]
@@ -248,7 +248,7 @@ def read_kit(path):
             infos = z.infolist()
             return infos, {i.filename: z.read(i) for i in infos}
     except (zipfile.BadZipFile, OSError, EOFError) as e:
-        raise Problem(f'{Path(path).name}: not a zip ({e})')
+        raise Problem(f'{Path(path).name}: not a zip ({e})') from e
 
 
 def kit_tsv(g, files, hashes=None):
@@ -672,7 +672,7 @@ def next_versions(repo, d, games, date=None):
         other = [x for x in stale(repo, d, {g: rows[g]} if g in rows else {}) if 'stands for' in x]
         if versions and (not commits and not other or git(repo, 'status', '--porcelain', '--', f'{GAME_NOTES}/{g}.tsv').strip()):
             continue   # nothing changed, or a version is being written already
-        show = lambda at: subprocess.run(['git', 'show', f'{at}:{folder}/game.tsv'], cwd=repo, capture_output=True).stdout
+        show = lambda at, folder=folder: subprocess.run(['git', 'show', f'{at}:{folder}/game.tsv'], cwd=repo, capture_output=True).stdout
         new = (repo / folder / 'game.tsv').read_bytes()
         if versions:
             last = version_key(versions[0]['version'])
@@ -711,8 +711,8 @@ def published(new, old, history=None, repo=REPO):
 def openssl(*args):
     try:
         r = subprocess.run(['openssl', *[str(a) for a in args]], capture_output=True, text=True)
-    except FileNotFoundError:
-        raise Problem('signing needs openssl, which is not installed')
+    except FileNotFoundError as e:
+        raise Problem('signing needs openssl, which is not installed') from e
     if r.returncode:
         raise Problem(f'openssl {args[0]}: {r.stderr.strip()}')
 
@@ -740,9 +740,9 @@ def sign(repo, private, files):
         openssl('dgst', '-sha256', '-sign', private, '-out', f'{f}.sig', f)
         try:
             openssl('dgst', '-sha256', '-verify', pub, '-signature', f'{f}.sig', f)
-        except Problem:
+        except Problem as e:
             Path(f'{f}.sig').unlink(missing_ok=True)
-            raise Problem(f'{f}: the signature does not check with {SIGNING_KEY}, so the private key is not its pair and no app would take the file')
+            raise Problem(f'{f}: the signature does not check with {SIGNING_KEY}, so the private key is not its pair and no app would take the file') from e
     return len(files)
 
 
@@ -1039,6 +1039,17 @@ def mods(repo, a):
         print(mod_install(d, a.serial))
 
 
+# ----- the release a line's kits are on
+
+def release_tag(version):
+    """Return the kit release channel for an app version: legacy kits through 0.1.x, then kits-MAJOR.MINOR."""
+    m = re.match(r'(\d{1,6})\.(\d{1,6})(?!\d)', version or '')
+    if not m:
+        return 'kits'
+    major, minor = int(m.group(1)), int(m.group(2))
+    return 'kits' if major == 0 and minor <= 1 else f'kits-{major}.{minor}'
+
+
 # ----- the command line
 
 def main(argv=None):
@@ -1063,6 +1074,7 @@ def main(argv=None):
     p = m.add_parser('install'); p.add_argument('dir', nargs='?'); p.add_argument('--serial', required=True)
     p = sub.add_parser('keygen'); p.add_argument('private')
     p = sub.add_parser('sign'); p.add_argument('private'); p.add_argument('files', nargs='+')
+    p = sub.add_parser('tag'); p.add_argument('version', nargs='?')
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(newline='\n', encoding='utf-8')   # release-kits.sh reads the output (a manifest, kit names): no CR LF on Windows
     repo = REPO
@@ -1122,6 +1134,8 @@ def main(argv=None):
             print(f'kits.py: the public key is in {keygen(repo, a.private)}: commit it. Keep {a.private} with whoever publishes the kits, never in git.')
         elif a.cmd == 'sign':
             print(f'signed {sign(repo, a.private, a.files)} files')
+        elif a.cmd == 'tag':
+            print(release_tag(a.version or version_of(repo)))
     except Problem as e:
         print(f'kits.py: {e}', file=sys.stderr)
         return 1

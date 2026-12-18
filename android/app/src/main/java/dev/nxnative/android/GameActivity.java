@@ -96,7 +96,13 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        captureSession = dev.peanuts.build.ShaderCapture.active(this);
+        boolean captureRequested = dev.peanuts.build.ShaderCapture.requested(this);
+        captureSession = captureRequested;
+        if (captureRequested && !dev.peanuts.build.ShaderCapture.active(this)) {
+            setContentView(new FrameLayout(this));
+            fail("The shader-capture request has an invalid or stale attempt identity. Graphics setup was stopped safely.");
+            return;
+        }
         if (captureSession) dev.peanuts.build.ShaderCapture.started(this);
         dev.peanuts.ui.GameControls.host(controlsHost = peanutsControls());   // PEANUTS: the stats page's console mode and frame rate cap pop-ups
         peanutsCtl = dev.peanuts.ctl.GameLink.register(this);   // PEANUTS: the same controls for the adb control's game command, from the launcher's process

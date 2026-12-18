@@ -507,3 +507,25 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Combined with Finding 50, the observed chain is: compact or direct length-like input → optional nibble expansion and bounded frequency accumulation in `0x2E2D4` → nested `0x2E874` processing → lookup construction via `0x2E5D8` → table-driven bitstream reads and byte output. The data appears length/code-table oriented, but the exact subformat and codec identity remain unresolved.
 - Detailed evidence: direct AArch64 disassembly of `0x2E284–0x2E4F4`, `0x2E5D8–0x2E870`, and `0x2E874–0x2F080`. No binary modification, runtime decode, or game launch.
 - Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+## Roadmap clarification — Stage 8 is the test phase
+
+The user has clarified the sequence: **Stage 8 must be the testing phase, and it may begin only after all six original ARM64 libraries have been understood sufficiently through static investigation.** Do not start runtime experiments merely because one library or one code path has been partially decoded.
+
+The intended order is:
+
+1. Complete the evidence-based inventory of all six libraries: ELF identity, exports, imports, dependencies, strings, and relevant internal entry points.
+2. Dissect each library's responsibilities and internal control/data flow, recording direct evidence separately from hypotheses.
+3. Trace cross-library boundaries, module loading, callbacks, function pointers, and caller/callee relationships; mark unproven edges explicitly.
+4. Establish the relevant data formats and contracts: inputs, outputs, lengths, offsets, codec selectors, ownership, buffer capacities, error paths, and bounds checks.
+5. Reconcile the six-library evidence into a coherent component, call-graph, and data-flow model; resolve material contradictions and list remaining unknowns.
+6. Freeze the static-analysis baseline and reverify the SHA-256 identities of all six original binaries.
+7. Only after the preceding understanding gate is met, specify and implement the separate L.A. Noire decoder using the proven contracts. Keep it isolated from the protected PR20 and PR27 work.
+8. **Testing phase:** validate the decoder against evidence-backed golden vectors, boundary cases, truncated/corrupt inputs, and malformed-input cases; then proceed to controlled runtime/device testing only when the test inputs, expected outputs, and safety checks are defined. Record pass/fail/skip results and preserve logs.
+
+### Stage-8 entry gate
+
+Stage 8 is **not started** until stages 1–7 have produced enough evidence to explain the six-library system and the decoder's tested interface. If a format, cross-library edge, expected output, or memory-safety condition is still materially unknown, return to static investigation instead of guessing or calling the test a pass.
+
+This clarification changes the roadmap order only. It does not claim that the six-library analysis or decoder implementation is complete, and it authorizes no game launch or modification of PR20/PR27. The investigation remains read-only until a separately agreed test plan is ready.

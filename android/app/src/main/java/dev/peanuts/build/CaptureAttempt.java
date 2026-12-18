@@ -56,9 +56,9 @@ public final class CaptureAttempt {
     public File directory() { return directory; }
 
     /** Activity-side acknowledgement; safe to repeat for the same attempt. */
-    public void activityStarted(int pid) throws IOException {
-        if (pid <= 0) throw new IOException("Invalid capture Activity PID");
-        publish(new File(directory, STARTED), "id=" + id + "\npid=" + pid + "\n");
+    public void activityStarted(int pid, long processStartTicks) throws IOException {
+        if (pid <= 0 || processStartTicks <= 0) throw new IOException("Invalid capture Activity process identity");
+        publish(new File(directory, STARTED), "id=" + id + "\npid=" + pid + "\nstart_ticks=" + processStartTicks + "\n");
     }
 
     /** Activity-side failure observation; the worker remains terminal-state owner. */
@@ -86,6 +86,36 @@ public final class CaptureAttempt {
         return -1;
     }
 
+    /** Linux /proc starttime (field 22), used with PID to reject PID reuse. */
+    public long processStartTicks() throws IOException {
+        File file = new File(directory, STARTED);
+        if (!file.isFile()) return -1;
+        String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        if (!text.startsWith("id=" + id + "\n")) return -1;
+        for (String line : text.split("\n")) {
+            if (line.startsWith("start_ticks=")) {
+                try { long value = Long.parseLong(line.substring("start_ticks=".length())); return value > 0 ? value : -1; }
+                catch (NumberFormatException e) { return -1; }
+            }
+        }
+        return -1;
+    }
+
+    public static long readProcessStartTicks(int pid) throws IOException {
+        if (pid <= 0) throw new IOException("Invalid process PID");
+        String stat = new String(Files.readAllBytes(new File("/proc/" + pid + "/stat").toPath()), StandardCharsets.UTF_8);
+        int close = stat.lastIndexOf(')');
+        if (close < 0 || close + 2 >= stat.length()) throw new IOException("Malformed /proc process stat");
+        String[] fields = stat.substring(close + 2).trim().split("\\s+");
+        if (fields.length <= 19) throw new IOException("Incomplete /proc process stat");
+        try {
+            long value = Long.parseLong(fields[19]);
+            if (value <= 0) throw new IOException("Invalid process start time");
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IOException("Invalid process start time", e);
+        }
+    }
     public String failure() throws IOException {
         File file = new File(directory, FAILURE);
         if (!file.isFile()) return null;

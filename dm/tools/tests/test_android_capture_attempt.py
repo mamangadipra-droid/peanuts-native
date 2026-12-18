@@ -27,6 +27,8 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn('s.startsWith("NX_EXIT_RECORD=")', capture)
         self.assertIn('env.add("NX_EXIT_RECORD=" + exitRecord(a).getPath())', capture)
         self.assertIn("ShaderCapture.onNewIntent(this, i)", activity)
+        self.assertIn("captureSession = dev.peanuts.build.ShaderCapture.active(this)", activity)
+        self.assertIn("if (!captureSession) ExitWatch.stopped()", activity)
         self.assertIn("if (capture) dev.peanuts.build.ShaderCapture.started(this)", activity)
         self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
 

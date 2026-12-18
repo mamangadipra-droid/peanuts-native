@@ -590,3 +590,15 @@ This clarification changes the roadmap order only. It does not claim that the si
 - The wrapper is reached by control-flow branches at `0x303AC`, `0x30A38`, and `0x30B0C`; the inspected image does not show direct BL callsites to `0x30340` or `0x303C8`. This is consistent with an internal multi-path routine rather than a separately exported function. Exported symbol `nximport_nup_extract` begins at `0x2B5B8`, size 160 bytes; the following internal callback body begins at `0x2B658`.
 - Evidence ranges: `0x2B5B8–0x2B6FC`, `0x2FD98–0x3033C`, `0x30340–0x30418`; direct branch sites `0x303AC`, `0x30A38`, `0x30B0C`. No codec identity or complete table contract inferred.
 - Static/read-only only. PR20 and PR27 remain untouched; no runtime decode or game launch.
+
+
+## Finding 57 — NUP decoder has a second compact-table path when header byte +1 is zero
+
+- Reverified the protected NXIMPORT binary SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Re-read the branch and decoder ranges `0x30380–0x308B8`, `0x30A04–0x30A70`, and `0x30B04–0x30DC8`. At `0x30B04–0x30B0C`, code loads byte `[x4+1]`; nonzero branches to `0x303C8`, while zero falls through to `0x30B14`.
+- The `0x303C8` path uses lookup base `x4+4), scales lookup indices by 4, and reads entry fields at +0 (halfword), +2 (byte), +3 (byte), as recorded in Findings 55–56.
+- The alternate `0x30B14` path also uses base `x4+4), but loads a 16-bit parameter from `[x4+2]` (`0x30B1C`) and scales lookup indices by 2 (`0x30CA4`, `0x30CC0`, `0x30CDC`, `0x30CF8`, `0x30D9C`). Each entry is read as two bytes at offsets +0 and +1; the second byte is written to output, while the first byte contributes to bit-count advancement (`0x30CA8–0x30CB8`, repeated through `0x30D08`). This is a distinct compact-entry representation from the 4-byte records in `0x303C8`.
+- The alternate path performs explicit input/output bound checks and returns a consumed-count-like value or negative error, with visible -72 and -20 paths (`0x30B14–0x30DC8`). The exact semantic names of the header fields, entry bytes, and decoded output remain unresolved.
+- Therefore the byte at object offset +1 is a direct branch discriminator between at least two decoder paths: nonzero selects the 4-byte-entry decoder at `0x303C8`; zero selects a 2-byte-entry decoder at `0x30B14`. Do not describe the NUP lookup table as having one universal entry size.
+- This finding does not identify the producer/allocation of either entry array, nor prove codec identity or the higher-level NUP schema. Next trace must follow the object pointer and its +4 table region into the caller/setup path, including both discriminator cases.
+- Evidence ranges: `0x303E8–0x308B8`, `0x30B04–0x30DC8`. Static/read-only only. No runtime decode, game launch, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

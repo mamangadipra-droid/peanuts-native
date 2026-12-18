@@ -13,6 +13,19 @@ public final class CaptureAttemptJvmTest {
             long ticks = CaptureAttempt.readProcessStartTicks((int) ProcessHandle.current().pid());
             a.activityStarted(4321, ticks);
             if (!a.wasStarted() || a.pid() != 4321 || a.processStartTicks() != ticks) throw new AssertionError("start acknowledgement not read");
+            Thread[] writers = new Thread[8];
+            for (int i = 0; i < writers.length; i++) {
+                writers[i] = new Thread(() -> {
+                    try { a.activityStarted(4321, ticks); }
+                    catch (java.io.IOException e) { throw new AssertionError("concurrent event publication failed", e); }
+                });
+                writers[i].start();
+            }
+            for (Thread writer : writers) writer.join();
+            if (!a.wasStarted() || a.pid() != 4321 || a.processStartTicks() != ticks)
+                throw new AssertionError("concurrent acknowledgement publication corrupted the event");
+            File[] leftovers = a.directory().listFiles((dir, name) -> name.endsWith(".tmp"));
+            if (leftovers == null || leftovers.length != 0) throw new AssertionError("temporary event files leaked");
             if (a.failure() != null) throw new AssertionError("unexpected failure");
             a.activityFailed("native startup failed\nwith detail");
             if (!"native startup failed with detail".equals(a.failure())) throw new AssertionError("failure not normalized");

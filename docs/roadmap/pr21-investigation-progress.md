@@ -358,3 +358,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The memory operations do not yet prove that particular fields encode match distance/length. Table roles, exact symbol grammar, and inner block codec remain unresolved. Frame-magic/XXH64 evidence supports only an LZ4-frame-compatible outer-framing hypothesis, not identification of the inner block grammar.
 - Detailed local evidence: `PR21_decoder_static_findings_40.txt`, SHA-256 `dcc3063035461ad21c3ecfe14c7907e6cb574848492bd6efadab44996f530b32`.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT shared bit-mask lookup used by decoder paths — Finding 41
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Decoder code references VA `0x7f84` as a 32-bit indexed table (for example, `0x3c954–0x3c984` and `0x3d3d4–0x3d404`). ELF section mapping places this address inside `.rodata`.
+- Direct little-endian inspection confirms entries 0–31 are `(1u << n) - 1`: `0x00000000, 0x00000001, 0x00000003, ... 0x3fffffff, 0x7fffffff`. This is a low-bit mask table.
+- The decoder shifts a buffered 64-bit value by computed bit offsets, ANDs it with mask-table entries, and adds the extracted values to evolving lookup indices. Both `0x3BBCC` and `0x3CF54` reference the same mask table, supporting shared bit-extraction machinery.
+- High confidence: the table is used to mask variable-width fields extracted from the bit buffer. This supports, but does not fully assign, the bit-width/bit-offset roles of fields in the shared 8-byte lookup records.
+- Words following entry 31 are not included in the mask-table identification. Exact table-field semantics, symbol meanings, token grammar, and codec family remain unresolved.
+- Detailed local evidence: `PR21_decoder_static_findings_41.txt`, SHA-256 `c290e0ea17df7259d5e873928f8c4007cb293162459399e54aa65137ec09f589`.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

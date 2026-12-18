@@ -42,6 +42,7 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn("else if (captureSession)", activity)
         self.assertIn("shader-capture Activity was recreated", activity)
         self.assertIn("if (!captureSession) pruneLogs(id)", activity)
+        self.assertIn("if (!captureSession) dev.peanuts.launch.PlayTime.flush(this)", activity)
         self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
         self.assertIn("public static void started(Activity a) throws IOException", capture)
         self.assertIn("capture acknowledgement failed", activity)

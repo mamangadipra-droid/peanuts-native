@@ -394,3 +394,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The exact alphabet/table roles remain unproven. Do not assign literal/length, distance, code-length, canonical-code, or base-offset semantics without complete data-flow validation. The dynamic arrays at `0x39A90` remain a separate trace target.
 - Detailed local evidence: `PR21_decoder_static_findings_43.txt`, SHA-256 `087a31b318b07aa146ed5d1054839ce8baad06e7cb484d161154f200f07d23a8`.
 - Static disassembly and byte inspection only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT correction: 0x39A90 forwards caller tables, not proven runtime-generated arrays — Finding 44
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Correction to Finding 43 wording: the `x3/x4` inputs at builder callsite `0x39A90` are dynamic in the sense that they arrive through registers/stack arguments, but the inspected caller chain shows they are forwarded table pointers, not evidence of arrays generated at runtime.
+- In `0x397CC), the third `0x399EC` invocation prepares `x7=0x79AC` at `0x39920–0x39924` and stores `x12=0x7974` plus `x11=0x7D7C` in the outgoing stack argument area at `0x39948`. The first invocation similarly supplies `x7=0x79AC` and stack table pointers `0x7A3C/0x7A6C) at `0x39850–0x3987C`; the second supplies `x7=0x7800` and `0x7880/0x7C74` at `0x398AC–0x398E0`.
+- In `0x399EC`, the mode-2 branch saves incoming `x7` in `x20` at `0x39A58` and loads the first stack-passed pointer into `x19` at `0x39A08`. After bounded helper `0x2DF8C) succeeds and validates the returned count against the caller-supplied limit, `0x39A74–0x39A90` restores those values as `x3=x20` and `x4=x19` for `0x36FC8`.
+- Thus `0x39A90` forwards the selected caller-provided table pair through `0x399EC` into the common lookup builder. The helper `0x2DF8C` prepares a bounded 16-bit length/input array used as the builder's `x1` input; it does not establish that the x3/x4 table arrays themselves are dynamically synthesized.
+- High confidence: the third table-builder invocation in this path uses caller-selected table pointers forwarded through `0x399EC`; the earlier phrase “dynamic x3/x4 arrays” should be read as register/stack-sourced arguments, not proof of runtime table generation.
+- Exact semantic roles of the tables and the mode-2 input representation remain unresolved. This correction does not identify the inner codec or prove an LZ4-compatible block grammar.
+- Detailed evidence: disassembly of `0x397CC–0x39A90` and `0x2DF8C–0x2E234` in the protected NXIMPORT image; SHA-256 unchanged as above.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

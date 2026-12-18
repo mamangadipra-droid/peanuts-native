@@ -1361,6 +1361,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     /** Play on another game while this one runs reaches this activity (singleTask, the same :game process): this game stays, and the user is told to stop it first */
     @Override protected void onNewIntent(android.content.Intent i) {
         super.onNewIntent(i);
+        if (dev.peanuts.build.ShaderCapture.onNewIntent(this, i)) return;
         String want = i.getStringExtra("title_id"), have = getIntent().getStringExtra("title_id");
         if (want == null || want.equals(have)) return;
         new AlertDialog.Builder(this).setTitle(getIntent().getStringExtra("name") + " is running")

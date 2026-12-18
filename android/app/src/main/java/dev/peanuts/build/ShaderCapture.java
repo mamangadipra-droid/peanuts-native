@@ -55,7 +55,7 @@ public final class ShaderCapture {
 
     public static void started(Activity a) {
         if (!active(a)) return;
-        try { attempt(a).activityStarted(android.os.Process.myPid()); }
+        try { int pid = android.os.Process.myPid(); attempt(a).activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid)); }
         catch (IOException e) { android.util.Log.w("peanuts.build", "capture acknowledgement: " + e); }
     }
 

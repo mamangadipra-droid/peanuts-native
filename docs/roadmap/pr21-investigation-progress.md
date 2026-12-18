@@ -529,3 +529,15 @@ The intended order is:
 Stage 8 is **not started** until stages 1–7 have produced enough evidence to explain the six-library system and the decoder's tested interface. If a format, cross-library edge, expected output, or memory-safety condition is still materially unknown, return to static investigation instead of guessing or calling the test a pass.
 
 This clarification changes the roadmap order only. It does not claim that the six-library analysis or decoder implementation is complete, and it authorizes no game launch or modification of PR20/PR27. The investigation remains read-only until a separately agreed test plan is ready.
+
+
+### NXIMPORT NUP extraction callers for compact length wrapper — Finding 52
+
+- Reverified the protected NXIMPORT image SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- A direct callsite sweep found two additional calls to internal wrapper `0x2E2D4`, at `0x2F140` and `0x2FE44`, in addition to the nested caller at `0x2E2AC). Both new callsites occur in the NXIMPORT NUP extraction code region; they are not exported library interfaces.
+- At `0x2F0CC–0x2F140`, the caller first checks an input-size parameter against `0x5D4`, prepares a workspace at `x3+0x4D4), sets a separate workspace at `x3+0x68), and calls `0x2E2D4` with capacity `0x36C` (876), the original input pointer/length forwarded in `x5/x6), and two stack output slots. On successful return, it reads a byte from the caller's output object, reads the two scalar outputs, and performs range/consistency checks before continuing (`0x2F144–0x2F180`).
+- At `0x2FD98–0x2FE44`, a second caller reads a leading 32-bit field from its input, rejects values above 12, zero-initializes a workspace region at `x3+0x270), prepares a destination region at `x3+0x3E0), sets the same capacity `0x36C`, and calls `0x2E2D4`. On success it compares the helper's scalar output against the leading field and then iterates over the generated count/frequency data to build additional index/offset structures (`0x2FE48–0x2FF08`).
+- This provides direct caller-context evidence that `0x2E2D4` is reused by multiple NUP extraction subpaths to normalize/expand a bounded byte sequence and return scalar/count data consumed by later table/index construction. The callsites support the earlier observation that the helper is part of NXIMPORT's internal NUP extraction machinery.
+- What remains unresolved: the exact semantic name of each input sequence, the meaning of capacity 876, the precise format represented by the returned frequency/count tables, and the final relationship of these subpaths to a specific game asset codec. These callsites do not prove a Zstd, LZ4, Oodle, or other codec identity.
+- Evidence: direct AArch64 disassembly of `0x2E284–0x2E4F4`, `0x2F0CC–0x2F180`, and `0x2FD98–0x2FF08`; direct-call sweep for `0x2E2D4`. Protected binary SHA-256 unchanged.
+- Static/read-only only. No runtime decode, game launch, or binary modification. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

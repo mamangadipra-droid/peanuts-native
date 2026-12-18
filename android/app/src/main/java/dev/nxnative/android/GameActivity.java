@@ -1361,7 +1361,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         runningDisplayMode.clear(this);   // PEANUTS: release this game window's display request
         rotationWatch.pause();   // PEANUTS: #811 (onPause did it already; a destroy without one keeps no listener)
         dev.peanuts.Companion.stop();   // PEANUTS
-        dev.peanuts.launch.PlayTime.flush(this);   // PEANUTS: total play time, what is still in memory
+        if (!captureSession) dev.peanuts.launch.PlayTime.flush(this);   // PEANUTS: preparation is not a play-time session
         TextInput.gone(this);
         UserPicker.gone(this);
         CtrlScreen.gone(this);

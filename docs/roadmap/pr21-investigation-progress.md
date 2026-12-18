@@ -449,3 +449,18 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - High confidence: the leading field has three observed byte-length forms (one-byte non-negative, two-byte negative/non-`0xFF`, and three-byte `0xFF`), with explicit minimum-input-length guards for the extended forms. The formulas and cursor advances above are directly visible; the field's semantic meaning and intended numeric range remain unresolved.
 - Detailed evidence: direct AArch64 disassembly of `0x397CC–0x399E8` in the protected NXIMPORT image. No binary was modified.
 - Static only: no runtime decode or game launch. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT mode-3 conditional prefetch path — correction and Finding 48
+
+- Rechecked direct disassembly at `0x39A00–0x39B3C` in the protected NXIMPORT image; SHA-256 remains `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- **Correction to the simplified wording in Finding 45:** mode 3 is not unconditionally rejected. In `0x39A30–0x39A34`, any selector other than 2 branches to `0x39ADC`; that path contains conditional checks and a prefetch loop.
+- Mode-3 path:
+  - Loads a 32-bit value from stack-frame offset `[x29+0x50]`; zero branches to the `-20` return at `0x39AE0–0x39AE4` and `0x39B30`.
+  - Loads another 32-bit value from `[x29+0x58]`; zero returns `0` at `0x39AE4–0x39AEC` and `0x39B3C`.
+  - Loads a third 32-bit value from `[x29+0x60]`; values below decimal 25 return `0` at `0x39AF0–0x39AF8) and `0x39B3C`.
+  - Otherwise, computes `(1 << w4) + 1`, scales that count by 8, then walks from the pointer loaded through `[x1]) in 64-byte increments, issuing `PRFM PLDL2KEEP` at each address (`0x39AFC–0x39B28`). It then returns `0`.
+- This establishes a conditional memory-prefetch path for mode 3, not a table-builder call and not an unconditional invalid-mode error. The precise meanings and provenance of the three stack-frame values, the pointed-to memory region, and why the threshold is 25 remain unresolved.
+- For comparison, mode 1 at `0x39AA0–0x39AD8` builds its separate compact record; mode 2 calls `0x2DF8C` then `0x36FC8`; mode 3 performs the checks/prefetch described above. Mode 0 follows its zero/special-result path.
+- Detailed evidence: direct AArch64 disassembly of `0x39A00–0x39B3C`. No binary modification or runtime test.
+- Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.

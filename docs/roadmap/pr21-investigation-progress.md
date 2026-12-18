@@ -659,3 +659,15 @@ This clarification changes the roadmap order only. It does not claim that the si
 - Corrected an earlier tentative interpretation of routine `0x344D4`: it writes fields through its x0 argument using descriptor data from x1, but a full direct branch-reference sweep found no direct `BL` or `B` reference to `0x344D4`. Its relationship to the `0x396E8` x12 context is therefore unproven. Do not call it the context initializer unless an indirect callback/table or address-taking reference is established.
 - Open questions: provenance of the x0 context entering `0x39480+`; allocation/construction site and total size; exact writable extent for subobject `+0x2838` and workspace `+0x6ABC`; and whether `0x344D4` participates through an indirect call.
 - Evidence: disassembly `0x2B5B8–0x2B780`, `0x344C0–0x34558`, `0x39480–0x39780`; full-image textual sweep for direct references to `0x344D4`; matching SHA-256 above. Static/read-only only. No runtime decode or game launch. PR20 and PR27 remain untouched.
+
+
+## Finding 63 — NXIMPORT NUP context is supplied by an existing caller; allocation site remains outside the traced helper
+
+- Reverified the protected NXIMPORT SHA-256 before and after inspection: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- A full direct-call sweep found three direct callsites to the NUP processing routine at `0x384B8`: `0x1B2AC`, `0x1B4B0`, and `0x391B4`.
+- At the two `nximport_keys` callsites (`0x1B2A0–0x1B2AC` and `0x1B4A4–0x1B4B0`), x0 is loaded from x23. The helper receives x23 as an already-existing context pointer; neither callsite constructs or allocates that context in the inspected window.
+- The `0x384B8` routine preserves the incoming x0 as x19 and derives numerous internal addresses from it, including `+0x2838`, `+0x74C0`, `+0x7518`, `+0x7650`, `+0x7678`, and a region rooted at `+0x17000). It therefore operates on a large enclosing state object, but those offsets alone do not prove the allocation extent.
+- The parser path around `0x39480–0x3967C` writes buffer pointers at `+0x7690` and `+0x7698`; this is consistent with the larger context layout and is not itself an allocation.
+- Size-calculation helpers at `0x383DC`, `0x383FC`, and `0x3841C` were inspected. The direct-call sweep found no direct callsites to the first two; `0x3841C` calls `0x34E8C` and computes a size-like result, but no evidence yet ties that result to allocation of the x23 context. Do not treat it as the context allocator without tracing its callers and returned value use.
+- Open: where x23 is initialized in the `nximport_keys` worker setup; whether the context is caller-owned or allocated in an earlier setup routine; exact allocated extent; and proven writable capacity for the subobjects at `+0x2838` and `+0x6ABC`.
+- Evidence: disassembly `0x1B240–0x1B2B0`, `0x1B43C–0x1B4B8`, `0x383DC–0x384B8`, `0x384B8–0x38640`, `0x39480–0x3967C`; full-image direct-call sweeps for `0x384B8`, `0x383DC`, `0x383FC`, and `0x3841C`; matching SHA-256 above. Static/read-only only. No runtime decode or game launch. PR20 and PR27 remain untouched.

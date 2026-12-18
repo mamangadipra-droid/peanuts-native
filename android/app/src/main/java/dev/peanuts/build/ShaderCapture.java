@@ -46,6 +46,11 @@ public final class ShaderCapture {
         return CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT));
     }
 
+    public static File exitRecord(Activity a) throws IOException {
+        if (!active(a)) return null;
+        return new File(attempt(a).directory(), "native-exit.txt");
+    }
+
     public static File save(Activity a) throws IOException {
         if (!active(a)) return null;
         File save = new File(a.getIntent().getStringExtra(SAVE));

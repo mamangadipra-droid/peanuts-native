@@ -64,11 +64,14 @@ public final class ShaderCapture {
         // PEANUTS: use the host's single default account; a multi-user selector would wait for input during Build.
         env.removeIf(s -> s.startsWith("DM_KEYS=") || s.startsWith("DM_SAVE=") || s.startsWith("DM_GLSLC_CAPTURE=")
                 || s.startsWith("DM_AUDIO=") || s.startsWith("PN_COMPANION=")
-                || s.startsWith("DM_USERS=") || s.startsWith("DM_USER="));
+                || s.startsWith("DM_USERS=") || s.startsWith("DM_USER=")
+                || s.startsWith("NX_EXIT_RECORD="));
         env.add("DM_SAVE=" + a.getIntent().getStringExtra(SAVE));
         env.add("DM_GLSLC_CAPTURE=" + a.getIntent().getStringExtra(DIR));
         env.add("DM_AUDIO=0");
         env.add("PN_COMPANION=off");
+        try { env.add("NX_EXIT_RECORD=" + exitRecord(a).getPath()); }
+        catch (IOException e) { android.util.Log.w("peanuts.build", "capture native exit record: " + e); }
         // The empty save can leave a game on a first-run screen that waits for a button (issue #111): the profile's presses get it past
         String keys = a.getIntent().getStringExtra(KEYS);
         if (keys != null && !keys.isEmpty()) env.add("DM_KEYS=" + keys);
@@ -105,9 +108,7 @@ public final class ShaderCapture {
     public static void failure(Activity a, String why) {
         try {
             attempt(a).activityFailed(why);
-            Files.write(error(new File(a.getIntent().getStringExtra(DIR))).toPath(), why.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) { android.util.Log.w("peanuts.build", "capture error: " + e); }
     }
 
-    static File error(File dir) { return new File(dir, "capture-error.txt"); }
 }

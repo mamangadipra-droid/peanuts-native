@@ -435,3 +435,17 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - High confidence: the selector byte is an in-band control field immediately following the leading count/value byte; its low two bits are validated as zero, and its upper six bits select three sequential table-description subrecords. The precise semantic names of the count, selector fields, and subrecords remain unresolved.
 - Detailed evidence: direct AArch64 disassembly of `0x397F4–0x3995C` in the protected NXIMPORT image; original SHA-256 unchanged as above.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT extended leading-value encoding and truncation guards — Finding 47
+
+- Rechecked the protected NXIMPORT image; SHA-256 remains `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- At `0x397F4`, the parser reads the first input byte as **signed** (`ldrsb`) and separately retains its low eight bits in `w21`. A non-negative first byte is stored directly through `x1` and follows the ordinary one-byte path.
+- A negative first byte branches to `0x3996C`. There are two distinct extended encodings:
+  - If the retained first byte is not `0xFF`, the parser requires at least 2 input bytes (`x3 >= 2`, `0x39974–0x39978)). It reads the next byte at `[x2+1]`, forms `(first_byte << 8) | next_byte`, subtracts `0x8000`, stores the result through `x1`, and advances the cursor to `x2+2` (`0x3997C–0x3998C`).
+  - If the first byte is `0xFF`, the parser requires at least 3 input bytes (`x3 >= 3`, `0x399AC–0x399B0`), reads a little-endian 16-bit value beginning at `x2+1`, adds `0x7F00`, stores the result through `x1`, and advances the cursor to `x2+3` (`0x399D4–0x399E8`).
+- Both extended paths rejoin the common parser at `0x39808`. The selector/control byte is read from the cursor position reached by that encoding; the subsequent three table-description calls then consume bytes sequentially as documented in Finding 46. Therefore the selector's absolute byte offset depends on whether the leading value used the one-, two-, or three-byte form.
+- Truncated extended forms return `-72` through the shared exit. The non-`0xFF` extended form also has a special zero-result check at `0x39990–0x399A0`; the `0xFF` form rejoins the common zero-result handling. This is a parser control-flow distinction, not enough evidence to assign semantic names to the encoded value.
+- High confidence: the leading field has three observed byte-length forms (one-byte non-negative, two-byte negative/non-`0xFF`, and three-byte `0xFF`), with explicit minimum-input-length guards for the extended forms. The formulas and cursor advances above are directly visible; the field's semantic meaning and intended numeric range remain unresolved.
+- Detailed evidence: direct AArch64 disassembly of `0x397CC–0x399E8` in the protected NXIMPORT image. No binary was modified.
+- Static only: no runtime decode or game launch. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

@@ -407,3 +407,19 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Exact semantic roles of the tables and the mode-2 input representation remain unresolved. This correction does not identify the inner codec or prove an LZ4-compatible block grammar.
 - Detailed evidence: disassembly of `0x397CC–0x39A90` and `0x2DF8C–0x2E234` in the protected NXIMPORT image; SHA-256 unchanged as above.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT correction: exact three selector/table-pair mappings and mode behavior — Finding 45
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- **Correction to Finding 44:** its third invocation mapping incorrectly stated `x7=0x79AC`. The direct instructions at `0x39910–0x39920` establish that the third invocation uses `x7=0x78A0), with first and second outgoing stack pointers `0x7974` and `0x7D7C`. This matches the second fixed pair listed in Finding 43, not the third pair.
+- Exact calls prepared by `0x397CC`:
+  - First call at `0x39884`: selector `(w24 >> 6) & 3`; `x7=0x79AC`; outgoing stack pointers `0x7A3C`, `0x7A6C`; parameters `w3=35, w4=9).
+  - Second call at `0x398E8`: selector `(w24 >> 4) & 3`; `x7=0x7800`; outgoing stack pointers `0x7880`, `0x7C74`; parameters `w3=31, w4=8).
+  - Third call at `0x3994C`: selector `(w24 >> 2) & 3`; `x7=0x78A0`; outgoing stack pointers `0x7974`, `0x7D7C`; parameters `w3=52, w4=9).
+- At helper `0x399EC`, the first outgoing stack pointer is loaded into `x19` at `0x39A08). In mode 2, incoming `x7` is saved in `x20) and later passed as builder `x3`; `x19` is passed as builder `x4` at `0x39A88–0x39A90`. The second outgoing stack pointer is not passed as the builder's `x4` in this path.
+- Mode dispatch is directly visible: selector 0 returns a zero/special result; selector 1 enters the compact-record path; selector 2 invokes bounded helper `0x2DF8C` and then common builder `0x36FC8`; selector 3 reaches the invalid-mode error path (`-20`).
+- In selector 1, the helper bounds-checks the input byte against `w3`, reads a 32-bit value from `x7[index]` and a byte from `x19[index]), then writes a 16-byte record at offsets `+0), `+8), `+10), `+11), and `+12` (`0x39AA4–0x39ACC`). This is a separate compact-record path and must not be confused with the 8-byte records emitted by `0x36FC8`.
+- High confidence: the control byte `w24` contains three independent two-bit selectors, and each selects one of three distinct table/input configurations. Modes 0/1/2 have distinct visible handling; mode 3 is rejected. The exact meaning of the three selector fields, table alphabets, and record semantics remains unresolved.
+- Detailed evidence: direct AArch64 disassembly of `0x397F8–0x39B3C` in the protected NXIMPORT image; original SHA-256 unchanged as above.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

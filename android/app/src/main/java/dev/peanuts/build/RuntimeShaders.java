@@ -206,10 +206,11 @@ final class RuntimeShaders {
         // A game already running (the player's, perhaps another title) would count as this capture's start, and endGame() would then end it, unsaved
         if (gameAlive()) throw new IOException("Finishing graphics setup needs the game to start, and a game is running. Close it, then tap Retry.");
         File save = new File(work, "shader-capture-save");
+        CaptureAttempt attempt = CaptureAttempt.create(dir);
         Files.deleteIfExists(ShaderCapture.error(dir).toPath());
         try {
             p.on(0, "Finishing graphics setup");
-            Intent i = ShaderCapture.intent(c, titleId, game, pack, dir, save, captureKeys(c, titleId));
+            Intent i = ShaderCapture.intent(c, titleId, game, pack, dir, save, captureKeys(c, titleId), attempt.id());
             try {
                 c.startActivity(i);
             } catch (RuntimeException e) {
@@ -219,13 +220,16 @@ final class RuntimeShaders {
             boolean seen = false;
             while (!cancelled.getAsBoolean()) {
                 SystemClock.sleep(1000);
+                String activityFailure = attempt.failure();
+                if (activityFailure != null) throw new IOException("Finishing graphics setup failed: " + activityFailure + ". " + Prepare.RETRY_SHARE);
                 int have = captured(dir);
                 boolean alive = gameAlive();
                 seen |= alive;
                 if (!openEnded && have >= need) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
                 if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + (openEnded ? " runtime shaders" : " of " + need)); break; }
-                if (!seen && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
+                if (!seen && !attempt.wasStarted() && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
+                if (attempt.wasStarted()) seen = true;
                 if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + (openEnded ? " runtime shaders" : " of " + need) + " after " + t / 1000 + " s"); break; }
                 int pct = openEnded ? (int) Math.min(95, 5 + t * 90 / CAPTURE_MS)
                         : (int) Math.min(95, 5 + have * 90L / Math.max(1, need));

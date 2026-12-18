@@ -71,6 +71,21 @@ public final class CaptureAttempt {
         return validEvent(new File(directory, STARTED));
     }
 
+    /** PID acknowledged by this attempt, or -1 when its Activity has not started. */
+    public int pid() throws IOException {
+        File file = new File(directory, STARTED);
+        if (!file.isFile()) return -1;
+        String text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        if (!text.startsWith("id=" + id + "\n")) return -1;
+        for (String line : text.split("\n")) {
+            if (line.startsWith("pid=")) {
+                try { int value = Integer.parseInt(line.substring(4)); return value > 0 ? value : -1; }
+                catch (NumberFormatException e) { return -1; }
+            }
+        }
+        return -1;
+    }
+
     public String failure() throws IOException {
         File file = new File(directory, FAILURE);
         if (!file.isFile()) return null;

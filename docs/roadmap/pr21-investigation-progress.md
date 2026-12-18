@@ -423,3 +423,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - High confidence: the control byte `w24` contains three independent two-bit selectors, and each selects one of three distinct table/input configurations. Modes 0/1/2 have distinct visible handling; mode 3 is rejected. The exact meaning of the three selector fields, table alphabets, and record semantics remains unresolved.
 - Detailed evidence: direct AArch64 disassembly of `0x397F8–0x39B3C` in the protected NXIMPORT image; original SHA-256 unchanged as above.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT selector-byte provenance and input-boundary checks — Finding 46
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- At `0x397F4–0x39814`, the parser reads a signed first byte from the input cursor `x2), advances the cursor by one, normalizes the byte into `w21`, and stores the resulting count/value through `x1`. The negative-first-byte case branches to a separate extended-value path at `0x3996C); therefore the ordinary one-byte path and extended path must not be conflated.
+- On the ordinary path, `0x39808` sets the next cursor to `x2+1); `0x39814` loads the selector/control byte `w24` from that address. The parser then sets the payload cursor to `x2+2) at `0x39808–0x3980C) and checks it against the end pointer `x2+x3) at `0x3980C–0x39810). Thus the control byte is the second byte of this parsed header, and the subsequent input begins after it.
+- At `0x39818–0x3981C`, the parser tests `w24 & 3` and rejects a nonzero result. The three selector fields are then extracted independently: bits 7–6 at `0x39828`, bits 5–4 at `0x39898), and bits 3–2 at `0x398F4). This directly confirms that the low two bits are required to be zero on this path and that the three two-bit fields occupy the upper six bits of the same byte.
+- The three calls consume input sequentially: after each successful `0x399EC` result, the parser advances `x19` by the returned consumed-byte count before preparing the next call (`0x39890–0x398A8), `0x398F4–0x3990C), and `0x39950–0x3995C`). Each call is checked against the parser's error threshold before continuing.
+- High confidence: the selector byte is an in-band control field immediately following the leading count/value byte; its low two bits are validated as zero, and its upper six bits select three sequential table-description subrecords. The precise semantic names of the count, selector fields, and subrecords remain unresolved.
+- Detailed evidence: direct AArch64 disassembly of `0x397F4–0x3995C` in the protected NXIMPORT image; original SHA-256 unchanged as above.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

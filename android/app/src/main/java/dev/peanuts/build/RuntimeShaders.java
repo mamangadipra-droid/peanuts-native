@@ -222,11 +222,13 @@ final class RuntimeShaders {
                 String activityFailure = attempt.failure();
                 if (activityFailure != null) throw new IOException("Finishing graphics setup failed: " + activityFailure + ". " + Prepare.RETRY_SHARE);
                 int have = captured(dir);
-                boolean alive = attemptAlive(attempt);
+                Boolean alive = attemptAlive(attempt);
                 seen |= attempt.wasStarted();
                 if (!openEnded && have >= need) { p.on(100, "Finishing graphics setup"); break; }
                 long t = SystemClock.elapsedRealtime() - t0;
-                if (seen && !alive) { Log.w(TAG, "capture: the game ended with " + have + (openEnded ? " runtime shaders" : " of " + need)); break; }
+                // An unreadable /proc entry is not proof that the Activity exited. Keep waiting;
+                // cleanup independently fails closed if it cannot re-verify the process identity.
+                if (seen && Boolean.FALSE.equals(alive)) { Log.w(TAG, "capture: the game ended with " + have + (openEnded ? " runtime shaders" : " of " + need)); break; }
                 if (!seen && !attempt.wasStarted() && t > START_MS) throw new IOException("Finishing graphics setup could not start the game. " + Prepare.RETRY_SHARE);
                 if (attempt.wasStarted()) seen = true;
                 if (t > CAPTURE_MS) { Log.w(TAG, "capture: " + have + (openEnded ? " runtime shaders" : " of " + need) + " after " + t / 1000 + " s"); break; }
@@ -311,14 +313,15 @@ final class RuntimeShaders {
         return false;
     }
 
-    private boolean attemptAlive(CaptureAttempt attempt) {
+    /** null means identity could not be inspected; callers must not treat that as process death. */
+    private Boolean attemptAlive(CaptureAttempt attempt) {
         int pid;
         long startTicks;
         try { pid = attempt.pid(); startTicks = attempt.processStartTicks(); }
-        catch (IOException e) { Log.w(TAG, "capture: cannot inspect acknowledged process: " + e); return false; }
-        if (pid <= 0 || startTicks <= 0) return false;
+        catch (IOException e) { Log.w(TAG, "capture: cannot inspect acknowledged process: " + e); return null; }
+        if (pid <= 0 || startTicks <= 0) return null;
         try { return CaptureAttempt.readProcessStartTicks(pid) == startTicks; }
-        catch (IOException e) { return false; }
+        catch (IOException e) { Log.w(TAG, "capture: cannot verify acknowledged process: " + e); return null; }
     }
     /**
      * Ends only the :game PID acknowledged by this capture attempt. Never edits the

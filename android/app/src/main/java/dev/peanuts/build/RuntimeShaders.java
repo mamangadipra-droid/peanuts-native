@@ -297,6 +297,19 @@ final class RuntimeShaders {
         }
     }
 
+    /** Refuses to launch a capture over an existing game process. A missing process list is not proof of absence. */
+    private boolean gameAlive() throws IOException {
+        ActivityManager am = c.getSystemService(ActivityManager.class);
+        if (am == null) throw new IOException("Android could not verify whether a game is already running. Close the game and tap Retry.");
+        List<ActivityManager.RunningAppProcessInfo> processes = am.getRunningAppProcesses();
+        if (processes == null) throw new IOException("Android did not provide the running-process list; graphics capture was not started.");
+        String expected = c.getPackageName() + ":game";
+        for (ActivityManager.RunningAppProcessInfo process : processes) {
+            if (expected.equals(process.processName)) return true;
+        }
+        return false;
+    }
+
     private boolean attemptAlive(CaptureAttempt attempt) {
         int pid;
         long startTicks;

@@ -494,3 +494,16 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - This nested path is distinct from the simpler mode-2 call to `0x2DF8C` followed by `0x36FC8`: here `0x2E874` performs additional workspace sizing, invokes the separate builder `0x2E5D8`, then continues into bitstream symbol lookup/output.
 - Detailed evidence: direct AArch64 disassembly of `0x2E5D8–0x2E870` and `0x2E874–0x2F080`, plus caller argument setup at `0x2E8B4–0x2E988`. No binary modification, runtime decode, or game launch.
 - Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT wrapper 0x2E2D4: compact length expansion and nested decoder handoff — Finding 51
+
+- Reverified the protected NXIMPORT image SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Wrapper `0x2E2D4` receives an input pointer in `x5` and byte length in `x6`; zero length returns `-72` immediately (`0x2E2D4–0x2E2D8`). It reads the first input byte as signed and retains its unsigned byte value in `x19` (`0x2E2EC–0x2E2F4`).
+- For a non-negative first byte, it checks that value against the supplied input length, then calls `0x2E874` with the remaining length, the byte after the leading value, the leading value as a count-like parameter, and mode/width parameter 6 (`0x2E2F8–0x2E330`). The result is checked against the helper's negative-error range.
+- For a negative first byte, it derives a compact expansion count from the leading byte, checks source and destination bounds, then expands packed nibbles: each source byte contributes its high nibble and low nibble as separate output bytes (`0x2E350–0x2E3E0`). This is a direct nibble-expansion operation; the semantic meaning of each nibble is not yet proven.
+- The expanded byte sequence is scanned and values above 12 are rejected (`0x2E410–0x2E418`). A 0x34-byte region addressed through `x21` is zero-initialized and indexed by each byte value to accumulate frequency/count entries (`0x2E3E8–0x2E42C`). The code then derives a normalization/bit-width value using leading-zero and power-of-two calculations, writes scalar outputs through caller-provided pointers, and rejects inconsistent conditions (`0x2E430–0x2E4BC`). For the non-compact path, the same frequency accumulation is performed directly from the supplied byte sequence.
+- The helper's caller at `0x2E284–0x2E2AC` reserves a 0x390-byte local workspace, passes a stack output pointer, and protects the frame with a stack canary. This confirms `0x2E2D4` is an internal parsing/expansion helper, not an exported library boundary.
+- Combined with Finding 50, the observed chain is: compact or direct length-like input → optional nibble expansion and bounded frequency accumulation in `0x2E2D4` → nested `0x2E874` processing → lookup construction via `0x2E5D8` → table-driven bitstream reads and byte output. The data appears length/code-table oriented, but the exact subformat and codec identity remain unresolved.
+- Detailed evidence: direct AArch64 disassembly of `0x2E284–0x2E4F4`, `0x2E5D8–0x2E870`, and `0x2E874–0x2F080`. No binary modification, runtime decode, or game launch.
+- Static only; PR20 and PR27 remain untouched; PR21 remains active/incomplete.

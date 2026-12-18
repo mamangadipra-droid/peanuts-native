@@ -35,6 +35,7 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn("if (captureSession) dev.peanuts.build.ShaderCapture.started(this)", activity)
         self.assertIn("else if (captureSession)", activity)
         self.assertIn("shader-capture Activity was recreated", activity)
+        self.assertIn("else if (captureSession)", activity)
         self.assertIn("activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid))", capture)
 
     @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "no JDK")

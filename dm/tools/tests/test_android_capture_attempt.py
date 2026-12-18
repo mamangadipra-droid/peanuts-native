@@ -21,6 +21,7 @@ class CaptureAttempt(unittest.TestCase):
         self.assertIn("endGame(attempt)", runtime)
         self.assertIn("private boolean gameAlive() throws IOException", runtime)
         self.assertIn("if (processes == null) throw new IOException", runtime)
+        self.assertIn('if (cancelled.getAsBoolean()) throw new IOException("Build cancelled.")', runtime)
         self.assertIn("attemptAlive(attempt)", runtime)
         self.assertIn("CaptureAttempt.readProcessStartTicks(pid) != startTicks", runtime)
         self.assertNotIn('new File(c.getFilesDir(), "last-exit.txt")', runtime)

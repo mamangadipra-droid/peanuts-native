@@ -18,17 +18,17 @@ import java.util.List;
 
 /** Internal preparation mode of the non-exported GameActivity; never a normal play session. */
 public final class ShaderCapture {
-    private static final String DIR = "pn_capture_dir", SAVE = "pn_capture_save", KEYS = "pn_capture_keys";
+    private static final String DIR = "pn_capture_dir", SAVE = "pn_capture_save", KEYS = "pn_capture_keys", ATTEMPT = "pn_capture_attempt";
     private ShaderCapture() {}
 
-    static Intent intent(android.content.Context c, String title, File game, File pack, File dir, File save, String keys) {
+    static Intent intent(android.content.Context c, String title, File game, File pack, File dir, File save, String keys, String attemptId) {
         return new Intent().setClassName(c.getPackageName(), "dev.nxnative.android.GameActivity")
                 .putExtra("title_id", title).putExtra("name", game.getName()).putExtra("game", game.getPath())
-                .putExtra("pack", pack.getPath()).putExtra(DIR, dir.getPath()).putExtra(SAVE, save.getPath()).putExtra(KEYS, keys == null ? "" : keys)
+                .putExtra("pack", pack.getPath()).putExtra(DIR, dir.getPath()).putExtra(SAVE, save.getPath()).putExtra(KEYS, keys == null ? "" : keys).putExtra(ATTEMPT, attemptId)
                 .putExtra("no_pause", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
-    public static boolean active(Activity a) { return a.getIntent().hasExtra(DIR); }
+    public static boolean active(Activity a) {\n        Intent i = a.getIntent();\n        if (!i.hasExtra(DIR) || !i.hasExtra(ATTEMPT)) return false;\n        try { CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT)); return true; }\n        catch (IOException e) { android.util.Log.w("peanuts.build", "stale capture intent: " + e); return false; }\n    }\n\n    public static void started(Activity a) {\n        if (!active(a)) return;\n        try { attempt(a).activityStarted(android.os.Process.myPid()); }\n        catch (IOException e) { android.util.Log.w("peanuts.build", "capture acknowledgement: " + e); }\n    }\n\n    private static CaptureAttempt attempt(Activity a) throws IOException {\n        Intent i = a.getIntent();\n        return CaptureAttempt.open(new File(i.getStringExtra(DIR)), i.getStringExtra(ATTEMPT));\n    }
 
     public static File save(Activity a) throws IOException {
         if (!active(a)) return null;

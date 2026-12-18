@@ -19,6 +19,8 @@ class CaptureAttempt(unittest.TestCase):
         capture = CAPTURE.read_text(encoding="utf-8")
         activity = ACTIVITY.read_text(encoding="utf-8")
         self.assertIn("endGame(attempt)", runtime)
+        self.assertIn("private boolean gameAlive() throws IOException", runtime)
+        self.assertIn("if (processes == null) throw new IOException", runtime)
         self.assertIn("attemptAlive(attempt)", runtime)
         self.assertIn("CaptureAttempt.readProcessStartTicks(pid) != startTicks", runtime)
         self.assertNotIn('new File(c.getFilesDir(), "last-exit.txt")', runtime)

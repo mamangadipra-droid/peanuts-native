@@ -28,6 +28,15 @@ public final class ShaderCapture {
                 .putExtra("no_pause", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
     }
 
+    /** A partial or complete capture marker must never fall through into ordinary gameplay. */
+    public static boolean requested(Activity a) {
+        return requested(a.getIntent());
+    }
+
+    private static boolean requested(Intent i) {
+        return i != null && (i.hasExtra(DIR) || i.hasExtra(ATTEMPT));
+    }
+
     public static boolean active(Activity a) {
         Intent i = a.getIntent();
         if (!i.hasExtra(DIR) || !i.hasExtra(ATTEMPT)) return false;
@@ -37,7 +46,11 @@ public final class ShaderCapture {
 
     /** Handles a singleTask delivery without replacing an unrelated live game with a capture. */
     public static boolean onNewIntent(Activity activity, Intent incoming) {
-        if (!incoming.hasExtra(DIR) || !incoming.hasExtra(ATTEMPT)) return false;
+        if (!requested(incoming)) return false;
+        if (!incoming.hasExtra(DIR) || !incoming.hasExtra(ATTEMPT)) {
+            android.util.Log.w("peanuts.build", "rejected incomplete capture intent");
+            return true;
+        }
         String incomingId = incoming.getStringExtra(ATTEMPT);
         if (active(activity) && incomingId != null
                 && incomingId.equals(activity.getIntent().getStringExtra(ATTEMPT))) {

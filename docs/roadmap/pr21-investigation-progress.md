@@ -370,3 +370,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - Words following entry 31 are not included in the mask-table identification. Exact table-field semantics, symbol meanings, token grammar, and codec family remain unresolved.
 - Detailed local evidence: `PR21_decoder_static_findings_41.txt`, SHA-256 `c290e0ea17df7259d5e873928f8c4007cb293162459399e54aa65137ec09f589`.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT 0x36FC8 lookup-record field provenance — Finding 42
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- Reinspection of builder `0x36FC8` shows callers at `0x36E58`, `0x36EC4`, `0x36F2C`, and `0x39A90` pass a code/length-like input array in `x1`, a 32-bit value table in `x3`, a byte array in `x4`, and workspace/state in `x6`. The callers use distinct `x3/x4` tables and width parameters.
+- In the final record-fill loop `0x371DC–0x37218`, the builder emits an 8-byte record. At `0x37200`, a byte derived from the CLZ/parameter calculation is written at record `+3). At `0x37204–0x37208`, a derived 16-bit value is written at `+0). At `0x3720C`, a byte loaded from caller array `x4[index]` is written at `+2). At `0x37210`, a 32-bit value loaded from `x3[index]` is written at `+4). The record cursor advances by 8 bytes at `0x37218`.
+- Consumer `0x39BC4` reads halfword `+0), byte `+2), byte `+3), and word `+4) at `0x3A020–0x3A05C); Findings 39–40 establish the same layout in `0x3BBCC` and `0x3CF54`.
+- High confidence: record `+2) is sourced from a caller-provided byte array; `+4) from a caller-provided 32-bit array; `+3) from the code-length/CLZ calculation; and `+0) is a derived 16-bit value. This directly strengthens the code/lookup-table interpretation and Finding 36's Huffman-style table-builder hypothesis.
+- The semantic identities of the caller arrays and exact meanings of the 16-bit/32-bit fields remain unresolved. Do not label them literal/length, distance, canonical code, or base offset until caller data and consumer arithmetic are traced end-to-end.
+- Detailed local evidence: `PR21_decoder_static_findings_42.txt`, SHA-256 `3654419a17ac911f94147cbc809a575a4472917a6a2c1e3e57c0ca77c9180dff`.
+- Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

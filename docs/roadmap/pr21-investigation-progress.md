@@ -382,3 +382,15 @@ Detailed evidence: local artifact `PR21_decoder_static_findings_17.txt`, SHA-256
 - The semantic identities of the caller arrays and exact meanings of the 16-bit/32-bit fields remain unresolved. Do not label them literal/length, distance, canonical code, or base offset until caller data and consumer arithmetic are traced end-to-end.
 - Detailed local evidence: `PR21_decoder_static_findings_42.txt`, SHA-256 `3654419a17ac911f94147cbc809a575a4472917a6a2c1e3e57c0ca77c9180dff`.
 - Static only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.
+
+
+### NXIMPORT 0x36FC8 caller-supplied table pairs and read-only data mapping — Finding 43
+
+- Rechecked protected NXIMPORT SHA-256: `f5d4c5d056a89d21e97f05df777938d786ec9e9bae6919e17082b1a055c76003`.
+- The caller at `0x36E3C–0x36E58` passes fixed .rodata tables `x3=0x7800` and `x4=0x7880` to `0x36FC8`; the next caller at `0x36EA8–0x36EC4` passes `x3=0x78A0`, `x4=0x7974`; the third at `0x36F10–0x36F2C` passes `x3=0x79AC`, `x4=0x7A3C`. Each call uses a distinct destination/context offset while sharing the input/workspace pattern.
+- Read-only bytes confirm `0x7800` is a 32-entry 32-bit sequence beginning `0,1,1,5,13,29,61,125`; `0x7880` is the byte identity sequence `0x00–0x1f`. `0x78A0` and `0x79AC` are distinct 32-bit sequences; `0x7974` and `0x7A3C` are distinct compact byte sequences with leading zero-filled regions.
+- A separate caller at `0x39A90` supplies dynamic `x3/x4` arrays, so the three fixed .rodata pairs do not represent every builder invocation.
+- High confidence: three concrete immutable table pairs feed the shared lookup-record builder, narrowing the provenance of some record fields and showing reuse of the builder with distinct table contents and destinations.
+- The exact alphabet/table roles remain unproven. Do not assign literal/length, distance, code-length, canonical-code, or base-offset semantics without complete data-flow validation. The dynamic arrays at `0x39A90` remain a separate trace target.
+- Detailed local evidence: `PR21_decoder_static_findings_43.txt`, SHA-256 `087a31b318b07aa146ed5d1054839ce8baad06e7cb484d161154f200f07d23a8`.
+- Static disassembly and byte inspection only; no runtime decode, game launch/device test, or binary modification. No direct NXIMPORT → `zbic_decompress` or NXIMPORT → `libunoodle.so` edge established. PR20 and PR27 remain untouched; PR21 remains active/incomplete.

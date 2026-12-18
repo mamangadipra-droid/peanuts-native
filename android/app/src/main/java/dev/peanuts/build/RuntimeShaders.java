@@ -303,17 +303,8 @@ final class RuntimeShaders {
         try { pid = attempt.pid(); startTicks = attempt.processStartTicks(); }
         catch (IOException e) { Log.w(TAG, "capture: cannot inspect acknowledged process: " + e); return false; }
         if (pid <= 0 || startTicks <= 0) return false;
-        ActivityManager am = c.getSystemService(ActivityManager.class);
-        List<ActivityManager.RunningAppProcessInfo> processes = am == null ? null : am.getRunningAppProcesses();
-        if (processes == null) return false;
-        String expected = c.getPackageName() + ":game";
-        for (ActivityManager.RunningAppProcessInfo process : processes) {
-            if (process.pid == pid && expected.equals(process.processName)) {
-                try { return CaptureAttempt.readProcessStartTicks(pid) == startTicks; }
-                catch (IOException e) { Log.w(TAG, "capture: process identity unavailable: " + e); return false; }
-            }
-        }
-        return false;
+        try { return CaptureAttempt.readProcessStartTicks(pid) == startTicks; }
+        catch (IOException e) { return false; }
     }
     /**
      * Ends only the :game PID acknowledged by this capture attempt. Never edits the

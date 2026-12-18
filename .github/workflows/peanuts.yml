@@ -68,7 +68,7 @@ jobs:
   # rules (PEANUTS: check-publish.sh: no AI attribution in its commits, no private data in the files it changes).
   pr-checks:
     name: What this pull request makes fail
-    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || startsWith(github.base_ref, 'dev-0.1'))
+    if: github.event_name == 'pull_request' && (github.base_ref == 'main' || github.base_ref == 'dev' || startsWith(github.base_ref, 'dev-0.1'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

@@ -66,10 +66,10 @@ public final class ShaderCapture {
         return true;
     }
 
-    public static void started(Activity a) {
-        if (!active(a)) return;
-        try { int pid = android.os.Process.myPid(); attempt(a).activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid)); }
-        catch (IOException e) { android.util.Log.w("peanuts.build", "capture acknowledgement: " + e); }
+    public static void started(Activity a) throws IOException {
+        if (!active(a)) throw new IOException("Capture attempt identity became invalid before acknowledgement");
+        int pid = android.os.Process.myPid();
+        attempt(a).activityStarted(pid, CaptureAttempt.readProcessStartTicks(pid));
     }
 
     private static CaptureAttempt attempt(Activity a) throws IOException {

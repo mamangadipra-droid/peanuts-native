@@ -80,6 +80,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private PadMotion padMotion;   // a gamepad's own gyroscope and accelerometer as its player's six-axis sensor (PadMotion), the phone's own sensors stay the host's
     private volatile Rumble rumble;   // the game's vibration on the controller's or the phone's vibrator
     private boolean input, started;
+    private boolean captureSession;
     private InputManager inputManager;
     private AudioManager audio;
     private AudioFocusRequest focus;
@@ -107,7 +108,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         // This game's own host (libnxhost_<title ID>.so, with its profile compiled in): a game this APK has no profile for gets a sentence, not a crash
         String id = String.valueOf(getIntent().getStringExtra("title_id"));
         // The run's exit record and the uncaught-exception handler (ExitWatch): first, so even a failure below reaches the launcher's notice. A new record only for a new run
-        boolean capture = dev.peanuts.build.ShaderCapture.active(this);
+        boolean capture = captureSession;
         if (capture) dev.peanuts.build.ShaderCapture.started(this);
         else ExitWatch.game(this, id, getIntent().getStringExtra("name"), saved == null && !hostRunning);
         try {

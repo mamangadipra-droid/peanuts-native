@@ -25,6 +25,7 @@
 #include "vka_spvpatch.h"
 #include "game_profile.h"
 #include "vka_texown.h"
+#include "vka_linger.h"   // PEANUTS: linger eligibility (t_android_linger.c)
 #include "vka_sampfilter.h"   // PEANUTS
 #include "vka_tbuf.h"   // PEANUTS: which GPU writes keep a texel buffer from being read through the CPU's copy
 #include "vka_texcontent.h"   // PEANUTS: which first-sampled textures take their content from their storage, NVN2 and NVN1 (dm/host/tests/t_android_texcontent.c)
@@ -1796,6 +1797,12 @@ void vka_tex_soft_stats(char *b, size_t n) { pthread_mutex_lock(&g_tmu); soft_li
 // 3.9 GB on a 12 GB device) this says which lever helps - smaller texture assets (soft textures, compressed or resized), render targets (resolution), or images kept by a rule
 static int g_psi_shrink;    // the pressure policy is pressed past its shrink mark at the last update: GPU-written images may go too (vktl_evictable)
 static int g_img_pinned;    // DM_VK_IMG_LIMIT_MB is set: the pinned limit replaces the policy's rule, its working set and its guard (vktl_ws_active)
+static int gpu_once_guard(void) { return VKA_ENV("DM_VK_IMG_GPU_ONCE", 1) != 0; }
+static int gpu_allow(const vka_img *im, int guard) {
+    const vka_img *w = im->par ? im->par : im;
+    return vktl_gpu_allow(g_psi_shrink, guard && !im->gl_ahb, im->last_frame, w->wr_last, w->wr_run);
+}
+static _Thread_local int t_no_wr_stamp;   // pool descriptor registration is not a GPU write
 // The texture cache's switches (vka_texlimit.h): DM_VK_IMG_RESERVE_MB picks the RAM reserve's rule, DM_VK_IMG_PSI the pressure policy, and the three marks its thresholds
 static vktl_cfg img_cfg(void) {
     vktl_cfg c = vktl_cfg_default();
@@ -1808,8 +1815,8 @@ static vktl_cfg img_cfg(void) {
 }
 enum { IK_GPU, IK_ZERO_SHARED, IK_BC, IK_RAW, IK_SPARSE, IK_CLEARED, IK_N };
 static const char *const ik_name[IK_N] = {"GPU-written", "zero-shared, not yet written", "from storage, block-compressed", "from storage, uncompressed", "sparse", "cleared, never written"};
-enum { IR_HELD, IR_NEW, IR_FENCE, IR_RECENT, IR_WS, IR_GPU_GRACE, IR_EVICTABLE, IR_N };
-static const char *const ir_name[IR_N] = {"held", "never used", "GPU not done", "used in the last 2 frames", "in the working set", "GPU-written, kept", "evictable"};
+enum { IR_HELD, IR_NEW, IR_FENCE, IR_RECENT, IR_WS, IR_GPU_GRACE, IR_GPU_ONCE, IR_EVICTABLE, IR_N };
+static const char *const ir_name[IR_N] = {"held", "never used", "GPU not done", "used in the last 2 frames", "in the working set", "GPU-written, kept", "GPU-drawn once, kept under pressure", "evictable"};
 static int img_kind(const vka_img *im) {
     if (im->gpu_owned) return IK_GPU;
     if (im->m.z) return IK_ZERO_SHARED;
@@ -1827,6 +1834,7 @@ static int img_keep_reason(const vka_img *im, uint64_t cur, uint64_t done, int w
     if (age < VKTL_KEEP_FRAMES) return IR_RECENT;
     if (ws) return IR_WS;
     if (im->gpu_owned && !(g_psi_shrink && age >= VKTL_GPU_FRAMES)) return IR_GPU_GRACE;
+    if (im->gpu_owned && !gpu_allow(im, gpu_once_guard())) return IR_GPU_ONCE;
     return IR_EVICTABLE;
 }
 void vka_tex_kind_log(void) {
@@ -2007,6 +2015,7 @@ static void bc_sync_flush_locked(VkCommandBuffer cb, const int *ids, int nids, v
                 }
                 if (nreg) vk.vkCmdCopyImage(cb, src->img, VK_IMAGE_LAYOUT_GENERAL, dst->img, VK_IMAGE_LAYOUT_GENERAL, nreg, reg);
                 dst->gpu_owned = 1;
+                vktl_gpu_wrote(&dst->wr_last, &dst->wr_run, vka_frame());
                 static _Atomic int n_bc;
                 if (atomic_fetch_add(&n_bc, 1) < 8)
                     VLOG("bc alias sync: %s (%s%u reg) src serial=%llu (%ux%u fmt=%d) -> dst serial=%llu (%ux%u fmt=%d) mem=%p",   // PEANUTS
@@ -2266,7 +2275,7 @@ static void vka_tex_prune_locked(void) {
     // The shipped pressure policy (DM_VK_IMG_PSI=1) also keeps the working set out of the candidates: the target is never under it, but the array order is the LRU order and
     // a GPU-only image is protected for 120 frames, so the oldest candidate can be one the scene used 3 frames ago (and g_img_ws is up to 60 frames stale). With the pressure
     // term off (DM_VK_IMG_PSI=0) there is none of that: the cache is the build before this rule. A pinned limit replaces the rule, and this guard with it
-    int pinned = g_img_pinned > 0;
+    int pinned = g_img_pinned > 0, guard = gpu_once_guard();
     for (int i = 0; i < g_nlive; i++) {
         vka_img *im = g_live[i];
         if (pool_keep && im->pool_frame == cur_frame) continue;
@@ -2274,7 +2283,8 @@ static void vka_tex_prune_locked(void) {
         if (vktl_skip_ws(&cfg, pinned, cur_frame, im->last_frame)) continue;
         // PEANUTS(upstream-candidate): + rw_pend + cpu_dirty: a texture the game only writes (WriteTexels, no draw for two frames) has region writes or a whole redo upload queued
         // that hold/need the image; evicted, it was freed at once and the next prepare copied into, and released, whatever had taken its memory since (vka.h rw_pend; found after DM_RES_SCALE's first device run)
-        if (vktl_evictable(cur_frame, im->last_frame, im->holds + (int)im->rw_pend + im->cpu_dirty, im->gpu_owned, im->is_video && video, im->last_fence && done_fence < im->last_fence, g_psi_shrink))
+        int allow_gpu = im->gpu_owned && gpu_allow(im, guard);
+        if (vktl_evictable(cur_frame, im->last_frame, im->holds + (int)im->rw_pend + im->cpu_dirty, im->gpu_owned, im->is_video && video, im->last_fence && done_fence < im->last_fence, allow_gpu))
             c[nc++] = (prune_ent){im, im->last_frame, im->gpu_owned != 0};
         else if (im->gpu_owned) { gpu_kept += im->bytes; ngpu_kept++; }
     }
@@ -2416,6 +2426,8 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
                 if (!im->d.stride) im->d.stride = vs ? vs : 7680;
                 im->track = 1;
                 im->gpu_owned = 0;
+                im->wr_last = 0;
+                im->wr_run = 0;
                 for (int id = 0; id < g_ntreg; id++) {   // PEANUTS(upstream-candidate)
                     treg_ent *te = treg_at(id);
                     if (te->t.serial == t->serial) {
@@ -2761,10 +2773,13 @@ static void linger_prune_locked(void) {
 }
 static int linger_keep(vka_img *im, const tex_t *t) {   // the texture object's reference, kept: 1
     static int on = -1; if (on < 0) on = VKA_ENV("DM_VK_TEX_LINGER", 1);
-    if (!on || !im || !t->mem || !im->gpu_owned || im->refs != 1 || im->linger) return 0;
+    static int fresh = -1; if (fresh < 0) fresh = VKA_ENV("DM_VK_TEX_LINGER_FRESH", 1);
+    uint64_t vka_frame(void);
+    if (!im || !vkln_keep(on, t->mem != NULL, im->gpu_owned, im->refs, im->linger != 0,
+                          fresh, im->mode == ST_ZERO, vka_frame(), im->last_frame)) return 0;
     linger_prune_locked();
     if (g_nlinger == LINGER_MAX) { int o = 0; for (int i = 1; i < g_nlinger; i++) if (g_linger[i]->linger < g_linger[o]->linger) o = i; linger_drop_at(o); }
-    uint64_t vka_frame(void); im->linger = vka_frame() + 1;   // (+1: never 0)
+    im->linger = vka_frame() + 1;   // (+1: never 0)
     g_linger[g_nlinger++] = im;
     return 1;
 }
@@ -3029,6 +3044,7 @@ static void img_written_core(vka_img *im, int color_level, int bc_mode, const bc
         VLOG("large image serial %llu %ux%u layers %u format %#x (%.1f MiB): first GPU write at frame %llu (%s:%d), sampled by %u draws before, %u other textures over its storage", (unsigned long long)im->serial,
              im->w, im->h, im->layers, im->d.format, im->m.size / 1048576.0, (unsigned long long)vka_frame(), file, line, im->nsamp, im->novl); }
     im->gpu_owned = 1;
+    if (!t_no_wr_stamp) vktl_gpu_wrote(&im->wr_last, &im->wr_run, vka_frame());
     im->last_fence = vka_fence_last();
     if (bc_mode == 0) bc_sync_queue_locked(im); // PEANUTS (PR #167)
     else if (bc_mode == 1) bc_sync_queue_rect_locked(im, rc);   // PEANUTS: subregion BC alias sync
@@ -3891,7 +3907,7 @@ static void write_tex(int id, VkCommandBuffer cb, VkWriteDescriptorSet *w, VkDes
         if (want && im) { g_pfb_made++; g_pfb_made_b += im->bytes; if (g_pfb_st[id] & PFB_MADE) g_pfb_again++; g_pfb_st[id] |= PFB_MADE; }   // (again: an ID whose image a read made before, evicted since)
     }
     im_unhold_locked(im);
-    if (im && e->img) { pthread_mutex_unlock(&g_tmu); vka_img_written(im); pthread_mutex_lock(&g_tmu); }   // an image registration: shaders write it (vka_tex_id_view)
+    if (im && e->img) { pthread_mutex_unlock(&g_tmu); int no_stamp = t_no_wr_stamp; t_no_wr_stamp = 1; vka_img_written(im); t_no_wr_stamp = no_stamp; pthread_mutex_lock(&g_tmu); }   // an image registration: shaders write it (vka_tex_id_view), not a GPU write
     *ii = (VkDescriptorImageInfo){VK_NULL_HANDLE, view, VK_IMAGE_LAYOUT_GENERAL};
     *w = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = g_set, .dstBinding = e->img ? 2 : 0, .dstArrayElement = (uint32_t)id, .descriptorCount = 1,
                                 .descriptorType = e->img ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .pImageInfo = ii};
@@ -4375,7 +4391,7 @@ static VkImageView id_view(int id, VkCommandBuffer cb, uint8_t dim, int storage,
     // Bound as a shader image the shader writes (the binding's DMSH_VK_BF_RW, or a host pass's output): the GPU writes it (nvn_mtl.m mtl_tex_gpu_owned: ShaderWrite usage), so
     // its storage is no longer its content. Without this a CPU write near a tracked image's pages re-uploaded stale storage over what a compute pass wrote (DKB's 1x1 R16F
     // texture, re-uploaded in the level). A shader image only read is not a write (vka_wbfollow.h wbf_view_writes: Mario Tennis Fever's glyph cache)
-    if (writes && !im->is_video) vka_img_written(im);
+    if (writes == 1 && !im->is_video) vka_img_written(im);
     if (!storage && !(im->usage & VK_IMAGE_USAGE_SAMPLED_BIT)) { pthread_mutex_lock(&g_tmu); im_unhold_locked(im); pthread_mutex_unlock(&g_tmu); return VK_NULL_HANDLE; }
     if (imo) *imo = im;
     // Strict (unbound rather than the image's own format) for a class reinterpretation, and for a shader image in another format than the image's: the shader declares
@@ -4792,6 +4808,8 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                     if (!im->d.stride) im->d.stride = vs;
                     im->track = 1;
                     im->gpu_owned = 0;
+                    im->wr_last = 0;
+                    im->wr_run = 0;
                     for (int id = 0; id < g_ntreg; id++) {   // PEANUTS(upstream-candidate)
                         treg_ent *te = treg_at(id);
                         if (te->t.serial == im->serial) {

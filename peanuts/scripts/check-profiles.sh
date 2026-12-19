@@ -9,17 +9,12 @@
 # phone for a check that only ever needs to run once, at build time. This script replaces it: no runtime cost, and it catches a mismatch before an APK
 # ships instead of after.
 #
-# For each title given on the command line, or (with none) every profile under dm/games/, compares dm/games/<id>/game.tsv's `package` line against the
-# highest version among its `build` rows. Prints one OK/MISMATCH line per title; exits non-zero if any title mismatches, has no `package` line, or has
-# no `build` rows.
+# For each title given on the command line, or (with none) every profile-backed primary game in peanuts/games.json, compares
+# dm/games/<id>/game.tsv's `package` line against the highest version among its `build` rows. The catalogue is generated from
+# peanuts/release-titles.txt but deliberately omits upstream IDs without a local profile and secondary program IDs. L.A. Noire
+# remains experimental and is intentionally absent from the release catalogue; no placeholder profile is created for it.
 #
-# Found in review (round 4): the default used to be android/app/gradle.properties' `nxGames`, which then held Banana Native's own Switch 2
-# defaults, not the titles the Peanuts APK is actually built with (those come from -PnxGames=... at build time, which this script has no way to read
-# without invoking Gradle; since 2026-11-26 `nxGames` is peanuts/release-titles.txt, Switch 1 only). Checking every dm/games/<id> profile is both simpler and strictly more thorough -- it is what the round-3 run already did
-# by hand (131 OK) -- and never misses a title just because it is not (yet, or ever) one of the ones a particular APK build happens to include.
-#
-# usage: check-profiles.sh [title ID ...]   -- with no arguments, checks every dm/games/<16 hex digit> directory
-
+# usage: check-profiles.sh [title ID ...]   -- with no arguments, checks every runnable profile in peanuts/games.json
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -28,9 +23,9 @@ checked=0
 
 titles="$*"
 if [ -z "$titles" ]; then
-    titles="$(ls dm/games | grep -E '^[0-9A-Fa-f]{16}$')"
+    titles="$(python3 -c 'import json; print(" ".join(g["title_id"] for g in json.load(open("peanuts/games.json", encoding="utf-8"))["games"]))')"
     if [ -z "$titles" ]; then
-        echo "check-profiles.sh: no dm/games/<16 hex digit> directories found, and no title IDs given on the command line" >&2
+        echo "check-profiles.sh: peanuts/games.json has no profile-backed game titles" >&2
         exit 1
     fi
 fi

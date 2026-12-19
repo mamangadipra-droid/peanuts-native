@@ -631,6 +631,7 @@ static inline void rs_sc(const p_scissor *sc, int rsc, int64_t *x0, int64_t *y0,
 }
 // PEANUTS end
 // Opens the pass over the bound targets: 0 = it cannot (no target can be an attachment), logged
+static int depth_writes(const vka_dstate *d);   // defined with the depth feedback-loop predicates below
 static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, const vka_dstate *d, int same_targets) {   // PEANUTS(upstream-candidate): share the draw's target comparison
     if (R.on) { if (!g_pass_keep || (same_targets && rp_area_fits(sc, has_sc, d, rt, has_rt))) return 1; vka_rp_end(); }   // PEANUTS(upstream-candidate): different targets end the pass at their first draw
     if (PC.n && !rt_same(rt, has_rt, &PC.rt, 1)) pc_flush();                             // clears of other targets: done before
@@ -705,7 +706,7 @@ static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has
                 R.dnl = nl; R.dext = (VkExtent2D){lw, lh};
                 rt_peek("depth", 0, rt->depth, im, lv, l0, nl);
                 if (lw < w) w = lw; if (lh < h) h = lh; if (nl < layers) layers = nl;
-                vka_img_written(im);
+                if (depth_writes(d)) vka_img_written(im);   // a read-only depth/stencil attachment is not a GPU write
             }
         } else if (im) VRED_ONCE("depth target (format %#x) cannot be a Vulkan depth attachment: drawn without depth", rt->depth->d.format);
     }

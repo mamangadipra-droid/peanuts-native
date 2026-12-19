@@ -53,7 +53,12 @@ class Catalog(unittest.TestCase):
     def test_every_shipped_game_with_what_it_plays(self):
         shipped = (ROOT / 'peanuts/release-titles.txt').read_text(encoding='utf-8').split()
         games = self.catalog['games']
-        self.assertEqual(sorted(g['title_id'] for g in games), sorted(shipped), self.warnings)
+        # Only primary release IDs with local profiles can be listed as runnable games.
+        expected = [t for t in shipped if (ROOT / 'dm/games' / t / 'game.tsv').is_file()
+                    and not (int(t, 16) & 0xF and t[:-1] + '0' in shipped)]
+        self.assertEqual(sorted(g['title_id'] for g in games), sorted(expected), self.warnings)
+        self.assertIn('0100801011C3E000', [g['title_id'] for g in games], 'Persona 5 Strikers must be preserved')
+        self.assertNotIn('0100830004FB6000', [g['title_id'] for g in games], 'L.A. Noire must stay experimental')
         for g in games:
             self.assertRegex(g['title_id'], r'^[0-9A-F]{16}$')
             self.assertTrue(g['name'] and g['builds'], g['title_id'])

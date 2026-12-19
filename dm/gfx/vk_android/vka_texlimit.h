@@ -15,6 +15,7 @@
 enum { VKTL_KEEP_FRAMES = 2,      // an image used in the current or the previous frame stays
        VKTL_WS_FRAMES = 8,        // an image used in this frame or the VKTL_WS_FRAMES before it is the scene's working set: the pressure policy never takes it back
        VKTL_GPU_FRAMES = 120 };   // an image whose content is only the GPU's (rendered, not uploaded): kept whatever its age, unless the system is stalling hard on memory; then it goes after this many unused frames and after every image that can be uploaded again
+enum { VKTL_REDRAW_FRAMES = 4, VKTL_REDRAW_RUN = 3 };   // frames between writes/use, and distinct written frames needed to count as redrawn
 #define VKTL_FLOOR (512 * VKTL_MIB)
 #define VKTL_12GB (12 * 1024 * VKTL_MIB)   // the 12 GB class: the reserve rules below treat MemTotal at or under this differently
 
@@ -151,6 +152,21 @@ static inline int vktl_evictable(uint64_t cur_frame, uint64_t last_frame, int ho
     if (holds || video_playing || fence_pending || !last_frame || cur_frame <= last_frame) return 0;
     if (gpu_owned) return allow_gpu && cur_frame - last_frame >= (uint64_t)VKTL_GPU_FRAMES;
     return cur_frame - last_frame >= (uint64_t)VKTL_KEEP_FRAMES;
+}
+// A GPU write in frame `frame` (0: not counted). *last is the newest write; *run counts distinct frames in a row, at most VKTL_REDRAW_FRAMES apart.
+static inline void vktl_gpu_wrote(uint64_t *last, uint32_t *run, uint64_t frame) {
+    if (!frame || frame == *last) return;
+    if (*last && frame > *last && frame - *last <= (uint64_t)VKTL_REDRAW_FRAMES) { if (*run < 255) (*run)++; }
+    else *run = 1;
+    *last = frame;
+}
+// Redrawn: at least VKTL_REDRAW_RUN written frames, and last used within VKTL_REDRAW_FRAMES after the newest write.
+static inline int vktl_gpu_redrawn(uint64_t last_frame, uint64_t wr_last, uint32_t wr_run) {
+    return wr_last && wr_run >= VKTL_REDRAW_RUN && last_frame >= wr_last && last_frame - wr_last <= (uint64_t)VKTL_REDRAW_FRAMES;
+}
+// Under the pressure door, guard GPU-written images unless the game demonstrably redraws them. Guard off restores the age rule.
+static inline int vktl_gpu_allow(int shrink, int guard, uint64_t last_frame, uint64_t wr_last, uint32_t wr_run) {
+    return shrink && (!guard || vktl_gpu_redrawn(last_frame, wr_last, wr_run));
 }
 // Eviction order: images that can be uploaded again before GPU-only ones, then least recently used first (qsort-style: < 0 = a goes first)
 static inline int vktl_order(int gpu_a, uint64_t last_a, int gpu_b, uint64_t last_b) {

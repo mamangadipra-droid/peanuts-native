@@ -156,7 +156,8 @@ static void test_gates(int with_table) {
     if (with_table) {
         const uint8_t *e = (const uint8_t *)(uintptr_t)r[12]; uint64_t p; memcpy(&p, e + 0x88, 8); int32_t mark; memcpy(&mark, e + 0xc, 4);
         // no empty entry: track 124's stand-in (ID 16, position 0), emptied: -1 at +0xc and an empty ghost name, the stand-in's own entry untouched
-        assert(e != recs + 108 * 0x1a0 && e[0] == 0 && p == (uint64_t)(uintptr_t)(e + 0x94) && mark == -1 && e[0x94] == 0 && recs[0x94] == 'g');
+        uintptr_t e_addr = (uintptr_t)e, recs_begin = (uintptr_t)recs;
+        assert((e_addr < recs_begin || e_addr >= recs_begin + sizeof recs) && e[0] == 0 && p == (uint64_t)(uintptr_t)(e + 0x94) && mark == -1 && e[0x94] == 0 && recs[0x94] == 'g');
         reg_frame(r); r[9] = 108; r[10] = 0x1a0; r[11] = (uint64_t)(uintptr_t)recs; g_gate(r, P(K_REC, 12, 9, 10, 11)); assert((const uint8_t *)(uintptr_t)r[12] == e);   // the same entry again
         reg_frame(r); r[9] = 107; r[10] = 0x1a0; r[11] = (uint64_t)(uintptr_t)recs; g_gate(r, P(K_REC, 12, 9, 10, 11)); assert(((const uint8_t *)(uintptr_t)r[12])[0] == 1);   // ID 17: position 1
         // a table with an empty entry: the copy is that entry's, its string moved with it

@@ -91,9 +91,9 @@ jobs:
           data = source.read_bytes()
           digest = hashlib.sha256(data).hexdigest()
           rows = [line for line in data.decode("utf-8").splitlines() if line and not line.startswith("#") and line.split("\t", 1)[0] != "package"]
-          if len(rows) != 4486:
-              raise SystemExit(f"expected 4486 shader rows, got {len(rows)}")
-          if digest != "d2e73f95adb26dfe7e9457ddb39c4b22937d94fb44e32ae07bccf049954ce299":
+          if len(rows) != 4515:
+              raise SystemExit(f"expected 4515 shader rows, got {len(rows)}")
+          if digest != "767082d7c3d5c845e350f3be1cd99518d27b89e36a1fd35bce8fdba6d165d5ab":
               raise SystemExit(f"shader map SHA-256 mismatch: {digest}")
           print(f"verified {len(rows)} shader rows; sha256={digest}; bytes={len(data)}")
           PY
@@ -115,7 +115,7 @@ jobs:
               if len(fields) != 5:
                   raise SystemExit(f"invalid shader map row ({len(fields)} columns): {line[:160]}")
               package, index, stage, key, source = fields
-              if not re.fullmatch(r"(?:vs|ps)_final\.bin|(?:vs|ps)_main\.bin", package):
+              if not re.fullmatch(r"(?:vs|ps)_(?:final|main|other)\.bin", package):
                   raise SystemExit(f"unexpected package name: {package}")
               if not index.isdecimal():
                   raise SystemExit(f"invalid package index: {index}")
@@ -125,11 +125,11 @@ jobs:
                   raise SystemExit(f"invalid control key: {key}")
               rows.append((package, int(index), stage, key, source))
 
-          if len(rows) != 4486:
-              raise SystemExit(f"expected 4486 shader rows, got {len(rows)}")
+          if len(rows) != 4515:
+              raise SystemExit(f"expected 4515 shader rows, got {len(rows)}")
 
           counts = collections.Counter(row[0] for row in rows)
-          required = {"vs_final.bin", "ps_final.bin", "vs_main.bin", "ps_main.bin"}
+          required = {"vs_final.bin", "ps_final.bin", "vs_main.bin", "ps_main.bin", "vs_other.bin", "ps_other.bin"}
           missing = sorted(name for name in required if not (profile / name).is_file())
           if missing:
               raise SystemExit(

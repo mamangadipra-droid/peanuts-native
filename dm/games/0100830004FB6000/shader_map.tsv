@@ -1,5 +1,5 @@
-# kind: evidence  L.A. Noire shaders (GLSLC in RomFS + main) → control section + code area keys (dm/gfx/tools/shader_split.py)
-# column 5 names the chosen source of each key, a copy in the game before one in an add-on; no PC shader pairing supplied
+# kind: evidence  Runtime GLSLC expected; L.A. Noire shaders (GLSLC in RomFS + main) → control section + code area keys (dm/gfx/tools/shader_split.py)
+# column 5 records where each key first appears; no PC shader pairing supplied
 package	index	stage	dm_ctl_sha16	source
 vs_final.bin	0	vertex	efee6dd805995c63	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x1028b4
 ps_final.bin	0	pixel	857648f7bab4b2bd	/final/nx/out.wad.nx/out/graphicsdata/programs.vfp.nx#VFP@0x1029d4
@@ -4487,3 +4487,32 @@ ps_main.bin	2	pixel	b735cb3766052636	main#GLSLC@0x15649eb
 ps_main.bin	3	pixel	afe633a6485fdefb	main#GLSLC@0x1565663
 ps_main.bin	4	pixel	3c8724d5878b4802	main#GLSLC@0x15683db
 vs_main.bin	0	vertex	cf5be8a29f1abd3c	main#GLSLC@0x1569f53
+vs_other.bin	0	vertex	8d7f4acc4f241695	/glslc_capture/07eddfde87009813.glslc#GLSLC@0x0
+ps_other.bin	0	pixel	aa6e2dc36ed23147	/glslc_capture/119bf0ed14813c26.glslc#GLSLC@0x0
+vs_other.bin	1	vertex	e7ebc9c56293bacb	/glslc_capture/2a00c61346a937e8.glslc#GLSLC@0x0
+ps_other.bin	1	pixel	a942e7d55395d924	/glslc_capture/2a64ddfe438eb926.glslc#GLSLC@0x0
+vs_other.bin	2	vertex	63a5e9e760eee1fa	/glslc_capture/3836e65c1caa38e5.glslc#GLSLC@0x0
+vs_other.bin	3	vertex	41f7c2cabcc659f2	/glslc_capture/3ee250b1bd38eefa.glslc#GLSLC@0x0
+vs_other.bin	4	vertex	ea3d7750c7941d1d	/glslc_capture/3f6543ed8c1346fa.glslc#GLSLC@0x0
+vs_other.bin	5	vertex	c044d8759d2a5c7d	/glslc_capture/40f2ba67c3b2eb4c.glslc#GLSLC@0x0
+ps_other.bin	2	pixel	d6227fe363b724c4	/glslc_capture/496edb4391a8f4a5.glslc#GLSLC@0x0
+ps_other.bin	3	pixel	20c599c821f56eb9	/glslc_capture/4a4fc7cfb286f629.glslc#GLSLC@0x0
+ps_other.bin	4	pixel	17d6f46fab363d91	/glslc_capture/4b4f190d925f3bb8.glslc#GLSLC@0x0
+vs_other.bin	6	vertex	0d4f92ffe9218e3c	/glslc_capture/4bef4e004bf49833.glslc#GLSLC@0x0
+vs_other.bin	7	vertex	e07dbc23f58612da	/glslc_capture/5a53198638e8c8a9.glslc#GLSLC@0x0
+vs_other.bin	8	vertex	090bf15e559e93f3	/glslc_capture/6c34b7ac20f6f6cc.glslc#GLSLC@0x0
+vs_other.bin	9	vertex	1149559205114c75	/glslc_capture/7901fccbb38a62d6.glslc#GLSLC@0x0
+vs_other.bin	10	vertex	7347b9cb74fd239e	/glslc_capture/797993381c99852b.glslc#GLSLC@0x0
+vs_other.bin	11	vertex	cdf63e64bbf3dae7	/glslc_capture/877a352adae92ed0.glslc#GLSLC@0x0
+vs_other.bin	12	vertex	7325af90dec61d41	/glslc_capture/8c8e8b53d315e5b5.glslc#GLSLC@0x0
+vs_other.bin	13	vertex	94df8ecdf47f9e57	/glslc_capture/a97ad710eecb64f9.glslc#GLSLC@0x0
+vs_other.bin	14	vertex	cccbf758731ba3b8	/glslc_capture/aaa6d4b08d770145.glslc#GLSLC@0x0
+vs_other.bin	15	vertex	84e90449a16183cb	/glslc_capture/ad56447b7776dd3c.glslc#GLSLC@0x0
+vs_other.bin	16	vertex	6d9b73748989aeaf	/glslc_capture/b3268f588770411f.glslc#GLSLC@0x0
+ps_other.bin	5	pixel	3dab00c5be32d3a0	/glslc_capture/c42b9e46fa67767c.glslc#GLSLC@0x0
+vs_other.bin	17	vertex	a817d7e90745707c	/glslc_capture/cedcc84cc5d139b2.glslc#GLSLC@0x0
+vs_other.bin	18	vertex	ba6cf70bb0cdfbb3	/glslc_capture/d0b450dd3c0258be.glslc#GLSLC@0x0
+vs_other.bin	19	vertex	46a916b6c242e79e	/glslc_capture/d1f1f365139e9c52.glslc#GLSLC@0x0
+ps_other.bin	6	pixel	b050ff97fa849e6e	/glslc_capture/d4899d17fcf0e7f3.glslc#GLSLC@0x0
+vs_other.bin	20	vertex	04f8fd029a4af1ff	/glslc_capture/d77210ee2781b70e.glslc#GLSLC@0x0
+vs_other.bin	21	vertex	3d1d4ca4144e43cf	/glslc_capture/de1df250e6a4e012.glslc#GLSLC@0x0

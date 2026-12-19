@@ -25,6 +25,7 @@
 #include "vka_spvpatch.h"
 #include "game_profile.h"
 #include "vka_texown.h"
+#include "vka_linger.h"   // PEANUTS: linger eligibility (t_android_linger.c)
 #include "vka_sampfilter.h"   // PEANUTS
 #include "vka_tbuf.h"   // PEANUTS: which GPU writes keep a texel buffer from being read through the CPU's copy
 #include "vka_texcontent.h"   // PEANUTS: which first-sampled textures take their content from their storage, NVN2 and NVN1 (dm/host/tests/t_android_texcontent.c)
@@ -2761,10 +2762,13 @@ static void linger_prune_locked(void) {
 }
 static int linger_keep(vka_img *im, const tex_t *t) {   // the texture object's reference, kept: 1
     static int on = -1; if (on < 0) on = VKA_ENV("DM_VK_TEX_LINGER", 1);
-    if (!on || !im || !t->mem || !im->gpu_owned || im->refs != 1 || im->linger) return 0;
+    static int fresh = -1; if (fresh < 0) fresh = VKA_ENV("DM_VK_TEX_LINGER_FRESH", 1);
+    uint64_t vka_frame(void);
+    if (!im || !vkln_keep(on, t->mem != NULL, im->gpu_owned, im->refs, im->linger != 0,
+                          fresh, im->mode == ST_ZERO, vka_frame(), im->last_frame)) return 0;
     linger_prune_locked();
     if (g_nlinger == LINGER_MAX) { int o = 0; for (int i = 1; i < g_nlinger; i++) if (g_linger[i]->linger < g_linger[o]->linger) o = i; linger_drop_at(o); }
-    uint64_t vka_frame(void); im->linger = vka_frame() + 1;   // (+1: never 0)
+    im->linger = vka_frame() + 1;   // (+1: never 0)
     g_linger[g_nlinger++] = im;
     return 1;
 }

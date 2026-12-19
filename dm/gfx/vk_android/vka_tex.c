@@ -2426,6 +2426,8 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
                 if (!im->d.stride) im->d.stride = vs ? vs : 7680;
                 im->track = 1;
                 im->gpu_owned = 0;
+                im->wr_last = 0;
+                im->wr_run = 0;
                 for (int id = 0; id < g_ntreg; id++) {   // PEANUTS(upstream-candidate)
                     treg_ent *te = treg_at(id);
                     if (te->t.serial == t->serial) {
@@ -4806,6 +4808,8 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                     if (!im->d.stride) im->d.stride = vs;
                     im->track = 1;
                     im->gpu_owned = 0;
+                    im->wr_last = 0;
+                    im->wr_run = 0;
                     for (int id = 0; id < g_ntreg; id++) {   // PEANUTS(upstream-candidate)
                         treg_ent *te = treg_at(id);
                         if (te->t.serial == im->serial) {

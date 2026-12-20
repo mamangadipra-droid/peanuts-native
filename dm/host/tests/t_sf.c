@@ -26,6 +26,10 @@ int main(void) {
     CHECK(request(h, m, 0) == RES_OK, "olsc:u request");
     CHECK(!(m[1] >> 31) && m[4] == 0x4f434653 && m[6] == RES_OK, "olsc:u: success, no special header, SFCO at +0x10");
     CHECK(h_sf_Connect(&h, "chat:u") == 0xe15u, "a service the host does not serve is not registered");
+    h_sf_Close(h);
+    CHECK(h_sf_Connect(&h, "irs") == RES_OK && h, "irs is served as an offline IR camera service");
+    CHECK(request(h, m, 0) == RES_OK && m[4] == 0x4f434653 && m[6] == RES_OK, "irs request succeeds instead of ResultNotRegistered");
+    CHECK(m[8] == 2, "irs requests report an unconnected camera");
 
     uint32_t cam = 0;
     CHECK(h_cam_Context(&cam) == RES_OK && cam, "the camera context is a host session");

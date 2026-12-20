@@ -92,6 +92,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
 from typing import NoReturn, cast   # PEANUTS(upstream-candidate): profile_files validates the targeted main build IDs
 from romfs import os, open, is_image
 import nup
+from la_noire_wad import wad_members  # PEANUTS: bounded L.A. Noire WAD member reader
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games')); import game as _game
 from profile_guess import glsl_sources
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import uepak
@@ -4091,6 +4092,44 @@ def bnd2_resources(d, label):
             out.append((rid, typ, k, raw))
     return out
 
+def noire_vfp_shaders(d, label):
+    """Read VFP's header/control/code arrays; return validated GLSLC stage inputs."""
+    _, headers_len, controls_len, code_len = field(d, '<4Q', 0, label)
+    header_size = 0x120
+    total_arrays = headers_len + controls_len + code_len
+    headers = len(d) - total_arrays
+    if not headers_len or headers_len % header_size or headers < 32 or total_arrays > len(d) - 32:
+        red(f'{label}: invalid VFP array lengths')
+    controls = headers + headers_len
+    code = controls + controls_len
+    out = []
+    ctl_end = code_end = 0
+    for h in range(headers, controls, header_size):
+        where = f'{label}#VFP@{h:#x}'
+        header = span(d, h, header_size, f'{where} header')
+        if header[:4] != b'\x91\x68\x86\x19':
+            red(f'{where}: missing GLSLC header')
+        ctl_offset, code_offset, code_size, ctl_size = struct.unpack_from('<4I', header, 0xc0)
+        if (ctl_offset != ctl_end or code_offset != code_end or
+                ctl_offset > controls_len or ctl_size > controls_len - ctl_offset or
+                code_offset > code_len or code_size == 0 or code_size > code_len - code_offset):
+            red(f'{where}: invalid VFP record spans')
+        ctl_end = ctl_offset + ctl_size
+        code_end = code_offset + code_size
+        ctl = span(d, controls + ctl_offset, ctl_size, f'{where} control')
+        instructions = span(d, code + code_offset, code_size, f'{where} code')
+        stage_name = glslc_stage(ctl, instructions) if ctl_size >= 0x708 else None
+        if not stage_name:
+            red(f'{where}: invalid VFP shader stage/header')
+        why = check(where, stage_name, ctl, instructions)
+        if why:
+            red(f'{where}: {why}')
+        out.append((where, stage_name, ctl, instructions))
+    if ctl_end != controls_len or code_end != code_len:
+        red(f'{label}: unclaimed bytes in VFP control/code arrays')
+    return out
+
+
 def bnd2_shaders(d, label):
     """GLSLC outputs in the resources of a Criterion Bundle 2 (bnd2_resources), each resource block scanned with glslc_shaders. Bundles without shaders (tracks, vehicles, UI) cost one
     inflate of each resource; the outputs' magic decides, not the resource type, whose numbering is per game"""
@@ -4575,6 +4614,43 @@ def scan_file_in(args):
     if len(args) > 2 and args[2][0] == TTARCH2:   # chunks of a Telltale .ttarch2 (ttarch2_jobs)
         ttarch2_shaders(path, rel, args[2][1], args[2][2], args[2][3], found)
         return rel, uniq_keys(found), var_pairs(found), trees
+    if head[:4] == b'WAD\x01':   # L.A. Noire out.wad.nx; validate/scan members individually to bound memory
+        with open(path, 'rb') as f:
+            wad_hash = hashlib.sha256()
+            f.seek(0, 2); wad_size = f.tell(); f.seek(0)
+            while True:
+                block = f.read(1024 * 1024)
+                if not block: break
+                wad_hash.update(block)
+            f.seek(0)
+            header = f.read(8)
+            member_count = struct.unpack_from('<I', header, 4)[0] if len(header) == 8 else -1
+            print(f'la-noire WAD: path=/{rel} bytes={wad_size} sha256={wad_hash.hexdigest()} '
+                  f'magic={header[:4].hex()} members={member_count}', flush=True)
+            vfp_seen = False
+            def wad_member_diag(index, entry_id, offset, size, name, data):
+                if name.lower().endswith('/programs.vfp.nx') or name.lower() == 'programs.vfp.nx':
+                    print(f'la-noire WAD member: index={index} id={entry_id:#x} path={name} '
+                          f'offset={offset:#x} size={size:#x} sha256={hashlib.sha256(data).hexdigest()}',
+                          flush=True)
+            for name, data in wad_members(f, '/' + rel, on_member=wad_member_diag):
+                label = f'/{rel}/{name}'
+                if name.lower().endswith('/programs.vfp.nx') or name.lower() == 'programs.vfp.nx':
+                    vfp_seen = True
+                    shaders = noire_vfp_shaders(data, label)
+                    unique_shaders = uniq_keys(shaders)
+                    print(f'la-noire WAD VFP scan: records={len(shaders)} unique_keys={len(unique_shaders)}',
+                          flush=True)
+                    found.extend(shaders)
+                else:
+                    before = len(found)
+                    scan_blob(data, label, found)
+                    if len(found) == before and b'\x91\x68\x86\x19' in data:
+                        found += glslc_shaders(data, label, need=False)
+            if not vfp_seen:
+                print('la-noire WAD: programs.vfp.nx member NOT FOUND', flush=True)
+        return rel, uniq_keys(found), var_pairs(found), trees
+
     if (res := shader_readers.scan(_SS, path, rel, head, args, found, trees)) is not None: return res
     # a file read whole: one of LARGE_FILE bytes or more is read by one worker at a time (LARGE_LOCK). Orbitals Deluxe Edition has a 6.4 GB IoStore container and
     # 0.1 to 0.9 GB videos; with every worker holding one, its full scan ran a 32 GB PC out of memory. Their shader markers occur in them by chance, so they are read

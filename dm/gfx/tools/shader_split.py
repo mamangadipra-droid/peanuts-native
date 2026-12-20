@@ -92,11 +92,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../tools'))
 from typing import NoReturn, cast   # PEANUTS(upstream-candidate): profile_files validates the targeted main build IDs
 from romfs import os, open, is_image
 import nup
-from la_noire_wad import wad_members  # PEANUTS: bounded L.A. Noire WAD member reader
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../games')); import game as _game
 from profile_guess import glsl_sources
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import uepak
 import shader_readers   # the archive and container readers scan_file_in tries by magic (ssr_<name>.py beside this file)
+from la_noire_wad import wad_members  # PEANUTS: bounded L.A. Noire WAD member reader
 GAME = _game.load()   # the current game profile (DM_GAME, required): source group rules and the table header note
 # shader_groups is optional: without it every source is in the group "other" (group()). A profile of a game that draws through the Vulkan or OpenGL layer has none
 # (Hades, Balatro, Super Mario Galaxy 1 and 2): the split stopped with a KeyError before reading a file, so those games did not build (issue #1388)

@@ -35,6 +35,18 @@ class Persona5StrikersProfileEvidence(unittest.TestCase):
         for key in ("mem_reserve", "mem_alias", "mem_stack", "app_pool", "sys_resource"):
             self.assertRegex(text, rf"(?m)^{key}\t")
 
+    def test_partial_profile_does_not_crash_heap_signals(self):
+        profile = {"mem_used": "0x4000000"}
+        self.assertEqual(heap_signals("", profile), {})
+        self.assertEqual(
+            heap_signals("SetHeapSize OOM: req 0x86000000 > cap 0x68000000\n", profile),
+            {},
+        )
+        self.assertEqual(
+            heap_signals("[mem] alias region mapped up to +4.20 GB\n", profile),
+            {},
+        )
+
     def test_device_pool_fit_signal_sets_the_profile_used_memory(self):
         log = (
             "[dm] [mem] SetHeapSize 0xc9400000 + modules 0x4200000 "

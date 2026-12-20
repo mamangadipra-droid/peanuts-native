@@ -115,7 +115,7 @@ jobs:
           echo "Building universal APK for $GAME_COUNT release titles"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
-            -PnxRelease=true \
+            -PnxRelease=false \
             -PnxGames="$GAMES" \
             -PnxGenericHost=true \
             -PnxPackStage="$RUNNER_TEMP/peanuts-android/stage" \

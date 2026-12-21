@@ -11,3 +11,4 @@ mem_reserve	0x1028000000
 mem_alias	0x1000000000
 mem_stack	0x10000000
 app_pool	0xCD500000
+shader_note	The Bridge Curse: Road to Salvation shaders (Unreal Engine 4, provisional profile)

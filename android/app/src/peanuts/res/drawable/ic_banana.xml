@@ -1,20 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts rebrand overlay: a peanut (no game art), replacing Banana Native's banana. Same resource name
-     (ic_banana) so this file wins over src/main's when the peanuts source set is applied. Used for the adaptive
-     icon's foreground (via ic_banana_happy below) and the main screen's drifting background tile
-     (BananaBackgroundView draws R.drawable.ic_banana as-is). 108 x 108, inside the 66 dp safe circle. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- shell -->
-    <path android:fillColor="#FFD9A066" android:pathData="M54,20 C65,20 71,29 69,39 C68,46 62,50 58,54 C62,58 69,62 70,71 C72,82 65,90 54,90 C43,90 36,82 38,71 C39,62 46,58 50,54 C46,50 40,46 39,39 C37,29 43,20 54,20 Z" />
-    <!-- shading, outer side -->
-    <path android:fillColor="#FFC08A52" android:pathData="M58,54 C62,58 69,62 70,71 C72,82 65,90 54,90 C49,90 45,88 42,85 C50,85 59,80 61,70 C63,62 60,56 58,54 Z" />
-    <!-- outline -->
-    <path android:fillColor="#00000000" android:strokeColor="#FF8C5A2B" android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M54,20 C65,20 71,29 69,39 C68,46 62,50 58,54 C62,58 69,62 70,71 C72,82 65,90 54,90 C43,90 36,82 38,71 C39,62 46,58 50,54 C46,50 40,46 39,39 C37,29 43,20 54,20 Z" />
-    <!-- waist crease -->
-    <path android:fillColor="#00000000" android:strokeColor="#FF8C5A2B" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M48,52 Q54,56 60,52" />
-    <!-- dimples -->
-    <path android:fillColor="#FF8C5A2B" android:pathData="M48,30 a2.2,2.8 0 1,0 4.4,0 a2.2,2.8 0 1,0 -4.4,0 Z" />
-    <path android:fillColor="#FF8C5A2B" android:pathData="M60,33 a1.8,2.3 0 1,0 3.6,0 a1.8,2.3 0 1,0 -3.6,0 Z" />
-    <path android:fillColor="#FF8C5A2B" android:pathData="M46,68 a1.8,2.3 0 1,0 3.6,0 a1.8,2.3 0 1,0 -3.6,0 Z" />
-    <path android:fillColor="#FF8C5A2B" android:pathData="M59,75 a2.2,2.8 0 1,0 4.4,0 a2.2,2.8 0 1,0 -4.4,0 Z" />
+<!-- NATIVE Geometric N / Play mark. Kept as a standalone vector so adaptive and legacy launchers share one identity. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#A9D8E9" android:strokeWidth="8" android:strokeColor="#A9D8E9" android:pathData="M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425" />
+    <path android:fillColor="#06234A" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#00BFE8" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#0879D8" android:pathData="M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z" />
+    <path android:fillColor="#06234A" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
 </vector>

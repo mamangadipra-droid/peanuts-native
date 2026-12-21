@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts: the themed launcher icon at the same size as ic_launcher_foreground.xml (the peanut inset 4 %), with the variant's badge -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><inset android:drawable="@drawable/ic_banana_happy_mono" android:inset="4%" /></item>
-    <item android:drawable="@drawable/ic_launcher_badge_mono" />
-</layer-list>
+<!-- Monochrome NATIVE mark for themed Android icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
+</vector>

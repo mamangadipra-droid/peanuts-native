@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NATIVE Geometric N / Play icon. Theme attributes preserve normal, quiet and selected tinting. -->
+<!-- NATIVE icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="512" android:viewportHeight="512">
+    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">
     <group android:scaleX="0.046875" android:scaleY="0.046875">
         <path android:fillColor="@android:color/transparent" android:strokeColor="?attr/pnIconInk" android:strokeWidth="8" android:pathData="M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425"/>
         <path android:fillColor="?attr/pnIconInk" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z"/>

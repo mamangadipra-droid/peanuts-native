@@ -70,7 +70,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('dev.peanuts.local.PlayTogether.open(a, f.titleId, f.name, f.gameDir, f.packDir, f.play)', tile)
         self.assertIn('again.run();', tile)   # a pack read only now: the page lays again with the tile
         self.assertIn('if (localTile != null && isIn(now, localTile)) { explainLocal(); return true; }', p)
-        self.assertIn('TILE = "Peanuts Local", TILE_LINE = "Play together on this Wi-Fi"', src('LocalText.java'))
+        self.assertIn('TILE = "NATIVE Local", TILE_LINE = "Play together on this Wi-Fi"', src('LocalText.java'))
 
     def test_one_check_for_page_and_card(self):
         s = src('PlayTogether.java')

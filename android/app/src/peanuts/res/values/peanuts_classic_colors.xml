@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Classic: copies of upstream's bn_* day set (main/res/values/colors.xml), which the theme colour lists replace. peanuts/tests/test_themes.py checks that they stay equal -->
-    <color name="pn_classic_bg">#FFF5FBFE</color>
-    <color name="pn_classic_card">#FFFFFFFF</color>
-    <color name="pn_classic_card_stroke">#FFD6EAF2</color>
-    <color name="pn_classic_tint">#FFE4F6FC</color>
+    <!-- Classic NATIVE palette mirrors the default navy Game Hub palette. -->
+    <color name="pn_classic_bg">#FF07182D</color>
+    <color name="pn_classic_card">#FF102943</color>
+    <color name="pn_classic_card_stroke">#FF234661</color>
+    <color name="pn_classic_tint">#FF153B57</color>
     <color name="pn_classic_banana">#FF00BFE8</color>
     <color name="pn_classic_banana_deep">#FF0879D8</color>
     <color name="pn_classic_on_banana">#FF06234A</color>
-    <color name="pn_classic_text">#FF06234A</color>
-    <color name="pn_classic_text_2">#FF52758B</color>
-    <color name="pn_classic_accent">#FF0879D8</color>
-    <color name="pn_classic_leaf">#FF06234A</color>
-    <color name="pn_classic_on_leaf">#FFFFFFFF</color>
-    <color name="pn_classic_danger">#FFB83A4A</color>
-    <color name="pn_classic_danger_tint">#FFFDE8EB</color>
-    <color name="pn_classic_warn_tint">#FFFFF2D8</color>
+    <color name="pn_classic_text">#FFEAF8FD</color>
+    <color name="pn_classic_text_2">#FFA9C7D8</color>
+    <color name="pn_classic_accent">#FF42D6F2</color>
+    <color name="pn_classic_leaf">#FF00BFE8</color>
+    <color name="pn_classic_on_leaf">#FF06234A</color>
+    <color name="pn_classic_danger">#FFFF8F9C</color>
+    <color name="pn_classic_danger_tint">#FF3D202D</color>
+    <color name="pn_classic_warn_tint">#FF40351F</color>
 </resources>

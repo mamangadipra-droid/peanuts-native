@@ -24,7 +24,7 @@ import sys
 STROKE = 1.75
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OUT = REPO / 'android/app/src/peanuts/res/drawable'
-HEAD = '<!-- NATIVE icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->'
+HEAD = '<!-- Peanuts icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->'
 
 
 def circle(cx, cy, r):
@@ -297,7 +297,7 @@ def vector(layers):
         else:
             raise ValueError(f"a layer is s, k or f, not {kind!r}")
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
-            + HEAD + '\n'
+            + '<!-- NATIVE icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->\n'
             '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
             '    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n'
             + "\n".join(rows) + "\n</vector>\n")

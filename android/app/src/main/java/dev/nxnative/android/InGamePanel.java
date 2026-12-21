@@ -35,7 +35,7 @@ import dev.peanuts.ingame.Look;
 import dev.peanuts.ingame.Rail;
 
 /**
- * PEANUTS: the in-game menus (the canvas "Peanuts Settings Redesign", page "In-game menus"). Upstream's one side panel becomes two menus: the game menu at the
+ * PEANUTS: the in-game menus (the canvas "NATIVE Settings Redesign", page "In-game menus"). Upstream's one side panel becomes two menus: the game menu at the
  * left (dev.peanuts.ingame.GameMenu: this session's rows, Stop) and the quick menu at the right (upstream's SidePanel with its tabs on a rail,
  * dev.peanuts.ingame.Rail). A Peanuts file in upstream's launcher package, as ModsPanel, for the package-private parts of GameActivity, SidePanel and the saves.
  * <p>

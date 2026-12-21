@@ -11,15 +11,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The in-game menus' look: upstream's grey panel, the banana-yellow focus, the peanut browns,
+ * The in-game menus' look: upstream's grey panel, the banana-yellow focus, the navys,
  * and the solid icons (res drawable/pis_*.xml from design/peanuts-native/icons, colours per state from res values/peanuts_ingame.xml). Also their motion.
  */
 public final class Look {
     private Look() {}
 
-    // The panel (SidePanel, ModsTab): the sheet, a row, a chip, text, quiet text, the yellow and the text on it
+    // The panel (SidePanel, ModsTab): the sheet, a row, a chip, text, quiet text, the cyan and the text on it
     public static final int SHEET = 0xF507182D, ROW = 0xFF102943, CHIP = 0xFF153B57, TEXT = 0xFFEAF8FD, QUIET = 0xFFA9C7D8, YELLOW = 0xFF00BFE8, ON_YELLOW = 0xFF06234A;
-    // The rail: its ground, its edge, the selected block (peanut brown); a section head (peanut tan); a line that went wrong; the scrim over the game
+    // The rail: its ground, its edge, the selected block (peanut brown); a section head (cyan); a line that went wrong; the scrim over the game
     public static final int RAIL = 0xFF07182D, RAIL_EDGE = 0xFF234661, PEANUT = 0xFF153B57, TAN = 0xFF00BFE8, BAD = 0xFFFF8F9C, SCRIM = 0x66000000, HAIRLINE = 0xFF234661;
 
     /** The solid icons' colours: REST (the rail, not selected), SELECTED (the selected tab), MENU (the game menu's rows, the back button) */
@@ -64,7 +64,7 @@ public final class Look {
         return d;
     }
 
-    /** The controller's focus: the panel's own frame (SidePanel.focusMoved), a yellow ring with a light yellow tint, here with the row's corners */
+    /** The controller's focus: the panel's own frame (SidePanel.focusMoved), a cyan ring with a light cyan tint, here with the row's corners */
     public static GradientDrawable focus(Context c, float radiusDp) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(0x2600BFE8);

@@ -1,7 +1,6 @@
-# Experimental metadata-only profile seed for The Bridge Curse: Road to Salvation.
-# Build identity is recorded from the verified base dump; runtime memory/readiness values are intentionally omitted.
 title_id	01006BD019A78000
 program_id	01006BD019A78000
 name	The Bridge Curse: Road to Salvation
+modules	main subsdk0 sdk
 build	v0	0	main=3304d07e8c0fc53f71ad4950ad60eae9	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e
 android_builds	v0

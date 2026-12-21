@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NATIVE hybrid identity: ice-blue light surfaces, cyan action color, navy/cyan emblem. -->
-    <color name="ic_launcher_background">#FFEAF8FD</color>
-    <color name="bn_bg">#FFF5FBFE</color>
-    <color name="bn_card">#FFFFFFFF</color>
-    <color name="bn_card_stroke">#FFD6EAF2</color>
-    <color name="bn_tint">#FFE4F6FC</color>
+    <!-- NATIVE default: restrained cyan on deep navy, matching the Game Hub direction. -->
+    <color name="ic_launcher_background">#FF07182D</color>
+    <color name="bn_bg">#FF07182D</color>
+    <color name="bn_card">#FF102943</color>
+    <color name="bn_card_stroke">#FF234661</color>
+    <color name="bn_tint">#FF153B57</color>
     <color name="bn_banana">#FF00BFE8</color>
     <color name="bn_banana_deep">#FF0879D8</color>
     <color name="bn_on_banana">#FF06234A</color>
-    <color name="bn_text">#FF06234A</color>
-    <color name="bn_text_2">#FF52758B</color>
-    <color name="bn_accent">#FF0879D8</color>
-    <color name="bn_leaf">#FF06234A</color>
-    <color name="bn_on_leaf">#FFFFFFFF</color>
-    <color name="bn_danger">#FFB83A4A</color>
-    <color name="bn_danger_tint">#FFFDE8EB</color>
-    <color name="bn_warn_tint">#FFFFF2D8</color>
+    <color name="bn_text">#FFEAF8FD</color>
+    <color name="bn_text_2">#FFA9C7D8</color>
+    <color name="bn_accent">#FF42D6F2</color>
+    <color name="bn_leaf">#FF00BFE8</color>
+    <color name="bn_on_leaf">#FF06234A</color>
+    <color name="bn_danger">#FFFF8F9C</color>
+    <color name="bn_danger_tint">#FF3D202D</color>
+    <color name="bn_warn_tint">#FF40351F</color>
 </resources>

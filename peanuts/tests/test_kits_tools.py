@@ -1320,7 +1320,7 @@ class Install(unittest.TestCase):
             finally:
                 kits.adb = real
             self.assertTrue(all(c[0] == 'SERIAL' for c in calls))
-            self.assertFalse(any('dev.nxnative.android.peanuts' in c for c in calls), 'never the release app')
+            self.assertFalse(any(kits.RELEASE_APP in c for c in calls), 'never the release app')
             runas = [c for c in calls if 'run-as' in c]
             self.assertTrue(runas and all(c[c.index('run-as') + 1] == kits.TEST_APP for c in runas))
             self.assertIn(('SERIAL', 'shell', 'run-as', kits.TEST_APP, 'cp', f'/data/local/tmp/pn-{t.rows[A]["sha256"]}.zip', f'files/peanuts/kits/{t.rows[A]["sha256"]}.zip'), calls)

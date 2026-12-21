@@ -3,7 +3,7 @@
 Peanuts Native starts a game for an emulator frontend (ES-DE, Daijisho, Beacon, Pegasus, or anything that runs `am start`). The frontend lists your `.nup` files ([NUP.md](NUP.md)) and sends the one you pick to the app. The app's component for this is:
 
 ```
-dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch
+com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch
 ```
 
 `Launch` is an alias of `FrontendLaunch`, and its name follows the application ID. The alias, and `Open` for file managers, are the only exported parts of the app that start games.
@@ -47,7 +47,7 @@ ES-DE reads custom emulators from `ES-DE/custom_systems/es_find_rules.xml` and c
 <ruleList>
     <emulator name="PEANUTS-NATIVE">
         <rule type="androidpackage">
-            <entry>dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch</entry>
+            <entry>com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch</entry>
         </rule>
     </emulator>
 </ruleList>
@@ -80,10 +80,10 @@ Daijisho has no screen for adding a player by hand. Its platforms are JSON files
 ```json
 {
   "name": "switch - Peanuts Native",
-  "uniqueId": "switch.dev.nxnative.android.peanuts",
+  "uniqueId": "switch.com.mamangadipra.peanutsnative",
   "description": "Supported extensions: nup.",
   "acceptedFilenameRegex": "^(.*)\\.(?:nup)$",
-  "amStartArguments": "-n dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch\n -e game {file.path}",
+  "amStartArguments": "-n com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch\n -e game {file.path}",
   "killPackageProcesses": false,
   "killPackageProcessesWarning": false,
   "extra": ""
@@ -97,13 +97,13 @@ A second entry with `-a android.intent.action.VIEW\n -d {file.uri}` is the URI f
 Any frontend that runs `am start` works with the same arguments. In Pegasus's `metadata.pegasus.txt`:
 
 ```
-launch: am start -n dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch -e game "{file.path}"
+launch: am start -n com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch -e game "{file.path}"
 ```
 
 From a computer, with the phone on adb:
 
 ```bash
-adb shell am start -n dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch -e game /storage/emulated/0/ROMs/game.nup
+adb shell am start -n com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch -e game /storage/emulated/0/ROMs/game.nup
 ```
 
 ## Opening a .nup from a file manager

@@ -61,7 +61,7 @@ does exactly what a home screen shortcut does, looked up again against Home's li
 file, by the extra `game` with its path or as `ACTION_VIEW` with its URI:
 
 ```bash
-adb shell am start -n dev.nxnative.android.peanuts/dev.nxnative.android.peanuts.Launch -e game "/storage/emulated/0/ROMs/switch/Pokémon Legends Z-A [0100F43008C44000].nutshell"
+adb shell am start -n com.mamangadipra.peanutsnative/com.mamangadipra.peanutsnative.Launch -e game "/storage/emulated/0/ROMs/switch/Pokémon Legends Z-A [0100F43008C44000].nutshell"
 ```
 
 The app writes the entries by their path, so it needs All files access (as it does for the games); the row says when it is
@@ -77,7 +77,7 @@ use either:
 
 | Component | Name | Notes |
 |---|---|---|
-| Upstream's alias | `<applicationId>/<applicationId>.Launch` | documented in `peanuts-docs/development/android/FRONTENDS.md`; the alias name itself follows the build's application ID (`dev.nxnative.android.peanuts` for Peanuts Native) |
+| Upstream's alias | `<applicationId>/<applicationId>.Launch` | documented in `peanuts-docs/development/android/FRONTENDS.md`; the alias name itself follows the build's application ID (`com.mamangadipra.peanutsnative` for Peanuts Native) |
 | Peanuts' alias | `<applicationId>/dev.peanuts.launch.LaunchActivity` | the alias name is fixed; only the package before the `/` changes between builds, so a frontend's player template needs no per-build text substitution beyond that package name |
 
 Both accept the same intent forms (`peanuts-docs/development/android/FRONTENDS.md` "What the app accepts" has the full list):
@@ -99,7 +99,7 @@ Home with that game instead of failing silently. A frontend never gets to choose
 only `adb` can (`peanuts-docs/development/android/TESTING.md`).
 
 For the test app, use `dev.nxnative.android` as the package before the `/`. For a `-PnxApp=peanuts` build,
-use `dev.nxnative.android.peanuts`.
+use `com.mamangadipra.peanutsnative`.
 
 ## ES-DE
 
@@ -110,7 +110,7 @@ use `dev.nxnative.android.peanuts`.
 <ruleList>
     <emulator name="PEANUTS-NATIVE">
         <rule type="androidpackage">
-            <entry>dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity</entry>
+            <entry>com.mamangadipra.peanutsnative/dev.peanuts.launch.LaunchActivity</entry>
         </rule>
     </emulator>
 </ruleList>
@@ -148,7 +148,7 @@ Daijisho imports a platform file; this adds Peanuts Native to the Switch platfor
   "uniqueId": "switch.dev.peanuts.native",
   "description": "Supported extensions: nup, nutshell.",
   "acceptedFilenameRegex": "^(.*)\\.(?:nup|nutshell)$",
-  "amStartArguments": "-n dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity\n -e game {file.path}",
+  "amStartArguments": "-n com.mamangadipra.peanutsnative/dev.peanuts.launch.LaunchActivity\n -e game {file.path}",
   "killPackageProcesses": false,
   "killPackageProcessesWarning": false,
   "extra": ""
@@ -164,19 +164,19 @@ Switch platform.
 Pegasus's `metadata.pegasus.txt`:
 
 ```
-launch: am start -n dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity -e game "{file.path}"
+launch: am start -n com.mamangadipra.peanutsnative/dev.peanuts.launch.LaunchActivity -e game "{file.path}"
 ```
 
 From a computer, with the phone on `adb`:
 
 ```bash
-adb shell am start -n dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity -e game /storage/emulated/0/ROMs/game.nup
+adb shell am start -n com.mamangadipra.peanutsnative/dev.peanuts.launch.LaunchActivity -e game /storage/emulated/0/ROMs/game.nup
 ```
 
 Or, for a game already in the library, by its title ID instead of its file:
 
 ```bash
-adb shell am start -n dev.nxnative.android.peanuts/dev.peanuts.launch.LaunchActivity -e title_id 01007EF00011E000 -e run true
+adb shell am start -n com.mamangadipra.peanutsnative/dev.peanuts.launch.LaunchActivity -e title_id 01007EF00011E000 -e run true
 ```
 
 (`--ez run true` only tells `am` the extra's type is boolean; `FrontendLaunch` itself does not read a

@@ -24,7 +24,7 @@ adb shell am start -n <package>/dev.peanuts.ctl.Command -e cmd <name> [-e <argum
 adb shell cat /sdcard/Android/data/<package>/files/ctl/status.json
 ```
 
-`<package>` is `dev.nxnative.android.peanuts` for Peanuts Native. Arguments are plain `-e` strings; `--es`,
+`<package>` is `com.mamangadipra.peanutsnative` for Peanuts Native. Arguments are plain `-e` strings; `--es`,
 `--ei` and `--ez` work too (every value is read as its text). `on`/`off` arguments take `true`, `1`, `on`,
 `yes` or `false`, `0`, `off`, `no`.
 

@@ -19,14 +19,18 @@ These principles describe the direction the product is working toward; the visua
 - Electric cyan: `#00BFE8`
 - Bright blue: `#0879D8`
 - Deep navy: `#06234A`
-- Ice blue: `#DDF4FC`
+- Ice blue: `#EAF8FD`
 - White: `#FFFFFF`
+
+Android resource palette mapping retains existing resource identifiers to avoid breaking UI call sites: light surfaces use ice-blue/white, while night surfaces use deep navy with cyan highlights.
 
 ## Assets
 
 - `native-mark.svg`: square emblem with pale circuit-board background, layered angular N and Play triangle.
 - `native-wordmark.svg`: horizontal emblem + Native wordmark lockup.
 - `native-intro.svg`: self-contained smooth reveal with a soft 2-second reveal, a slow eased cyan-white light sweep, barely perceptible breathing, and subtle circuit-trace motion.
+- Android launcher foreground and monochrome resources now use the NATIVE Geometric N / Play mark.
+- `native_splash_animated.xml`, `native_splash_vector.xml`, and `native_emblem_reveal.xml`: native Android animated-vector resource set for a short emblem reveal. The launcher activity is not yet wired to use this as its system splash animation; that requires a separate startup-theme integration and device validation.
 
 ## Alternate N/V monogram candidate
 

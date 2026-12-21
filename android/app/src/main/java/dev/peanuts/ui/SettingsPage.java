@@ -315,7 +315,7 @@ public final class SettingsPage {
         list.addView(r.view);
     }
 
-    /** About as the overview's head: the app's badge (its theme's), its name, and the peanuts cracked so far */
+    /** About as the overview's head: the app's badge (its theme's), its name, and the NATIVE progress so far */
     private static View appCard(Activity a) {
         SettingsSections.Section s = SettingsSections.section("about");
         LinearLayout c = PUi.row(a);
@@ -333,7 +333,7 @@ public final class SettingsPage {
         c.addView(chevron(a));
         Runnable g = () -> {
             long n = Cracked.total(a);
-            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " NATIVE point" : " peanuts cracked") : SettingsSections.brief(s));
+            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " NATIVE point" : " NATIVE points") : SettingsSections.brief(s));
             c.setContentDescription(s.label + ", NATIVE. " + line.getText());
         };
         g.run();

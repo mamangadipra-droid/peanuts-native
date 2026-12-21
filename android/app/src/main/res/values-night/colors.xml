@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- NATIVE hybrid identity: premium navy gaming surfaces with restrained cyan highlights. -->
+    <color name="ic_launcher_background">#FF07182D</color>
     <color name="bn_bg">#FF07182D</color>
     <color name="bn_card">#FF102943</color>
     <color name="bn_card_stroke">#FF234661</color>

@@ -139,7 +139,7 @@ public final class Themes {
 
     // ---- The app's mark ----
 
-    /** The app's mark in the chosen theme (drawable pn_icon_<theme>, with its own disc and rim); Classic's is PUi.badge's peanut in the leaf circle */
+    /** The app's mark in the chosen theme (drawable pn_icon_<theme>, with its own disc and rim); Classic's is PUi.badge's NATIVE mark in the navy/cyan disc */
     public static android.widget.ImageView badge(Context c, int sizeDp) {
         int id = markOf(c);
         if (id == 0) return PUi.badge(c, sizeDp);

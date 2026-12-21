@@ -22,7 +22,7 @@ adb pull /sdcard/Android/data/<application ID>/files/reports/latest.json
 adb pull /sdcard/Android/data/<application ID>/files/reports/latest.txt
 ```
 
-The application ID is the app's: `dev.nxnative.android.peanuts` for the release app, the test app's own for a test build
+The application ID is the app's: `com.mamangadipra.peanutsnative` for the release app, the test app's own for a test build
 ([NEW-GAME.md](NEW-GAME.md#6-a-test-app)). Each session also keeps its own pair, `<title ID>-<yyyyMMdd-HHmm>.json` and `.txt` (the time the session
 started), so earlier sessions stay:
 

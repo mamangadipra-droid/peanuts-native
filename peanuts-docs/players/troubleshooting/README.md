@@ -62,7 +62,7 @@ When a game has a game log and a build log, Share log asks which: **Newest game 
 
 ### Where the logs are
 
-The app keeps its logs in its own folder on the device's storage, `Android/data/dev.nxnative.android.peanuts/files/logs/`. Share log is the easy way to get them.
+The app keeps its logs in its own folder on the device's storage, `Android/data/com.mamangadipra.peanutsnative/files/logs/`. Share log is the easy way to get them.
 
 | Log | File name |
 |---|---|

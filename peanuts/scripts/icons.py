@@ -320,7 +320,7 @@ def native_mark():
             colour = "?attr/pnIconKernel" if kind == "k" else "?attr/pnIconInk"
             rows.append(f'        <path android:fillColor="{colour}" android:pathData="{data}"/>')
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
-            + HEAD + '\n'
+            + '<!-- NATIVE icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->\n'
             '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
             '    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">\n'
             '    <group android:scaleX="0.046875" android:scaleY="0.046875">\n'

@@ -42,7 +42,7 @@ public final class Icons {
     /** The icon named (library, key, …: pi_<name>) in these colours, at its own 24 dp; null when this build has none */
     public static Drawable get(Context c, String name, Ink ink) {
         if (name == null) return null;
-        int d = "peanut".equals(name) ? R.drawable.ic_launcher_foreground : id(c, "pi_" + name.replace('-', '_'), "drawable");
+        int d = id(c, "pi_" + name.replace('-', '_'), "drawable");
         if (d == 0) return null;
         int mode = c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
         String look = Themes.current(c);

@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->
+<!-- NATIVE Geometric N / Play icon. Theme attributes preserve normal, quiet and selected tinting. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M12 2.5C15 2.5 17 4.6 17 7.2C17 9 16 10.2 15.4 11.2C15 11.9 15 12.4 15.5 13.2C16.4 14.4 17.6 15.6 17.6 17C17.6 20 15.2 21.5 12 21.5C8.8 21.5 6.4 20 6.4 17C6.4 15.6 7.6 14.4 8.5 13.2C9 12.4 9 11.9 8.6 11.2C8 10.2 7 9 7 7.2C7 4.6 9 2.5 12 2.5Z" android:strokeColor="?attr/pnIconInk" android:strokeWidth="1.75"
-        android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"/>
-    <path android:pathData="M12 4.6c1.6 0 2.7 1.1 2.7 2.6S13.6 9.9 12 9.9 9.3 8.7 9.3 7.2 10.4 4.6 12 4.6Z" android:fillColor="?attr/pnIconKernel"/>
-    <path android:pathData="M12 14.1c1.8 0 3.1 1.2 3.1 2.8s-1.3 2.8-3.1 2.8-3.1-1.2-3.1-2.8 1.3-2.8 3.1-2.8Z" android:fillColor="?attr/pnIconKernel"/>
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="0.046875" android:scaleY="0.046875">
+        <path android:fillColor="@android:color/transparent" android:strokeColor="?attr/pnIconInk" android:strokeWidth="8" android:pathData="M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425"/>
+        <path android:fillColor="?attr/pnIconInk" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z"/>
+        <path android:fillColor="?attr/pnIconKernel" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z"/>
+        <path android:fillColor="?attr/pnIconKernel" android:pathData="M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z"/>
+        <path android:fillColor="?attr/pnIconInk" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z"/>
+    </group>
 </vector>

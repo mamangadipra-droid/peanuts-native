@@ -28,7 +28,7 @@ import dev.peanuts.ui.GameStats;
 
 /**
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: this session (time, frame rate, power, battery and time left,
- * the SoC, the peanuts cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
+ * the SoC, the NATIVE progress points), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
  * start (experimental, ShaderWatch) and the session report with Export and Share (Session). Built as the panel builds its own tabs (headings, notes, short
  * choices, check boxes, sliders), so PanelPolish gives it the menus' look; the session card and the report are its own. Its live lines refresh once a second,
  * only while the tab is in sight. dev.nxnative.android.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
@@ -96,7 +96,7 @@ public final class PeanutsTab extends LinearLayout {
         TextView powerLine = note(a, Power.line(a));
         addView(powerLine);
         live.add(() -> powerLine.setText(Power.line(a)));
-        addView(note(a, "Battery target sets the frame rate cap, as Performance does, and keeps it for this game. With a time to play for, Peanuts moves the cap a step down or up every 30 seconds so the battery lasts, for this session."));
+        addView(note(a, "Battery target sets the frame rate cap, as Performance does, and keeps it for this game. With a time to play for, NATIVE moves the cap a step down or up every 30 seconds so the battery lasts, for this session."));
 
         // The bottom screen, while the game shows Peanuts' own page there (no companion has it)
         if (dev.peanuts.ui.GameScreen.playing()) {
@@ -252,13 +252,13 @@ public final class PeanutsTab extends LinearLayout {
             File j = new File(f.getParentFile(), f.getName().replace(".txt", ".json"));
             android.net.Uri u = ReportProvider.uri(a, j);
             Intent send = new Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, u)
-                    .putExtra(Intent.EXTRA_SUBJECT, "Peanuts session report").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    .putExtra(Intent.EXTRA_SUBJECT, "NATIVE session report").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(android.content.ClipData.newRawUri(j.getName(), u));
             start(a, Intent.createChooser(send, "Export the session report"));
         });
         share.setOnClickListener(v -> {
             Session.save();
-            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Session.text()).putExtra(Intent.EXTRA_SUBJECT, "Peanuts session report");
+            Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Session.text()).putExtra(Intent.EXTRA_SUBJECT, "NATIVE session report");
             start(a, Intent.createChooser(send, "Share the session report"));
         });
         LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(0, Look.dp(a, 38), 1);

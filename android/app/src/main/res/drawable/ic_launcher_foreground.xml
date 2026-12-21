@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The happy banana (the launcher header's face, ic_banana_happy.xml; inside the 66 dp safe circle, clear of the badge) and the test app's badge (src/variant-test) -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_banana_happy" />
-    <item android:drawable="@drawable/ic_launcher_badge" />
-</layer-list>
+<!-- NATIVE Geometric N / Play mark. Kept as a standalone vector so adaptive and legacy launchers share one identity. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#A9D8E9" android:strokeWidth="8" android:strokeColor="#A9D8E9" android:pathData="M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425" />
+    <path android:fillColor="#06234A" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#00BFE8" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#0879D8" android:pathData="M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z" />
+    <path android:fillColor="#06234A" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
+</vector>

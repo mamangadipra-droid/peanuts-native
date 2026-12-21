@@ -12,7 +12,7 @@ import android.view.Choreographer;
 import android.view.View;
 
 /**
- * The main screen's background: the icon's banana (res/drawable/ic_banana.xml) tiled in a diagonal grid, faint, drifting slowly. A tap on one pops it
+ * The main screen's background: the NATIVE Geometric N / Play mark (res/drawable/ic_banana.xml) tiled in a diagonal grid, faint, drifting slowly. A tap on one pops it
  * ({@link #popAt}; the geometry is BananaGrid): it bursts into flecks and comes back 5 s later.
  * The drift wraps by whole grid periods, so it is seamless. It animates only between {@link #setRunning} true and false (the
  * activity's onResume / onPause, so never while a game runs over it) and only while the system's animations are on; otherwise

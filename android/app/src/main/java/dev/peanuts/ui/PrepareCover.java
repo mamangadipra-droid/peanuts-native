@@ -151,7 +151,7 @@ public final class PrepareCover extends FrameLayout {
     }
 
     /**
-     * The app's peanut (PeanutArt: the shell of res/drawable/ic_banana.xml of the peanuts source set, 108 units across) split along its seam: a crack runs down it
+     * The app's NATIVE emblem (PeanutArt, rendered from the retained ic_banana resource ID of the peanuts source set, 108 units across) split along its seam: a crack runs down it
      * over the first two fifths of the progress, then the halves swing apart about the foot and show the two kernels. It rocks a little all the while, so the
      * screen is seen to be alive between two counts (still when the system's animations are off).
      */

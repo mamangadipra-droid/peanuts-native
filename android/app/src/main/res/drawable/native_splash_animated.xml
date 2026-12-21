@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/native_splash_vector">
-    <target android:name="emblem" android:animation="@animator/native_emblem_reveal" />
+    <target android:name="emblem1" android:animation="@animator/native_emblem_reveal" />
+    <target android:name="emblem2" android:animation="@animator/native_emblem_reveal" />
+    <target android:name="emblem3" android:animation="@animator/native_emblem_reveal" />
+    <target android:name="emblem4" android:animation="@animator/native_emblem_reveal" />
+    <target android:name="emblem5" android:animation="@animator/native_emblem_reveal" />
 </animated-vector>

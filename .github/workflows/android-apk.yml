@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  GAMES: ${{ github.head_ref == 'experiment/bridge-curse-apk' || github.ref_name == 'experiment/bridge-curse-apk' && '01006BD019A78000' || '' }}
+  GAMES: ${{ (github.head_ref == 'experiment/bridge-curse-apk' || github.ref_name == 'experiment/bridge-curse-apk') && '01006BD019A78000' || '' }}
 
 concurrency:
   group: universal-android-apk-${{ github.ref }}

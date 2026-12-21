@@ -97,8 +97,8 @@ final class CompanionPage {
         textRoot.setOrientation(LinearLayout.VERTICAL);
         textRoot.setGravity(Gravity.CENTER_HORIZONTAL);
         textRoot.setPadding(32, 48, 32, 32);
-        textRoot.setBackgroundColor(Color.rgb(0x14, 0x12, 0x0c));
-        textRoot.addView(text("Peanuts Native", 30, Color.rgb(0xff, 0xd9, 0x5a), Typeface.DEFAULT_BOLD));
+        textRoot.setBackgroundColor(Color.rgb(0x07, 0x18, 0x2d));
+        textRoot.addView(text("NATIVE", 30, Color.rgb(0x00, 0xbf, 0xe8), Typeface.DEFAULT_BOLD));
         textRoot.addView(text(gameName, 22, Color.WHITE, Typeface.DEFAULT));
         values = text("", 18, Color.LTGRAY, Typeface.MONOSPACE);
         values.setGravity(Gravity.START);

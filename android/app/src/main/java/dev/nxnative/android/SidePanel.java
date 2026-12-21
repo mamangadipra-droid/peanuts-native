@@ -47,7 +47,7 @@ final class SidePanel extends FrameLayout {
     static String[] TAB_NAMES = {"Performance", "Display", "Controls", "General"};   // PEANUTS: not final, ModsPanel.opening puts Mods between Controls and General
     static int TAB_PERF = 0, TAB_DISPLAY = 1, TAB_CONTROLS = 2, TAB_GENERAL = 3;   // PEANUTS: not final: ModsPanel puts Peanuts first, Cheats and Mods before Controls, General last
     private int tab = TAB_PERF;
-    private static final int FOCUS = 0xFFFFD54F;   // the tab bar's selected tab and the focus frame: a banana yellow, dark text on it
+    private static final int FOCUS = 0xFF00BFE8;   // the tab bar's selected tab and the focus frame: a banana yellow, dark text on it
 
     // A controller: its confirm and back keys (padButtons), the held direction and its repeat
     private int confirm = KeyEvent.KEYCODE_BUTTON_B, back = KeyEvent.KEYCODE_BUTTON_A;
@@ -283,19 +283,20 @@ final class SidePanel extends FrameLayout {
             int k = i;
             boolean on = i == tab;
             TextView t = new TextView(act);
-            t.setText(TAB_NAMES[i]);
+            String label = InGamePeanuts.TAB.equals(TAB_NAMES[i]) ? InGamePeanuts.LABEL : TAB_NAMES[i];
+            t.setText(label);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(1);
             t.setIncludeFontPadding(false);
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);   // one size for every tab, set once the bar is laid out (tabTextSize)
             t.setPadding(pad, 0, pad, 0);
             t.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            t.setTextColor(on ? 0xFF000000 : 0xFFE8EAED);
+            t.setTextColor(on ? 0xFF06234A : 0xFFEAF8FD);
             t.setBackgroundColor(on ? FOCUS : 0);
             t.setSelected(on);
             t.setFocusable(true);
             t.setOnClickListener(v -> showTab(k));
-            t.setContentDescription(TAB_NAMES[i] + " tab, " + (i + 1) + " of " + TAB_NAMES.length + (on ? ", selected" : ""));
+            t.setContentDescription(label + " tab, " + (i + 1) + " of " + TAB_NAMES.length + (on ? ", selected" : ""));
             tabs.addView(t, new LinearLayout.LayoutParams(0, h, 1f));
         }
         TextView x = new TextView(act);

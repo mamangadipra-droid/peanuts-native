@@ -367,7 +367,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         outer.setStroke(PUi.dp(c, 3), 0xFFFFFFFF);
         outer.setCornerRadius(PUi.dp(c, 14));
         android.graphics.drawable.GradientDrawable inner = new android.graphics.drawable.GradientDrawable();
-        inner.setStroke(PUi.dp(c, 2), 0xFF1B1208);
+        inner.setStroke(PUi.dp(c, 2), 0xFF06234A);
         inner.setCornerRadius(PUi.dp(c, 12));
         android.graphics.drawable.LayerDrawable frame = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[] {outer, inner});
         frame.setLayerInset(1, PUi.dp(c, 3), PUi.dp(c, 3), PUi.dp(c, 3), PUi.dp(c, 3));
@@ -384,7 +384,7 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
         send.setClipData(ClipData.newRawUri(log.getName(), uri));
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { a.startActivity(Intent.createChooser(send, "Share " + log.getName())); }
-        catch (RuntimeException e) { android.widget.Toast.makeText(a, "The log could not be shared from here. Settings › Share log sends it.", android.widget.Toast.LENGTH_LONG).show(); }
+        catch (RuntimeException e) { android.widget.Toast.makeText(a, "The log could not be shared from here. Settings › Help › Share log sends it.", android.widget.Toast.LENGTH_LONG).show(); }
     }
 
     private static Bitmap cover(Context c, String titleId) {

@@ -63,7 +63,7 @@ public final class RoomTxt {
 
     // ---- Writing (the host's beacon) ----
 
-    /** A new service name, "Peanuts-" and 8 random hex digits: unique on the network, nothing about the device or the player in it */
+    /** A new service name, "NATIVE-" and 8 random hex digits: unique on the network, nothing about the device or the player in it */
     public static String newServiceName() { return String.format(Locale.ROOT, "Peanuts-%08x", new SecureRandom().nextInt()); }
 
     /**

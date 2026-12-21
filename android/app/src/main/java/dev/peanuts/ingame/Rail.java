@@ -415,7 +415,7 @@ public final class Rail {
         if (ring == null) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setStroke(Look.dp(c, 2), Look.YELLOW);
-            g.setColor(0x14FFD54F);
+            g.setColor(0x1400BFE8);
             g.setCornerRadius(Look.dp(c, 12));
             ring = new android.graphics.drawable.InsetDrawable(g, Look.dp(c, 9), Look.dp(c, 5), Look.dp(c, 9), Look.dp(c, 5));
         }
@@ -436,6 +436,7 @@ public final class Rail {
     /** The solid icon of a tab, by upstream's name (dev.nxnative.android.ModsPanel's names) */
     public static String iconOf(String tab) {
         switch (tab) {
+            case "Peanuts": return "play";
             case "Performance": return "bolt";
             case "Display": return "display";
             case "Cheats": return "cheats";
@@ -448,5 +449,5 @@ public final class Rail {
     }
 
     /** A tab's title in the header ("General", the menu's own settings, reads Menu settings) */
-    public static String titleOf(String tab) { return "General".equals(tab) ? "Menu settings" : tab; }
+    public static String titleOf(String tab) { return "General".equals(tab) ? "Menu settings" : "Peanuts".equals(tab) ? "NATIVE" : tab; }
 }

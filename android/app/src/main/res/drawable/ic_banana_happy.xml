@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The icon's banana (ic_banana.xml) with a small happy face: the launcher's header and its empty game list. Original art, 108 x 108 like the icon -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFD43B" android:pathData="M66,30 C80,42 80,68 58,79 C47,84 35,82 28,75 C27.5,73.5 28.5,72.5 30.5,72.5 C48,73 63,58 60,32 Z" />
-    <path android:fillColor="#FFF2B705" android:pathData="M66,30 C80,42 80,68 58,79 C47,84 35,82 28,75 C40,78 54,76 64,66 C72,56 72,42 66,30 Z" />
-    <path android:fillColor="#FFFFE98A" android:pathData="M60.5,36 C62,52 54,66 38,71.5 C52,70 61,56 60.5,36 Z" />
-    <path android:fillColor="#FF6B4423" android:pathData="M60,32 L59.5,25 C59.4,23.6 60.3,22.8 61.6,22.9 L64,23.2 C65,23.4 65.5,24.2 65.5,25.2 L66,30 Z" />
-    <path android:fillColor="#FF4A2E17" android:pathData="M28,75 C26.8,74 27,72.6 28.6,72.3 L30.8,72.4 L31.4,75.6 C30.2,76 28.9,75.8 28,75 Z" />
-    <!-- cheeks -->
-    <path android:fillColor="#66F27A5E" android:pathData="M62.3,54.6 a1.9,1.5 0 1,0 3.8,0 a1.9,1.5 0 1,0 -3.8,0 Z" />
-    <path android:fillColor="#66F27A5E" android:pathData="M72.6,57.4 a1.9,1.5 0 1,0 3.8,0 a1.9,1.5 0 1,0 -3.8,0 Z" />
-    <!-- eyes, with a tiny shine -->
-    <path android:fillColor="#FF4A2E17" android:pathData="M64.6,50 a1.8,2 0 1,0 3.6,0 a1.8,2 0 1,0 -3.6,0 Z" />
-    <path android:fillColor="#FF4A2E17" android:pathData="M70.8,51.8 a1.8,2 0 1,0 3.6,0 a1.8,2 0 1,0 -3.6,0 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M66.2,49.2 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M72.4,51 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z" />
-    <!-- smile -->
-    <path android:strokeColor="#FF4A2E17" android:strokeWidth="1.3" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M66.4,55.2 Q68.8,58.9 72.2,57.2" />
+<!-- NATIVE Geometric N / Play mark. Kept as a standalone vector so adaptive and legacy launchers share one identity. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#A9D8E9" android:strokeWidth="8" android:strokeColor="#A9D8E9" android:pathData="M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425" />
+    <path android:fillColor="#06234A" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#00BFE8" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#0879D8" android:pathData="M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z" />
+    <path android:fillColor="#06234A" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
 </vector>

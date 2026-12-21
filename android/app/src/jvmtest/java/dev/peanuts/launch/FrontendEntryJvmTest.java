@@ -13,7 +13,7 @@ public final class FrontendEntryJvmTest {
     private static int utf8(String s) { return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length; }
 
     public static void main(String[] args) {
-        final String za = "0100F43008C44000", app = "dev.nxnative.android.peanuts", test = "dev.nxnative.android.test.peanuts";
+        final String za = "0100F43008C44000", app = "com.mamangadipra.peanutsnative", test = "dev.nxnative.android.test.peanuts";
         // the file name: the game's name as dumps name it, then the title ID in brackets
         eq("Pokémon Legends Z-A [0100F43008C44000].nutshell", FrontendEntry.fileName("Pokémon Legends: Z-A", za), "a colon goes, and its space with it");
         eq("Super Mario Odyssey [0100000000010000].nutshell", FrontendEntry.fileName("Super Mario Odyssey", "0100000000010000"), "a plain name stays as it is");
@@ -45,7 +45,7 @@ public final class FrontendEntryJvmTest {
         eq(false, FrontendEntry.isEntry(".x.nutshell.part"), "a part file is not an entry");
         // the text: the app's marker and the title ID
         String text = FrontendEntry.text(app, "0100f43008c44000");
-        eq("Peanuts Native dev.nxnative.android.peanuts\n0100F43008C44000\n", text, "two lines");
+        eq("Peanuts Native com.mamangadipra.peanutsnative\n0100F43008C44000\n", text, "two lines");
         eq(za, FrontendEntry.titleIdOfText(text, app), "the app's own text");
         eq(null, FrontendEntry.titleIdOfText(text, test), "another Peanuts app's text is not this app's: a sync leaves it");
         eq(za, FrontendEntry.titleIdOfText(text, null), "any Peanuts app's text starts its game (the launch checks Home's list)");

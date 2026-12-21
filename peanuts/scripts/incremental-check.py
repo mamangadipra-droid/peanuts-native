@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Incremental builds on a phone, measured and compared byte for byte (peanuts/docs/INCREMENTAL-BUILD.md).
+"""Incremental builds on a phone, measured and compared byte for byte (peanuts-docs/development/INCREMENTAL-BUILD.md).
 
 Runs on a computer with adb against a development build of the app installed beside the player's (`-PnxAppId=<suffix>`, debuggable: the script reads and
 writes its settings with run-as) whose packer is the real one (`-PnxPackStage`). It changes only that app's settings, builds in a folder of its own on the
@@ -38,7 +38,7 @@ import time
 import xml.etree.ElementTree as ET
 
 CTL = 'dev.peanuts.ctl.Command'
-NOT_THESE = {'dev.nxnative.android.peanuts', 'dev.nxnative.android.play', 'dev.bananative.android'}   # the player's apps: never driven by this check
+NOT_THESE = {'com.mamangadipra.peanutsnative', 'dev.nxnative.android.peanuts', 'dev.nxnative.android.play', 'dev.bananative.android'}   # the player's apps: never driven by this check
 TESTS = 'Tests'   # the check's folder in the app's Build folder: <build folder>/Tests/<title ID>/<scenario>/... (the library walks two folders deep, so a check's
                   # .nup files, four deeper, are never listed as a game; nor is it a <title ID>/pack the launcher looks for)
 POLL = 2.0
@@ -80,7 +80,7 @@ class Phone:
         except (UnicodeDecodeError, ValueError): return None
 
     def ctl(self, cmd, wait=True, **args):
-        """One command of the control interface (peanuts/docs/CONTROL.md) → its answer (status.json last_result), waited for by its id"""
+        """One command of the control interface (peanuts-docs/development/CONTROL.md) → its answer (status.json last_result), waited for by its id"""
         token = f'ic{int(time.time() * 1000) % 10**9}'
         extra = []
         for k, v in args.items(): extra += ['-e', k, 'true' if v is True else str(v)]

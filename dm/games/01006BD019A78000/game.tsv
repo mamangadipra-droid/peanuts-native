@@ -4,3 +4,9 @@ name	The Bridge Curse: Road to Salvation
 modules	main subsdk0 sdk
 build	v0	0	main=3304d07e8c0fc53f71ad4950ad60eae9	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e
 android_builds	v0
+romfs_marker	UE4CommandLine.txt
+# Provisional memory layout from profile_guess.py; requires bring-up validation.
+mem_reserve	0x1028000000
+mem_alias	0x1000000000
+mem_stack	0x10000000
+app_pool	0xCD500000

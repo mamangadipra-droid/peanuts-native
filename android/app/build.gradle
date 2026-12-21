@@ -49,20 +49,20 @@ if (nxMinSdk < 31 || nxMinSdk > 33) throw new GradleException("nxMinSdk must be 
 // PEANUTS end
 def nxAppId = providers.gradleProperty('nxAppId').getOrElse(nxApp)   // PEANUTS: -PnxAppId=<suffix> (with -PnxApp=peanuts) installs a development build beside the NATIVE app, with its own data
 if (nxAppId && !(nxAppId ==~ /[a-z][a-z0-9]*/)) throw new GradleException("nxAppId must be lower-case letters and digits, not $nxAppId")   // PEANUTS
-// PEANUTS: the release is "NATIVE" without -PnxLabel (0.1.11's first APK said "Banana Native peanuts"); any other build of the app "NATIVE dev",
+// PEANUTS: the standard NATIVE app is named "NATIVE" in both release and bring-up builds;
 // one beside it "NATIVE <its -PnxAppId>" (-PnxAppId=peanutstest: "NATIVE peanutstest"), another test app "NATIVE <its -PnxApp>"
-def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxRelease ? 'NATIVE' : nxApp ? "NATIVE ${nxAppId == 'peanuts' ? 'dev' : nxAppId}" : '')
+def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxRelease || (nxApp == 'peanuts' && nxAppId == 'peanuts') ? 'NATIVE' : nxApp ? "NATIVE ${nxAppId == 'peanuts' ? 'dev' : nxAppId}" : '')
 // The build tag the launcher shows over the game and in its main screen, and writes as the first line of each game log: branch@commit[+dirty] (no build time: the commit and the signer identify a build)
 def gitOut = { List<String> a -> try { providers.exec { commandLine(['git'] + a); ignoreExitValue = true }.standardOutput.asText.get().trim() } catch (Exception e) { '' } }
 def commit = gitOut(['rev-parse', '--short=12', 'HEAD'])
 def branch = gitOut(['rev-parse', '--abbrev-ref', 'HEAD'])
 def dirty = gitOut(['status', '--porcelain', '--untracked-files=no']) ? '+dirty' : ''
-// PEANUTS: what the NATIVE app shows as its build, in place of branch@commit[+dirty]: "peanuts-native-<version>" for the release (-PnxRelease=true, its
+// PEANUTS: the NATIVE app shows the fixed SYNN identity below its logo, in place of branch@commit[+dirty]; its
 // -PnxVersion) and "peanuts-native-<version>-dev" for every other build, <version> then being the one in work (peanuts/VERSION, unless -PnxVersion names one).
 // The commit stays in each log's "nxnative <version> (<commit>)" line. Empty for any other app
 def peanutsVersionFile = file('../../peanuts/VERSION')
 def peanutsVersion = providers.gradleProperty('nxVersion').getOrElse(peanutsVersionFile.isFile() ? peanutsVersionFile.text.trim() : '0.0.0')
-def nxPeanutsId = nxApp == 'peanuts' ? "peanuts-native-${peanutsVersion}" + (nxRelease ? '' : '-dev') : ''
+def nxPeanutsId = nxApp == 'peanuts' ? 'SYNN' : ''
 // Lossless Scaling frame generation (GPL-3.0-or-later, dm/gfx/vk_android/lsfg): in by default, which makes the APK GPL-3.0-or-later; -PnxLsfg=false builds without it (the packer's libdmsh_xlate.so is GPL-3.0-or-later too: android/NOTICE.md)
 def nxLsfg = providers.gradleProperty('nxLsfg').getOrElse('true') != 'false'
 // Preparing the game on the phone (android/ONDEVICE.md): "+ Add game" on a dump without a usable pack offers Prepare, which runs PackService (a foreground service

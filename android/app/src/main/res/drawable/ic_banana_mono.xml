@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The banana's silhouette for themed (monochrome) icons: only the alpha counts -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M66,30 C80,42 80,68 58,79 C47,84 35,82 28,75 C26.8,74 27,72.6 28.6,72.3 L30.5,72.5 C48,73 63,58 60,32 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M60,32 L59.5,25 C59.4,23.6 60.3,22.8 61.6,22.9 L64,23.2 C65,23.4 65.5,24.2 65.5,25.2 L66,30 Z" />
+<!-- Monochrome NATIVE mark for themed Android icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
 </vector>

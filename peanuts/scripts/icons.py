@@ -319,12 +319,12 @@ def native_mark():
         else:
             colour = "?attr/pnIconKernel" if kind == "k" else "?attr/pnIconInk"
             rows.append(f'        <path android:fillColor="{colour}" android:pathData="{data}"/>')
-    return ('<?xml version="1.0" encoding="utf-8"?>\\n'
-            + HEAD + '\\n'
-            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\\n'
-            '    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">\\n'
-            '    <group android:scaleX="0.046875" android:scaleY="0.046875">\\n'
-            + "\\n".join(rows) + '\\n    </group>\\n</vector>\\n')
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            + HEAD + '\n'
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">\n'
+            '    <group android:scaleX="0.046875" android:scaleY="0.046875">\n'
+            + "\n".join(rows) + '\n    </group>\n</vector>\n')
 
 def files():
     """pi_<name>.xml -> its text, for every icon"""

@@ -17,7 +17,7 @@ JVM = REPO / 'android/app/src/jvmtest/java/dev/peanuts/local'
 
 # C8's texts as the boards write them (P1's Host line and P6's reach sentence are the boards' words)
 C8 = ['Play together', 'Host a room', 'Others on your Wi-Fi join you', 'Join a room', 'Start game',
-      'In the game, open its local play. Everyone else joins from Peanuts on their device.', 'No rooms on this Wi-Fi yet',
+      'In the game, open its local play. Everyone else joins from NATIVE on their device.', 'No rooms on this Wi-Fi yet',
       'Both devices need to be on the same Wi-Fi. Some Wi-Fi networks keep devices apart, often guest ones. A phone\'s hotspot works.',
       'The room is full (8 players).', 'Removed by the host.']
 

@@ -29,7 +29,7 @@ import android.widget.TextView;
 /**
  * PEANUTS: a verbatim copy of dev.nxnative.android.Ui (package-private upstream) on the same resources, so Peanuts screens look the same without an upstream edit.
  * Check against upstream: diff Ui.java PUi.java | grep -v "^[<>] *\(package\|import dev\|public\)".
- * The launcher's building blocks, in code like the rest of the launcher (no layouts, no AndroidX), in the banana palette (res/values/colors.xml, values-night for dark
+ * The launcher's building blocks, in code like the rest of the launcher (no layouts, no AndroidX), in the NATIVE palette (res/values/colors.xml, values-night for dark
  * mode; themes.xml's Theme.Banana). One small design system so every screen looks the same:
  * <ul>
  * <li>Type: page title 24 sp heavy, heading 18 sp bold, body 15 sp, small 13 sp, section label 12 sp caps; buttons 15 sp semibold, one line.</li>
@@ -58,12 +58,12 @@ public final class PUi {
         return g;
     }
 
-    /** A touch ripple in peel brown over a shape (the shape is its mask) */
+    /** A touch ripple in cyan over a shape (the shape is its mask) */
     public static Drawable ripple(Context c, GradientDrawable shape) {
         GradientDrawable mask = new GradientDrawable();   // an opaque copy of the shape: a transparent button (QUIET) still shows its ripple
         mask.setColor(Color.BLACK);
         mask.setCornerRadius(shape.getCornerRadius());
-        return new RippleDrawable(ColorStateList.valueOf(0x336B4423), shape, mask);
+        return new RippleDrawable(ColorStateList.valueOf(0x3300BFE8), shape, mask);
     }
 
     public static Typeface face(int weight) { return Typeface.create(Typeface.SANS_SERIF, weight, false); }
@@ -188,7 +188,7 @@ public final class PUi {
             addView(text, fill());
             copy = button(c, "Copy details", Kind.QUIET, v -> {
                 android.content.ClipboardManager cm = c.getSystemService(android.content.ClipboardManager.class);
-                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Peanuts Native details", text.getText()));   // PEANUTS: rebrand
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("NATIVE details", text.getText()));   // PEANUTS: rebrand
                 android.widget.Toast.makeText(c, "Details copied", android.widget.Toast.LENGTH_SHORT).show();
             });
             copy.setPadding(dp(c, 4), 0, dp(c, 4), 0);
@@ -239,7 +239,7 @@ public final class PUi {
         return t;
     }
 
-    /** A game's tile: the first letter of its name on banana yellow, rounded */
+    /** A game's tile: the first letter of its name on cyan, rounded */
     public static TextView tile(Context c, String name, int sizeDp) {
         String n = name == null ? "" : name.trim();
         TextView t = text(c, n.isEmpty() ? "?" : n.substring(0, n.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT), sizeDp * 0.4f, R.color.bn_on_banana, 800);
@@ -326,7 +326,7 @@ public final class PUi {
 
     /**
      * A page's scrolling column, added to a frame: the same gutter and top spacing on every screen, clear of the status bar, the navigation bar and a cutout (edge
-     * to edge, targetSdk 35), at a readable width centered on a wide window, with a cream scrim under the status bar so scrolled cards never run under the clock.
+     * to edge, targetSdk 35), at a readable width centered on a wide window, with a ice-blue scrim under the status bar so scrolled cards never run under the clock.
      * Returns the column to fill.
      */
     public static LinearLayout page(Activity a, FrameLayout frame, int maxWidthDp) {
@@ -367,7 +367,7 @@ public final class PUi {
         return content;
     }
 
-    /** A page's header, the same on every screen: 56 dp high; a leading view (the banana badge, or a back button), the title, and an optional trailing button */
+    /** A page's header, the same on every screen: 56 dp high; a leading view (the NATIVE badge, or a back button), the title, and an optional trailing button */
     public static LinearLayout header(Context c, View leading, CharSequence title, View trailing) { return header(c, leading, title, null, trailing); }
 
     /** The same, with a small line under the title in the accent yellow (Home: the build identifier, Prefs.buildId), or none when null */
@@ -425,7 +425,7 @@ public final class PUi {
 
     /**
      * A button: 48 dp high, 14 dp corners, one line (labels are kept short; the button grows to fit its label, and a half-width one ellipsizes rather than wraps).
-     * PRIMARY banana yellow, TONAL the soft tint, SOFT an outline, DANGER red-orange on its tint, QUIET text only in the accent. Disabled ones fade
+     * PRIMARY cyan, TONAL the soft tint, SOFT an outline, DANGER red-orange on its tint, QUIET text only in the accent. Disabled ones fade
      */
     public static Button button(Context c, CharSequence s, Kind k, View.OnClickListener l) {
         Button b = new Button(c) {
@@ -525,13 +525,13 @@ public final class PUi {
         return r;
     }
 
-    /** The banana with a face in a leaf-green circle (Home's header) */
+    /** The NATIVE Geometric N / Play badge (Home's header) */
     public static ImageView badge(Context c, int sizeDp) {
         ImageView v = new ImageView(c);
-        v.setImageDrawable(new android.graphics.drawable.InsetDrawable(c.getDrawable(R.drawable.ic_banana_happy), -0.16f));   // the banana fills more of the circle
+        v.setImageDrawable(new android.graphics.drawable.InsetDrawable(c.getDrawable(R.drawable.ic_banana_happy), -0.16f));   // the NATIVE mark fills more of the circle
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(0xFF1E5B3A);
+        g.setColor(col(c, R.color.bn_leaf));
         v.setBackground(g);
         v.setScaleType(ImageView.ScaleType.FIT_CENTER);
         v.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));

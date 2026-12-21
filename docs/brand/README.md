@@ -2,7 +2,7 @@
 
 ## Reference direction
 
-The supplied reference image is the source of truth for this identity: a pale ice-blue rounded-square circuit-board badge, a bold interlocking angular **N** in electric cyan and deep navy, a small dark navy Play triangle, and a large navy **Native** wordmark. Preserve this distinctive layered silhouette; do not simplify it into a plain single-stroke N.
+The supplied reference image is the source of truth for this identity: a pale ice-blue rounded-square circuit-board badge, a bold interlocking angular **N** in electric cyan and deep navy, a small dark navy Play triangle, and a large navy **NATIVE** wordmark. Preserve this distinctive layered silhouette; do not simplify it into a plain single-stroke N.
 
 ## Product principles
 
@@ -27,10 +27,10 @@ Android resource palette mapping retains existing resource identifiers to avoid 
 ## Assets
 
 - `native-mark.svg`: square emblem with pale circuit-board background, layered angular N and Play triangle.
-- `native-wordmark.svg`: horizontal emblem + Native wordmark lockup.
+- `native-wordmark.svg`: horizontal emblem + NATIVE wordmark lockup.
 - `native-intro.svg`: self-contained smooth reveal with a soft 2-second reveal, a slow eased cyan-white light sweep, barely perceptible breathing, and subtle circuit-trace motion.
 - Android launcher foreground and monochrome resources now use the NATIVE Geometric N / Play mark.
-- `native_splash_animated.xml`, `native_splash_vector.xml`, and `native_emblem_reveal.xml`: native Android animated-vector resource set for a short emblem reveal. The launcher activity is not yet wired to use this as its system splash animation; that requires a separate startup-theme integration and device validation.
+- `native_splash_animated.xml`, `native_splash_vector.xml`, and `native_emblem_reveal.xml`: native Android animated-vector resource set for a short emblem reveal. The launcher activity uses `Theme.Banana`, whose Android 12+ splash attributes point to the animated-vector emblem and its 720 ms reveal. The theme/resource wiring is present; on-device playback and release APK behavior still require validation.
 
 ## Alternate N/V monogram candidate
 
@@ -43,10 +43,10 @@ This candidate intentionally uses the V shape in place of a separate Play triang
 
 ## Motion direction
 
-Keep the emblem fully assembled and recognizable throughout. Use a soft 2-second opacity reveal, then a slow eased light sweep across the N, near-imperceptible scale breathing, and subtle circuit-trace motion. Keep the emblem assembled throughout. Avoid abrupt part-by-part slides, noticeable bouncing, sharp flashes, and excessive glow. The SVG intro settles in about 2 seconds and includes a prefers-reduced-motion rule; Android integration should also honor the system animator/reduced-motion settings and use the static mark when motion is disabled.
+Keep the emblem fully assembled and recognizable throughout. Use a soft 2-second opacity reveal, then a slow eased light sweep across the N, near-imperceptible scale breathing, and subtle circuit-trace motion. Keep the emblem assembled throughout. Avoid abrupt part-by-part slides, noticeable bouncing, sharp flashes, and excessive glow. The SVG intro settles in about 2 seconds and includes a prefers-reduced-motion rule. Android uses a short animated-vector splash reveal; shared background motion continues to respect system animator settings and the app reduced-motion preference.
 
 ## Usage
 
 Use the square mark for launcher/icon contexts and the horizontal lockup where a wordmark is appropriate. Keep the N and Play mark recognizable at small sizes. Do not substitute a different monogram, add unrelated symbols, or change the reference palette.
 
-These are vector brand assets. This PR does not yet wire them into Android launcher icons, splash screens, or APK resources; that integration should be a separately validated change.
+These are vector brand assets. The NATIVE Geometric N / Play mark is wired into Android launcher foreground and monochrome resources, the app splash vector, and the NATIVE APK resource overlay. The overlay must remain in sync with the main resource set; device-level rendering and release APK validation are tracked separately.

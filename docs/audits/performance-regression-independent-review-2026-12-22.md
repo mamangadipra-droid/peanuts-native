@@ -1,9 +1,10 @@
 # PR #41 independent audit correction — scope, refs and metrics
 
 **Audit date:** 2026-12-22  
-**Correction target head:** `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`  
-**PR state:** Open / Draft (must remain Draft)  
-**Pre-correction PR snapshot at target head:** 5 commits, 4 changed files, +232 / -0 lines. These counts describe PR #41 itself, not the APK or its build.
+**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`  
+**PR state:** Open / Draft / not merged  
+**Current PR snapshot:** 9 commits, 4 changed files, +248 / -0 lines.  
+**Earlier audit snapshot at `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`:** 5 commits, 4 changed files, +232 / -0 lines. The earlier numbers are historical, not current.
 
 ## P1 — corrected comparison endpoints
 
@@ -34,11 +35,11 @@ The forward nested path remains a credible latency/jitter candidate: `g_ft_mu ->
 
 ## Evidence and metric scope
 
-| Metric | Verified value at target head |
+| Metric | Current verified value |
 |---|---:|
-| PR #41 commits | 5 |
+| PR #41 commits | 9 |
 | PR #41 changed files | 4 |
-| PR #41 additions / deletions | +232 / -0 |
+| PR #41 additions / deletions | +248 / -0 |
 | P5S shader build count | 23,092 |
 | P5S build duration | 480 s (8 min) |
 | CI artifact APK SHA-256 | `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031` |
@@ -60,6 +61,10 @@ The initial instrumentation contract is **one aggregate record per rendered fram
 Counters reset at frame boundary after the aggregate is emitted; use monotonic timing and bounded, low-overhead aggregation. Define behavior for frames with zero calls as zero count/total/max. This contract measures path frequency and duration plus fallback/heap-growth incidence. It does **not** directly measure mutex wait time and cannot alone prove FPS causality. Add lock wait/hold timing only if these aggregates justify it.
 
 **No production code changed.** This is a documentation contract only; implementation requires separate authorization.
+
+## Tree/path verification
+
+At current head `01d3e819c47c426dbaa0748adaa7ee6028af7da6`, the recursive Git tree confirms that `docs/audits/performance-regression-v0.1.1-vs-0.2.2.1-dev.md` exists at that exact path. It is not missing and has no alternate path. Git Trees and Git Blob retrieval succeeded; the earlier 404 is specific to the Contents API read route.
 
 ## Repository guardrails
 

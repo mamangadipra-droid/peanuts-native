@@ -3479,10 +3479,11 @@ void mtl_pkg_stats(uint64_t *uploads, uint64_t *reuploads) { if (uploads) *uploa
 // redo_add_locked refused it from then on: no CPU write reached it again. An entry is no reference: unref_locked takes an image out (redo_forget_locked) before it is freed,
 // on every path (release, eviction, a finalized pool), and cpu_dirty says whether an image is in the queue at all
 static vka_img **g_redo; static int g_nredo, g_redocap;
+static _Atomic uint64_t g_ft_fallback_count_frame, g_ft_redo_growth_frame;
 static void redo_add_locked(vka_img *im) {   // (g_tmu held) its guest storage holds a write the next prepare must read again
     if (im && im->par) im = im->par;   // (a level child's storage is its parent's: the parent is uploaded)
     if (!im || im->gpu_owned || im->cpu_dirty) return;
-    if (g_nredo == g_redocap) { int ncap = g_redocap ? g_redocap * 2 : 64; vka_img **nq = realloc(g_redo, (size_t)ncap * sizeof *nq); if (!nq) return; g_redo = nq; g_redocap = ncap; }   // PEANUTS(upstream-candidate)
+    if (g_nredo == g_redocap) { int ncap = g_redocap ? g_redocap * 2 : 64; vka_img **nq = realloc(g_redo, (size_t)ncap * sizeof *nq); if (!nq) return; g_redo = nq; g_redocap = ncap; atomic_fetch_add_explicit(&g_ft_redo_growth_frame, 1, memory_order_relaxed); }   // PEANUTS(upstream-candidate)
     im->cpu_dirty = 1;
     g_redo[g_nredo++] = im;   // PEANUTS(upstream-candidate)
 }
@@ -3630,11 +3631,16 @@ static uint32_t rw_coalesce_limit(const vka_img *im) {
     return (uint32_t)lim;
 }
 static void rw_fallback_whole_locked(vka_img *im) {
+    atomic_fetch_add_explicit(&g_ft_fallback_count_frame, 1, memory_order_relaxed);
     // Schedule whole-image upload from guest storage and drop any queued region writes for dst/im so vka_tex_prepare's drain (after g_redo) cannot overwrite it with older bytes.
     vka_img *dst = im->par ? im->par : im;
     redo_add_locked(dst);
     rw_cancel_locked(dst, 1);
     if (im != dst) rw_cancel_locked(im, 1);
+}
+void vka_tex_ft_frame_take(uint64_t *fallback_count, uint64_t *redo_growth) {
+    if (fallback_count) *fallback_count = atomic_exchange_explicit(&g_ft_fallback_count_frame, 0, memory_order_relaxed);
+    if (redo_growth) *redo_growth = atomic_exchange_explicit(&g_ft_redo_growth_frame, 0, memory_order_relaxed);
 }
 // PEANUTS begin: the overlap check of a prepare's region copies without the scan of every earlier copy. Metroid Dread redraws its map after Game Over → Continue with one
 // WriteTexels per texel (main+0x160e80), tens of thousands of disjoint 1×1 copies in one prepare; checking each against all before it (O(n²), never an early exit, g_tmu

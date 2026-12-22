@@ -848,6 +848,9 @@ __attribute__((weak)) void mtl_tex_flushed(const tex_t *t) { mtl_tex_cpu_written
 static int tfu_key(void) { return DM_GAME_TEX_FLUSH_UPLOAD && nvn_tex_follow() < 2; }
 static int ft_on(void) { return tfu_key() || nvn_tex_follow(); }
 static _Atomic uint64_t g_ft_marks;   // flushes that marked a registered texture (either path): nvn_ft_stats
+// Per-present telemetry. Writers may be game/job threads; dump_frame atomically snapshots and resets.
+static _Atomic uint64_t g_ft_flush_count_frame, g_ft_flush_total_ns_frame, g_ft_flush_max_ns_frame;
+static _Atomic uint64_t g_ft_candidates_frame, g_ft_textures_marked_frame;
 typedef struct { const uint8_t *mem; uint64_t size; tex_t t; uint64_t stamp; const void *span; } flush_tex;   // stamp: dirty-page generation at registration (tex_dirty_upload); span: its tracked range (nvn_dirty_span), so a check needs no search over every pool
 static flush_tex *g_ft; static size_t g_nft, g_cft; static pthread_mutex_t g_ft_mu = PTHREAD_MUTEX_INITIALIZER;
 // g_ft's positions by address (vka_spanix.h: 64 KiB cells, textures over 16 MiB in the wide list), kept in step with it under g_ft_mu, so a flush tests the textures near
@@ -935,17 +938,27 @@ void nvn_ft_poll(void) {
 }
 static void ft_flush(const uint8_t *a, uint64_t n) {
     if (!a || !n || !ft_on()) return;
+    const uint64_t t0 = plat_clock_ns(CLOCK_MONOTONIC);
+    atomic_fetch_add_explicit(&g_ft_flush_count_frame, 1, memory_order_relaxed);
     int key = tfu_key();
     pthread_mutex_lock(&g_ft_mu);
     // the candidates from the highest position down, so the entry ft_remove moves into a position is one already looked at
     vksx_query(&g_ftix, (uint64_t)(uintptr_t)a, (uint64_t)(uintptr_t)a + n, (uint32_t)g_nft, g_ftbits);
-    for (int i = vksx_prev(g_ftbits, (int)g_nft - 1); i >= 0; i = vksx_prev(g_ftbits, i - 1))
+    for (int i = vksx_prev(g_ftbits, (int)g_nft - 1); i >= 0; i = vksx_prev(g_ftbits, i - 1)) {
+        atomic_fetch_add_explicit(&g_ft_candidates_frame, 1, memory_order_relaxed);
         if (g_ft[i].mem < a + n && a < g_ft[i].mem + g_ft[i].size) {
             if (key) mtl_tex_cpu_written(&g_ft[i].t); else mtl_tex_flushed(&g_ft[i].t);
             atomic_fetch_add_explicit(&g_ft_marks, 1, memory_order_relaxed);
+            atomic_fetch_add_explicit(&g_ft_textures_marked_frame, 1, memory_order_relaxed);
             ft_remove((size_t)i);
         }
+    }
     pthread_mutex_unlock(&g_ft_mu);
+    const uint64_t elapsed = plat_clock_ns(CLOCK_MONOTONIC) - t0;
+    atomic_fetch_add_explicit(&g_ft_flush_total_ns_frame, elapsed, memory_order_relaxed);
+    uint64_t prev = atomic_load_explicit(&g_ft_flush_max_ns_frame, memory_order_relaxed);
+    while (elapsed > prev && !atomic_compare_exchange_weak_explicit(&g_ft_flush_max_ns_frame, &prev, elapsed,
+            memory_order_relaxed, memory_order_relaxed)) {}
 }
 void nvn_ft_stats(uint64_t *registered, uint64_t *marks) {   // textures registered now, and flushes that marked one so far
     pthread_mutex_lock(&g_ft_mu); *registered = g_nft; pthread_mutex_unlock(&g_ft_mu);
@@ -2264,6 +2277,9 @@ NVN(nvnQueueAcquireTexture, NVNqueueAcquireTextureResult, NVNqueue *q, NVNwindow
 }
 
 // Frame boundary: on each present, print / write to disk the call count of each NVN function for this frame
+#if defined(__ANDROID__)
+extern void vka_tex_ft_frame_take(uint64_t *fallback_count, uint64_t *redo_growth);
+#endif
 static uint64_t g_prev[NVN_NFUNC];
 static FILE *g_tsv;
 static void dump_frame(void) {
@@ -2277,6 +2293,26 @@ static void dump_frame(void) {
     }
     uint64_t total = 0; unsigned nfn = 0;
     char line[8192]; size_t o = 0; line[0] = 0;
+    // Atomic exchange establishes the frame boundary for concurrent flush/fallback workers.
+    const uint64_t ft_flush_count = atomic_exchange_explicit(&g_ft_flush_count_frame, 0, memory_order_relaxed);
+    const uint64_t ft_flush_total_ns = atomic_exchange_explicit(&g_ft_flush_total_ns_frame, 0, memory_order_relaxed);
+    const uint64_t ft_flush_max_ns = atomic_exchange_explicit(&g_ft_flush_max_ns_frame, 0, memory_order_relaxed);
+    const uint64_t ft_candidates = atomic_exchange_explicit(&g_ft_candidates_frame, 0, memory_order_relaxed);
+    const uint64_t ft_textures_marked = atomic_exchange_explicit(&g_ft_textures_marked_frame, 0, memory_order_relaxed);
+    uint64_t ft_fallback_count = 0, ft_redo_growth = 0;
+#if defined(__ANDROID__)
+    vka_tex_ft_frame_take(&ft_fallback_count, &ft_redo_growth);
+#endif
+    if (g_tsv) {
+        fprintf(g_tsv, "%llu\tft_flush_count_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_flush_count);
+        fprintf(g_tsv, "%llu\tft_flush_total_ns_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_flush_total_ns);
+        fprintf(g_tsv, "%llu\tft_flush_max_ns_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_flush_max_ns);
+        fprintf(g_tsv, "%llu\tft_candidates_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_candidates);
+        fprintf(g_tsv, "%llu\tft_textures_marked_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_textures_marked);
+        fprintf(g_tsv, "%llu\tft_fallback_count_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_fallback_count);
+        fprintf(g_tsv, "%llu\tft_redo_growth_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_redo_growth);
+        fflush(g_tsv);
+    }
     if (!nvn_counting()) { if (!g_frame) LOG("[nvn] call counts off (DM_NVN_TSV_CALLS=1 turns them on)"); g_frame++; cs_dump(); goto counts_done; }
     for (unsigned i = 0; i < NVN_NFUNC; i++) {
         uint64_t c = atomic_load(&nvn_slot[i].cnt), d = c - g_prev[i];

@@ -1,7 +1,6 @@
 # PR #41 — P0 reverse-lock audit completion
 
 **Reviewed source snapshot:** fork `main`, commit `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e`.  
-**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`.  
 **Method:** static call-site and lock-order review; no runtime instrumentation or production-code change.
 
 ## Lock owner and API boundary
@@ -50,4 +49,4 @@ In this audit, #536 denotes the CI artifact/work item, identified by APK SHA-256
 
 ## PR metadata and guardrails
 
-Current PR #41 head: `01d3e819c47c426dbaa0748adaa7ee6028af7da6`; 9 commits, 4 changed files, +248 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.
+Final reconciled PR #41 snapshot: 16 commits, 4 changed files, +247 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.

@@ -1,9 +1,8 @@
 # Performance Regression Audit — v0.1.11 vs v0.2.2.1-dev (#536 CI artifact)
 
 **Audit branch:** `audit/perf-v0.1.1-vs-0.2.2.1-dev`  
-**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`  
 **PR status:** Open / Draft / not merged  
-**PR metadata at current head:** 9 commits, 4 changed files, +248 / -0 lines. These are PR-level totals, not build or artifact metrics.  
+**Final reconciled PR metadata:** 16 commits, 4 changed files, +247 / -0 lines. These are PR-level totals, not build or artifact metrics.  
 **Audit base:** `main` at `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e` (merge base after PR #39).
 
 ## File-path verification
@@ -73,7 +72,7 @@ Use monotonic timing, reset counters at frame boundary after emitting the aggreg
 
 ## Current PR metadata and guardrails
 
-- Current PR #41: **9 commits, 4 changed files, +248 / -0 lines**.
+- Final reconciled PR #41: **16 commits, 4 changed files, +247 / -0 lines**.
 - PR #41 remains Open / Draft and must not be merged without runtime evidence and separate user direction.
 - `main` (including PR #39 merge base), PR #20 and PR #27 remain READ-ONLY.
 - No production-code edits, build or merge are authorized by this audit correction.

@@ -39,4 +39,4 @@ See the complete per-frame aggregation contract in `performance-regression-indep
 
 ## PR metadata and guardrails
 
-Current PR #41 head: `01d3e819c47c426dbaa0748adaa7ee6028af7da6`; 9 commits, 4 changed files, +248 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.
+Final reconciled PR #41 snapshot: 16 commits, 4 changed files, +247 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.

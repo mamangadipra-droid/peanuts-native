@@ -1,9 +1,9 @@
 # PR #41 independent audit correction — scope, refs and metrics
 
 **Audit date:** 2026-12-22  
-**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`  
+**Final metadata reconciliation:** current PR snapshot below is the post-reconciliation state.  
 **PR state:** Open / Draft / not merged  
-**Current PR snapshot:** 9 commits, 4 changed files, +248 / -0 lines.  
+**Current PR snapshot:** 16 commits, 4 changed files, +247 / -0 lines.  
 **Earlier audit snapshot at `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`:** 5 commits, 4 changed files, +232 / -0 lines. The earlier numbers are historical, not current.
 
 ## P1 — corrected comparison endpoints
@@ -37,9 +37,9 @@ The forward nested path remains a credible latency/jitter candidate: `g_ft_mu ->
 
 | Metric | Current verified value |
 |---|---:|
-| PR #41 commits | 9 |
+| PR #41 commits | 16 |
 | PR #41 changed files | 4 |
-| PR #41 additions / deletions | +248 / -0 |
+| PR #41 additions / deletions | +247 / -0 |
 | P5S shader build count | 23,092 |
 | P5S build duration | 480 s (8 min) |
 | CI artifact APK SHA-256 | `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031` |

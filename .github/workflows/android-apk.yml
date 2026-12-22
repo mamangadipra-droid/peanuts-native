@@ -132,7 +132,7 @@ jobs:
             exit 1
           fi
           echo "Prepared $SEED_COUNT private prewarm seed files from $DEST"
-          printf 'PN_PREWARM_SEEDS=%s\\n' "$DEST" >> "$GITHUB_ENV"
+          printf 'PN_PREWARM_SEEDS=%s\n' "$DEST" >> "$GITHUB_ENV"
 
       - name: Build universal APK
         working-directory: android/app

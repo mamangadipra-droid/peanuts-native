@@ -148,7 +148,7 @@ jobs:
                   line = line.strip()
                   if not line or line.startswith("#"):
                       continue
-                  fields = line.split("\\t")
+                  fields = line.split("\t")
                   if len(fields) != 2 or len(fields[0]) != 16 or len(fields[1]) != 64:
                       raise SystemExit(f"{manifest}:{number}: malformed seed manifest row")
                   if fields[0] in expected:

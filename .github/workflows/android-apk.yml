@@ -120,7 +120,7 @@ jobs:
 
           sudo apt-get update
           sudo apt-get install -y age unzip
-          printf '%s\\n' "$PREWARM_SEEDS_AGE_IDENTITY" > "$IDENTITY"
+          printf '%s\n' "$PREWARM_SEEDS_AGE_IDENTITY" > "$IDENTITY"
           chmod 600 "$IDENTITY"
           age --decrypt --identity "$IDENTITY" --output "$ARCHIVE" peanuts/prewarm-seeds.zip.age
           mkdir -p "$DEST"
@@ -154,7 +154,7 @@ jobs:
             exit 1
           fi
           echo "Prepared $SEED_COUNT private prewarm seed files from $SEED_DIR"
-          printf 'PN_PREWARM_SEEDS=%s\\n' "$SEED_DIR" >> "$GITHUB_ENV"
+          printf 'PN_PREWARM_SEEDS=%s\n' "$SEED_DIR" >> "$GITHUB_ENV"
 
       - name: Build universal APK
         working-directory: android/app

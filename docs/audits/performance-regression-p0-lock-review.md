@@ -34,3 +34,8 @@
 ## Next static check
 
 Complete an exhaustive source call graph for every `g_tmu` critical section that may reach `nvn_ft_*`, every `g_ft_mu` caller and all indirect helper calls. Then compare the same paths at the exact pinned v0.1.1 and v0.2.2.1-dev (#536) SHAs.
+
+
+## Superseding completion note (2026-12-22)
+
+The bounded reverse-order call-site review is now recorded in `performance-regression-p0-reverse-lock-audit.md`. The earlier “Next static check” above is superseded: direct Android bridge call sites were enumerated, and no direct `g_tmu -> nvn_ft_*` acquisition was found in the reviewed Android texture implementation. Global absence remains `UNCONFIRMED` because arbitrary indirect callbacks and uninspected external-library paths are not formally proven absent. Runtime contention remains `UNCONFIRMED`.

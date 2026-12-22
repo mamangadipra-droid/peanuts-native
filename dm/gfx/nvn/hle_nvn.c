@@ -2291,18 +2291,19 @@ static void dump_frame(void) {
     }
     uint64_t total = 0; unsigned nfn = 0;
     char line[8192]; size_t o = 0; line[0] = 0;
-    // Atomic exchange establishes the frame boundary for concurrent flush/fallback workers.
+    // Lock in the same g_ft_mu -> g_tmu order as ft_flush -> mtl_tex_cpu_written.
+    // Holding both makes all seven counters share one exact present boundary.
+    uint64_t ft_fallback_count = 0, ft_redo_growth = 0;
     pthread_mutex_lock(&g_ft_mu);
+#if defined(__ANDROID__)
+    vka_tex_ft_frame_take(&ft_fallback_count, &ft_redo_growth);
+#endif
     const uint64_t ft_flush_count = g_ft_flush_count_frame; g_ft_flush_count_frame = 0;
     const uint64_t ft_flush_total_ns = g_ft_flush_total_ns_frame; g_ft_flush_total_ns_frame = 0;
     const uint64_t ft_flush_max_ns = g_ft_flush_max_ns_frame; g_ft_flush_max_ns_frame = 0;
     const uint64_t ft_candidates = g_ft_candidates_frame; g_ft_candidates_frame = 0;
     const uint64_t ft_textures_marked = g_ft_textures_marked_frame; g_ft_textures_marked_frame = 0;
     pthread_mutex_unlock(&g_ft_mu);
-    uint64_t ft_fallback_count = 0, ft_redo_growth = 0;
-#if defined(__ANDROID__)
-    vka_tex_ft_frame_take(&ft_fallback_count, &ft_redo_growth);
-#endif
     if (g_tsv) {
         fprintf(g_tsv, "%llu\tft_flush_count_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_flush_count);
         fprintf(g_tsv, "%llu\tft_flush_total_ns_frame\t%llu\n", (unsigned long long)g_frame, (unsigned long long)ft_flush_total_ns);

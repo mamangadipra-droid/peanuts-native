@@ -3480,6 +3480,7 @@ void mtl_pkg_stats(uint64_t *uploads, uint64_t *reuploads) { if (uploads) *uploa
 // on every path (release, eviction, a finalized pool), and cpu_dirty says whether an image is in the queue at all
 static vka_img **g_redo; static int g_nredo, g_redocap;
 static uint64_t g_ft_fallback_count_frame, g_ft_redo_growth_frame;   // protected by g_tmu
+void vka_tex_ft_frame_take(uint64_t *fallback_count, uint64_t *redo_growth);
 static void redo_add_locked(vka_img *im) {   // (g_tmu held) its guest storage holds a write the next prepare must read again
     if (im && im->par) im = im->par;   // (a level child's storage is its parent's: the parent is uploaded)
     if (!im || im->gpu_owned || im->cpu_dirty) return;

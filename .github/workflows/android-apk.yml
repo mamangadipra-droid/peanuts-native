@@ -126,35 +126,13 @@ jobs:
           mkdir -p "$DEST"
           unzip -q "$ARCHIVE" -d "$DEST"
 
-          SEED_DIR="$(python3 - "$DEST" <<'PY'
-          import os
-          import sys
-
-          root = sys.argv[1]
-          candidates = []
-          for current, _dirs, files in os.walk(root):
-              count = sum(name.endswith(".seed") for name in files)
-              if count:
-                  candidates.append((count, current))
-          if not candidates:
-              raise SystemExit("No directory containing *.seed files was found in the decrypted archive")
-          count, directory = max(candidates, key=lambda item: (item[0], item[1]))
-          if count < 26:
-              raise SystemExit(f"Private prewarm archive contains only {count} *.seed files in its best directory; at least 26 are required")
-          print(directory)
-          PY
-          )"
-          if [ -z "$SEED_DIR" ] || [ ! -d "$SEED_DIR" ]; then
-            echo "::error::Could not resolve the directory containing private prewarm seeds"
+          SEED_COUNT="$(find "$DEST" -maxdepth 1 -type f -name '*.seed' | wc -l)"
+          if [ "$SEED_COUNT" -ne 26 ]; then
+            echo "::error::Expected exactly 26 root-level prewarm seed files, found $SEED_COUNT"
             exit 1
           fi
-          SEED_COUNT="$(find "$SEED_DIR" -maxdepth 1 -type f -name '*.seed' | wc -l)"
-          if [ "$SEED_COUNT" -lt 26 ]; then
-            echo "::error::Resolved prewarm seed directory contains only $SEED_COUNT *.seed files; at least 26 are required"
-            exit 1
-          fi
-          echo "Prepared $SEED_COUNT private prewarm seed files from $SEED_DIR"
-          printf 'PN_PREWARM_SEEDS=%s\n' "$SEED_DIR" >> "$GITHUB_ENV"
+          echo "Prepared $SEED_COUNT private prewarm seed files from $DEST"
+          printf 'PN_PREWARM_SEEDS=%s\\n' "$DEST" >> "$GITHUB_ENV"
 
       - name: Build universal APK
         working-directory: android/app

@@ -1,7 +1,7 @@
 # PR #41 — P0 reverse-lock audit completion
 
 **Reviewed source snapshot:** fork `main`, commit `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e`.  
-**Correction target head:** `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`.  
+**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`.  
 **Method:** static call-site and lock-order review; no runtime instrumentation or production-code change.
 
 ## Lock owner and API boundary
@@ -23,7 +23,7 @@
 ## Result and confidence boundary
 
 - **`CONFIRMED_IN_CODE`:** Android forward nested order `g_ft_mu -> g_tmu` remains present in `ft_flush()`.
-- **`CONFIRMED_IN_CODE`:** the forward path can reach `rw_fallback_whole_locked() -> redo_add_locked()`; a full redo queue can cause `realloc(g_redo, ...)` under both locks. `rw_cancel_locked()` can free pending region-write buffers and unreference images under `g_tmu`.
+- **`CONFIRMED_IN_CODE`:** the forward path can reach `rw_fallback_whole_locked() -> redo_add_locked()`; a full redo queue can cause `realloc(g_redo)` under both locks. `rw_cancel_locked()` can free pending region-write buffers and unreference images under `g_tmu`.
 - **`RULED_OUT` within the reviewed direct Android call-site scope only:** no direct `g_tmu -> nvn_ft_*` reverse acquisition was found.
 - **`UNCONFIRMED` globally:** indirect callbacks, unreviewed cross-translation-unit call paths, platform-specific compilation paths and external-library callbacks are not proven absent.
 - **`UNCONFIRMED` at runtime:** contention, lock wait/hold duration, frequency, latency/jitter and FPS/frame-time impact have not been measured.
@@ -50,4 +50,4 @@ In this audit, #536 denotes the CI artifact/work item, identified by APK SHA-256
 
 ## PR metadata and guardrails
 
-At target head `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`, PR #41 had 5 commits, 4 changed files, +232 / -0 lines. PR #41 remains Open / Draft and must not be merged without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.
+Current PR #41 head: `01d3e819c47c426dbaa0748adaa7ee6028af7da6`; 9 commits, 4 changed files, +248 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.

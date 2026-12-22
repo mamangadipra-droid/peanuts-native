@@ -1,65 +1,68 @@
 # PR #41 independent audit correction — scope, refs and metrics
 
 **Audit date:** 2026-12-22  
-**PR state at review:** Draft / Open  
-**PR head before this addendum:** `7f56e09ef72e177c585c08060c7d4e9e83fdec50`  
-**PR base:** `main` at `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e`
+**Correction target head:** `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`  
+**PR state:** Open / Draft (must remain Draft)  
+**Pre-correction PR snapshot at target head:** 5 commits, 4 changed files, +232 / -0 lines. These counts describe PR #41 itself, not the APK or its build.
 
 ## P1 — corrected comparison endpoints
 
-The intended baseline is **v0.1.11**, not v0.1.1, per the user's confirmation and Obett's comparison.
+The intended baseline is **v0.1.11**, not v0.1.1.
 
-- The public upstream release page identifies the release tag as `v0.1.11-1`, commit prefix `663e598` (full upstream SHA previously resolved as `663e598b3c9381410eae6ba66be1afe7dbf587ce`).
-- The public upstream release page identifies `v0.2.2.1-1`, commit prefix `b208b0c` (full upstream SHA previously resolved as `b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2`). This is a release tag, **not** proof of the requested `v0.2.2.1-dev` endpoint.
-- These upstream refs are not proven to exist as refs/commits in the fork's local Git object graph. The exact `v0.2.2.1-dev` ref/SHA is also not established.
+- Upstream release metadata identifies `v0.1.11-1` at `663e598b3c9381410eae6ba66be1afe7dbf587ce`.
+- Upstream release metadata identifies `v0.2.2.1-1` at `b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2`; this is not the requested `v0.2.2.1-dev` endpoint.
+- These upstream refs are not proven to exist as fork-local refs/commits. The exact fork-local `v0.2.2.1-dev` SHA is not established.
 
-**P1 status: `BLOCKED / UNCONFIRMED_REF`.** Do not force a commit diff, substitute `v0.2.2.1-1` for `v0.2.2.1-dev`, or treat upstream release metadata as a fork source snapshot. Limit P1 to verifiable release/build metadata and manifests until both exact source endpoints are available. No path-filtered historical source diff is claimed.
+**P1: `BLOCKED / UNCONFIRMED_REF`.** Do not force a diff or substitute the upstream release tag for the requested dev endpoint. No historical source diff is claimed.
 
-## #536 identity correction
+## #536 identity — keep artifact and issue distinct
 
-In this audit, **#536 means the CI artifact/work item**, identified by APK SHA-256:
+For this audit, **#536 means the CI artifact/work item**, identified by APK SHA-256:
 
 `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031`
 
-It does **not** refer to upstream issue `igawa6/peanuts-native#536` (“Save state”). The earlier PR comment that conflated these identifiers is superseded by this correction; remove that upstream-issue association from future audit notes.
+This is distinct from upstream issue `igawa6/peanuts-native#536`, titled “Save state”. Never use the issue as the artifact identifier or conflate their evidence.
 
-## P0 — reverse-order lock-path check (static, bounded)
+## P0 — bounded reverse-lock result and remaining risk
 
-The nested forward order remains **`CONFIRMED_IN_CODE`**: `ft_flush()` holds `g_ft_mu` while calling Android texture hooks that acquire `g_tmu`.
+- **`CONFIRMED_IN_CODE`:** Android `ft_flush()` holds `g_ft_mu` while calling texture hooks that acquire `g_tmu`.
+- **`RULED_OUT`, bounded only to the reviewed direct Android bridge call sites:** no direct `g_tmu -> nvn_ft_*` reverse acquisition was found in the inspected Android texture implementation.
+- **`UNCONFIRMED`:** indirect callbacks, cross-translation-unit callback paths not directly enumerated, platform-specific paths, and global absence of reverse acquisition.
+- **`UNCONFIRMED`:** runtime contention, lock wait/hold duration, latency/jitter magnitude, and FPS/frame-time impact.
 
-Additional inspection of the Android `dm/gfx/vk_android/vka_tex.c` call sites found:
+The forward nested path remains a credible latency/jitter candidate: `g_ft_mu -> g_tmu` can reach `rw_fallback_whole_locked() -> redo_add_locked()`; redo-queue growth can execute `realloc(g_redo)` while both locks are held, and `rw_cancel_locked()` can free pending region-write buffers and unreference images while `g_tmu` is held. These code paths are confirmed; their runtime cost is not. They remain candidates until measurement disproves material impact.
 
-- `vka_tex_mirror_mip()` calls `nvn_ft_tracked()` **before** acquiring `g_tmu`; its comment explicitly says to take the flush-registry lock before, not under, the image-table lock.
-- `vka_tex_follow_line()` calls `nvn_ft_stats()` before acquiring `g_tmu`.
-- `nvn_ft_poll()` releases `g_ft_mu` before it calls `mtl_tex_gpu_owned()` / `mtl_tex_cpu_written()`.
+## Evidence and metric scope
 
-**Bounded result: `RULED_OUT` for these inspected reverse-order candidates.** No direct `g_tmu -> nvn_ft_*` call was found in the inspected Android texture translation unit while `g_tmu` is held. This is not a whole-program proof: indirect calls and every cross-translation-unit callback reachable from all `g_tmu` critical sections still need review. Therefore global reverse-order status remains **`UNCONFIRMED`**, not “absent”.
-
-The forward nested path can still reach `rw_fallback_whole_locked() -> redo_add_locked()`; queue growth can call `realloc(g_redo, ...)` under both locks. `rw_cancel_locked()` can free pending write buffers under `g_tmu`. These are **`CONFIRMED_IN_CODE`**. Runtime contention and frame-time impact remain **`UNCONFIRMED`**.
-
-## PR/build metadata synchronization
-
-At this audit snapshot, GitHub reports:
-
-| Metric | Verified value |
+| Metric | Verified value at target head |
 |---|---:|
-| PR commits | 2 |
-| Changed files | 2 |
-| Additions | 121 |
-| Deletions | 0 |
+| PR #41 commits | 5 |
+| PR #41 changed files | 4 |
+| PR #41 additions / deletions | +232 / -0 |
 | P5S shader build count | 23,092 |
 | P5S build duration | 480 s (8 min) |
-| #536 APK SHA-256 | `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031` |
+| CI artifact APK SHA-256 | `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031` |
 
-The PR commit/file counts describe the **audit PR**, not the APK build. The shader count and 480-second duration describe the **P5S build**, not the total CI workflow duration. Keep these metric scopes separate. No benchmark FPS series, lock wait-time, or cache-hit metrics are available in this artifact snapshot.
+The 480 seconds is the P5S shader build duration, not total CI workflow duration. P5S smoke test reached gameplay at approximately 30 FPS with no crash/freeze reported; this is not a controlled frame-time benchmark. No FPS series, lock-wait measurements, cache-hit metrics, or `DM_NVN_TSV` telemetry were generated.
 
-## Telemetry decision — do not edit production code yet
+## Telemetry contract — specification only, no production-code change
 
-The single most relevant first telemetry is **per-frame `ft_flush` duration and invocation count**, with a small set of counters for:
-1. number of candidate registrations examined and number marked;
-2. number of `rw_fallback_whole_locked()` invocations;
-3. number of redo-queue growth events / `realloc(g_redo)` calls.
+The initial instrumentation contract is **one aggregate record per rendered frame**, with no per-call logging:
 
-Why this first: it directly measures the hot path already confirmed to hold `g_ft_mu` across entry into `g_tmu`, and reveals whether fallback/heap growth is frequent. Keep timing low-overhead (aggregate counters or sampled duration; avoid per-call logging). It does **not** by itself measure lock wait time or prove causality for FPS. Add lock wait/hold timing only if the first capture shows this path is frequent or long.
+- `ft_flush_count_frame`: number of `ft_flush()` invocations during the frame.
+- `ft_flush_total_ns_frame`: sum of measured `ft_flush()` wall-clock durations during the frame.
+- `ft_flush_max_ns_frame`: maximum single `ft_flush()` duration during the frame.
+- `ft_candidates_frame`: total candidate registrations examined.
+- `ft_textures_marked_frame`: total textures marked/processed by the flush pass.
+- `ft_fallback_count_frame`: total `rw_fallback_whole_locked()` invocations attributable to this path.
+- `ft_redo_growth_frame`: number of redo-queue growth events / `realloc(g_redo)` attempts attributable to this path.
 
-**No production code changed.** Telemetry design only; implement only after the static review and a separate explicit go-ahead.
+Counters reset at frame boundary after the aggregate is emitted; use monotonic timing and bounded, low-overhead aggregation. Define behavior for frames with zero calls as zero count/total/max. This contract measures path frequency and duration plus fallback/heap-growth incidence. It does **not** directly measure mutex wait time and cannot alone prove FPS causality. Add lock wait/hold timing only if these aggregates justify it.
+
+**No production code changed.** This is a documentation contract only; implementation requires separate authorization.
+
+## Repository guardrails
+
+- `main` (including the PR #39 merge base), PR #20 and PR #27 remain READ-ONLY.
+- PR #41 remains Open / Draft and must not be merged without runtime evidence and separate user direction.
+- No production-code edits, builds, or merges are authorized by this correction.

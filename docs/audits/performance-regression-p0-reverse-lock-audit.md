@@ -49,4 +49,4 @@ In this audit, #536 denotes the CI artifact/work item, identified by APK SHA-256
 
 ## PR metadata and guardrails
 
-Final reconciled PR #41 snapshot: 16 commits, 4 changed files, +247 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.
+Final reconciled PR #41 snapshot: 17 commits, 4 changed files, +247 / -0 lines. PR #41 remains Open / Draft / not merged; do not merge without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.

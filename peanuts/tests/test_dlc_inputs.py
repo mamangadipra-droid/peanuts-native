@@ -15,6 +15,10 @@ import java.io.File;
 
 public final class DlcInputsTest {
     public static void main(String[] args) {
+        if (args.length == 2 && "--scan".equals(args[0])) {
+            for (File f : BuildRequest.findDlcFiles(new File(args[1]))) System.out.println(f.getName());
+            return;
+        }
         BuildRequest r = new BuildRequest();
         for (String arg : args) r.dlcs.add(new File(arg));
         System.out.println(r.dlcInputError());
@@ -54,8 +58,29 @@ class Logic(unittest.TestCase):
 
     def file(self, name):
         p = self.root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
         p.touch()
         return p
+
+    def scan(self, folder):
+        return subprocess.check_output([
+            'java', '-cp', str(self.root),
+            'dev.peanuts.build.DlcInputsTest', '--scan', str(folder)
+        ], text=True).splitlines()
+
+    def test_recursive_folder_scan_and_supported_extensions(self):
+        folder = self.root / 'DLC'
+        self.file('DLC/one.nsp')
+        self.file('DLC/nested/two.NSZ')
+        self.file('DLC/nested/deeper/three.xci')
+        self.file('DLC/readme.txt')
+        self.assertEqual(self.scan(folder), ['one.nsp', 'two.NSZ', 'three.xci'])
+
+    def test_recursive_scan_ignores_hidden_entries(self):
+        folder = self.root / 'Hidden'
+        self.file('Hidden/.private/hidden.nsp')
+        self.file('Hidden/visible.xcz')
+        self.assertEqual(self.scan(folder), ['visible.xcz'])
 
     def test_supported_formats(self):
         files = [

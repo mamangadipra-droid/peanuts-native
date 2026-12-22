@@ -133,6 +133,42 @@ jobs:
           echo "path=$APK" >> "$GITHUB_OUTPUT"
           sha256sum "$APK"
 
+      - name: Verify required prewarm seeds in final APK
+        shell: bash
+        env:
+          APK: ${{ steps.apk.outputs.path }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, sys, zipfile
+          manifest = "peanuts/prewarm-sha256.tsv"
+          apk = os.environ["APK"]
+          expected = {}
+          with open(manifest, encoding="utf-8") as f:
+              for number, line in enumerate(f, 1):
+                  line = line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  fields = line.split("\\t")
+                  if len(fields) != 2 or len(fields[0]) != 16 or len(fields[1]) != 64:
+                      raise SystemExit(f"{manifest}:{number}: malformed seed manifest row")
+                  if fields[0] in expected:
+                      raise SystemExit(f"{manifest}:{number}: duplicate title ID {fields[0]}")
+                  expected[fields[0]] = fields[1]
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              for title, digest in sorted(expected.items()):
+                  path = f"assets/profiles/{title}.seed"
+                  if path not in names:
+                      raise SystemExit(f"APK is missing required seed: {path}")
+                  data = z.read(path)
+                  if not data:
+                      raise SystemExit(f"APK contains an empty required seed: {path}")
+                  actual = hashlib.sha256(data).hexdigest()
+                  if actual != digest:
+                      raise SystemExit(f"APK seed SHA-256 mismatch for {title}: {actual}, expected {digest}")
+          print(f"Verified {len(expected)} required prewarm seeds in {apk}")
+          PY
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

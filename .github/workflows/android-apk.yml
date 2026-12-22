@@ -6,12 +6,16 @@ on:
     branches:
       - main
       - 'feature/**'
+      - 'experiment/**'
   pull_request:
     branches:
       - main
 
 permissions:
   contents: read
+
+env:
+  GAMES: ${{ (github.head_ref == 'experiment/bridge-curse-apk' || github.ref_name == 'experiment/bridge-curse-apk') && '01006BD019A78000' || '' }}
 
 concurrency:
   group: universal-android-apk-${{ github.ref }}
@@ -157,13 +161,18 @@ jobs:
             echo "::error::Release title catalog not found: $TITLE_FILE"
             exit 1
           fi
-          GAMES="$(paste -sd, "$TITLE_FILE")"
-          if ! grep -qx '0100801011C3E000' "$TITLE_FILE"; then
-            echo "::error::Persona 5 Strikers is missing from $TITLE_FILE"
-            exit 1
+          if [ -z "${GAMES:-}" ]; then
+            GAMES="$(paste -sd, "$TITLE_FILE")"
+            if ! grep -qx '0100801011C3E000' "$TITLE_FILE"; then
+              echo "::error::Persona 5 Strikers is missing from $TITLE_FILE"
+              exit 1
+            fi
+            GAME_COUNT="$(awk 'NF { count++ } END { print count+0 }' "$TITLE_FILE")"
+            echo "Building universal APK for $GAME_COUNT release titles"
+          else
+            GAME_COUNT="$(printf '%s' "$GAMES" | awk -F, '{ print NF }')"
+            echo "Building experimental APK for $GAME_COUNT selected title(s): $GAMES"
           fi
-          GAME_COUNT="$(awk 'NF { count++ } END { print count+0 }' "$TITLE_FILE")"
-          echo "Building universal APK for $GAME_COUNT release titles"
           ./gradlew --no-daemon \
             -PnxApp=peanuts \
             -PnxRelease=false \

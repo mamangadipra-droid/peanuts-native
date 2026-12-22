@@ -26,6 +26,20 @@ final class LibraryWalk {
     }
 
     static void walk(File dir, int depth, Sink out) {
+        // A user may have picked the dump's base/ folder as a storage root. Resolve that path
+        // to its containing dump; otherwise the scanner mistakes base/ for a one-version dump
+        // and Prepare later looks for base/base/.
+        File parent = dir.getParentFile();
+        if (dir.isDirectory() && "base".equals(dir.getName()) && parent != null && isDump(parent)) {
+            out.dump(parent);
+            return;
+        }
+        // A picked root can itself be a dump. The walk normally sees dumps as children of a
+        // storage root, but omitting the root itself made a picked dump root scan its versions.
+        if (isDump(dir)) {
+            out.dump(dir);
+            return;
+        }
         File[] kids = dir.listFiles();
         if (kids == null) return;
         Arrays.sort(kids);

@@ -855,10 +855,20 @@ if (nxGenericHost) {
                     def digest = java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString()
                     if (digest != expectedSeeds[g]) throw new GradleException("Prewarm seed for $g has SHA-256 $digest, expected ${expectedSeeds[g]}")
                     output.bytes = bytes
-                } else if (seed != null && (nxRelease || seedDir)) {
-                    throw new GradleException("Missing release prewarm seed for $g. Set PN_PREWARM_SEEDS to the folder containing ${g}.seed")
+                } else if (seed != null) {
+                    // A title in prewarm-sha256.tsv is a release-seed contract in every build,
+                    // not only nxRelease or builds which happen to set PN_PREWARM_SEEDS.
+                    // Never let the generic generator turn a missing required input into a zero-byte asset.
+                    throw new GradleException("Missing required prewarm seed for $g at $seed. Supply the captured file via PN_PREWARM_SEEDS or dm/games/$g/vk_prewarm.bin")
                 } else {
                     run(['seed', g, output.path])
+                }
+                if (expectedSeeds.containsKey(g)) {
+                    if (!output.isFile() || output.length() == 0)
+                        throw new GradleException("Required prewarm seed for $g is missing or empty after generation")
+                    def actual = java.security.MessageDigest.getInstance('SHA-256').digest(output.bytes).encodeHex().toString()
+                    if (actual != expectedSeeds[g])
+                        throw new GradleException("Packaged prewarm seed for $g has SHA-256 $actual, expected ${expectedSeeds[g]}")
                 }
                 // PEANUTS: the game's programs for the preparing step (vka_pso.c pp_prepare) are no asset: the launcher makes them from shader_pairs.tsv and
                 // pso_pairs.tsv in tools.zip (dev.peanuts.build.ProfilePairs), so the APK carries the tables once. The profile's program list

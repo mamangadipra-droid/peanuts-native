@@ -44,6 +44,10 @@ Emit one low-overhead aggregate per frame, without per-call logging:
 
 Use monotonic timing, reset counters at frame boundary after emitting the aggregate, and define zero-call frames as zero count/total/max. These aggregates do not directly measure mutex wait or establish FPS causality. No implementation is authorized here.
 
+## #536 artifact identity
+
+In this audit, #536 denotes the CI artifact/work item, identified by APK SHA-256 `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031`. It is distinct from upstream issue `igawa6/peanuts-native#536` (“Save state”); the issue is not the CI artifact.
+
 ## PR metadata and guardrails
 
 At target head `d0f061af4eb7660e8c82b6fbffae9c35e1de822d`, PR #41 had 5 commits, 4 changed files, +232 / -0 lines. PR #41 remains Open / Draft and must not be merged without runtime evidence and separate user direction. `main`, PR #20 and PR #27 remain READ-ONLY.

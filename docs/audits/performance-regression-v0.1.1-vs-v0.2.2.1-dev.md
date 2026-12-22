@@ -1,85 +1,79 @@
-# Performance Regression Audit — v0.1.1 vs v0.2.2.1-dev (#536)
+# Performance Regression Audit — v0.1.11 vs v0.2.2.1-dev (#536 CI artifact)
 
-**Status:** Initial static audit; investigation remains open.  
-**Audit branch base:** `main` at `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e` (2026-12-22; merge commit for PR #39).  
-**Scope:** Read-only code inspection and evidence ledger. No production-code changes, no runtime performance claim.
+**Audit branch:** `audit/perf-v0.1.1-vs-0.2.2.1-dev`  
+**Current PR #41 head:** `01d3e819c47c426dbaa0748adaa7ee6028af7da6`  
+**PR status:** Open / Draft / not merged  
+**PR metadata at current head:** 9 commits, 4 changed files, +248 / -0 lines. These are PR-level totals, not build or artifact metrics.  
+**Audit base:** `main` at `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e` (merge base after PR #39).
+
+## File-path verification
+
+The exact path `docs/audits/performance-regression-v0.1.1-vs-v0.2.2.1-dev.md` **exists in the recursive Git tree** at current head `01d3e819c47c426dbaa0748adaa7ee6028af7da6`. The tree is `6fc291791687bdd2219b0ccd50562b5bf84f014e`; the file is a blob with SHA `2d4b8b2ddb3b8759bd283f89316c3636b3fe6157`. Recursive tree response was not truncated (7,976 entries). Thus this is **not missing / not-in-branch** and there is no alternate subfolder path. The earlier 404 is isolated to the Contents API read route; Git Trees and Git Blob retrieval succeeded.
 
 ## Evidence labels
 
 - `CONFIRMED_IN_CODE`: directly supported by inspected source or commit diff.
 - `CONFIRMED_RUNTIME`: reproduced/measured on a device with attributable logs or benchmark data.
-- `UNCONFIRMED`: plausible or reported, but not established by the evidence currently available.
-- `RULED_OUT`: specifically checked and excluded within a stated scope.
+- `UNCONFIRMED`: plausible or reported, but not established by available evidence.
+- `RULED_OUT`: checked and excluded only within an explicitly stated scope.
 
-## P0 — Lock contention and lock ordering
+## P0 — lock contention and lock ordering
 
-### Current finding
+- **`CONFIRMED_IN_CODE`:** Android `ft_flush()` holds `g_ft_mu` while calling texture hooks that acquire `g_tmu`.
+- **`CONFIRMED_IN_CODE`:** the forward nested path can reach `rw_fallback_whole_locked() -> redo_add_locked()`; when the redo queue is full, `realloc(g_redo, ...)` can execute while both locks are held. `rw_cancel_locked()` can free pending region-write buffers and unreference images while `g_tmu` is held.
+- **`RULED_OUT`, bounded only to reviewed direct Android bridge call sites:** no direct `g_tmu -> nvn_ft_*` reverse acquisition was found in the inspected Android texture implementation.
+- **`UNCONFIRMED` globally:** indirect callbacks, cross-translation-unit callback paths not directly enumerated, platform-specific paths and external-library callbacks are not proven absent.
+- **`UNCONFIRMED` at runtime:** contention, lock wait/hold duration, latency/jitter magnitude and FPS/frame-time impact have not been measured.
 
-- **`CONFIRMED_IN_CODE` — nested order `g_ft_mu -> g_tmu` exists.** In `dm/gfx/nvn/hle_nvn.c`, `ft_flush()` acquires `g_ft_mu`, walks the indexed registered-texture candidates, and calls either `mtl_tex_cpu_written()` or `mtl_tex_flushed()` before releasing `g_ft_mu`.
-- **`CONFIRMED_IN_CODE` — both callees acquire `g_tmu`.** In Android `dm/gfx/vk_android/vka_tex.c`, `mtl_tex_cpu_written()` and `mtl_tex_flushed()` each acquire and release `g_tmu`. Therefore this is an actual nested lock path, not an inference from declaration order.
-- **`CONFIRMED_IN_CODE` — a nearby path explicitly avoids the reverse nesting.** The mip-storage mirror path calls `nvn_ft_tracked()` before taking `g_tmu`; its source comment says to take the flush-registry lock before, not under, the image-table lock because `ft_flush()` calls into the image-table side while holding the registry lock.
-- **`UNCONFIRMED` — runtime contention or frame-time impact.** Source establishes the nested acquisition but does not establish how often both locks are contended, wait duration, owner thread, or whether it explains the reported slowdown.
-- **`UNCONFIRMED` — global absence of reverse `g_tmu -> g_ft_mu`.** The inspected call path avoids that order, but this audit has not yet exhaustively enumerated every caller and all indirect calls in the complete target revision. No deadlock conclusion is made.
+The forward nested path and its possible `realloc(g_redo)` / `rw_cancel_locked()` work remain plausible latency/jitter candidates until measurement rules out material impact. This is not a causal finding.
 
-### Critical-section characteristics to quantify
+## P1 — historical comparison
 
-- `ft_flush()` performs an index query and candidate walk while holding `g_ft_mu`; matching entries call into the image-table path while the registry lock remains held.
-- The callee then takes `g_tmu` and performs serial-map / texture-follow decisions. Exact worst-case duration, allocation behavior on every branch, and callback behavior still require a complete call-graph pass.
-- No lock-wait telemetry or device trace has been supplied for this audit. Treat P0 runtime severity as **UNCONFIRMED**, despite the code-confirmed nested path.
+Baseline is **v0.1.11**, not v0.1.1. Upstream release metadata identifies `v0.1.11-1` at `663e598b3c9381410eae6ba66be1afe7dbf587ce`. The upstream `v0.2.2.1-1` ref at `b208b0cc8ca47ddb38acfe956aa6e7a6a07847d2` is not the requested `v0.2.2.1-dev` endpoint. Exact fork-local immutable source refs for both requested endpoints are not established.
 
-## P1 — Base/integration diff
+**P1 status: `BLOCKED / UNCONFIRMED_REF`.** No forced source diff and no substitution of upstream `v0.2.2.1-1` for `v0.2.2.1-dev`.
 
-**`UNCONFIRMED` — full comparison not yet established.** The intended comparison endpoints are described as v0.1.1 and v0.2.2.1-dev (#536), but the exact immutable base/head commit SHAs for those endpoints have not yet been established from this fork's refs. A fetch attempt for a literal `v0.1.1` ref returned “no commit found”; do not silently substitute a nearby tag or the current upstream release.
+## P2 — driver and shader cache
 
-Areas to compare once the exact endpoints are pinned:
+- Cold-install versus warm-cache performance delta: **`UNCONFIRMED`**; no paired controlled measurements attached.
+- Driver pipeline-cache contribution versus application shader-cache contribution: **`UNCONFIRMED`**; not isolated.
+- User-reported TOTK slowdown relative to 0.1.11 while the phone remains cool is qualitative context, not a benchmark and not proof of thermal or lock causality.
 
-1. NVN command recording, submit/replay, queue synchronization and texture lifecycle.
-2. Android Vulkan image/texture upload, dirty tracking, texture-follow and write-back paths.
-3. Shader translation, shader/pipeline cache lookup, creation, persistence and warm-up behavior.
-4. Thread scheduling, worker pools, submit/replay handoff, waits and frame pacing.
+A controlled comparison must keep device, OS, GPU driver, game build/update, save/location, graphics settings, frame cap and ambient conditions constant; separately capture clean-install first launch, defined warm-up, and repeated warm runs. Capture frame-time distribution, dropped frames, CPU/replay/submit time, GPU time where available, cache hits/misses and cache size.
 
-### Confirmed current-main context (not a substitute for the requested historical diff)
+## #536 artifact identity and smoke-test boundary
 
-- **`CONFIRMED_IN_CODE`** Current fork `main` is at `8d6e17cdef40c63bc30d33f0d8bb2ac61683ae4e`, a merge of PR #39, “Fix Android texture-follow lifecycle performance regression.”
-- **`CONFIRMED_IN_CODE`** The merge diff changes `dm/gfx/nvn/hle_nvn.c` in `nvnTextureInitialize()`: when reinitializing a still-live texture serial, it now calls `ft_del(o->serial)` before `nvn_gl_tex_release()` and `mtl_tex_release()`. The diff itself proves this one-line lifecycle change landed; it does not by itself prove a frame-time improvement.
-- **`UNCONFIRMED`** Whether this #39 fix fully resolves the user's TOTK regression or whether it is related to the specific v0.1.1 → v0.2.2.1-dev regression.
+Here **#536 means the CI artifact/work item**, identified by APK SHA-256:
 
-## P2 — Driver and shader cache
+`d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031`
 
-- **`UNCONFIRMED`** Cold-install versus warm-cache performance delta: no paired, controlled measurements have been attached.
-- **`UNCONFIRMED`** Driver pipeline-cache contribution versus application shader-cache contribution: not isolated yet.
-- **User observation (not a runtime benchmark):** Obett reports TOTK still drops compared with 0.1.11, while the phone remains cool. Preserve this as a qualitative symptom only; it does not identify the cause or establish a thermal conclusion.
+This is distinct from upstream issue `igawa6/peanuts-native#536` (“Save state”). The issue is not the CI artifact.
 
-### Required controlled comparison
+- P5S smoke test installed/launched/reached gameplay at approximately 30 FPS with no crash/freeze reported; this does not establish frame pacing or performance causality.
+- P5S build: 23,092 shaders in 480 seconds (8 minutes). This is shader build duration, not total CI duration.
+- Available build-logs artifact contains only the P5S log.
+- `DM_NVN_TSV` was not generated; no `ft_flush` / lock-wait telemetry or FPS series may be inferred from its absence.
+- Stub harness is structural/invariant-only, not runtime performance evidence.
 
-Record separate runs for:
-- Clean install / clean app shader cache / first launch.
-- Same install after a defined warm-up sequence.
-- Repeated warm runs after process restart.
-- Same device, OS, GPU driver build, game build/update, save/location, graphics settings, frame cap and ambient conditions.
+## Per-frame telemetry contract — specification only
 
-For each run capture frame-time distribution (median, p95/p99 and dropped frames), CPU/replay/submit time, GPU time where available, shader/pipeline cache hits/misses and cache size. Keep clean-install and warm-up results separate; do not compare unlike cache states.
+Emit one low-overhead aggregate per rendered frame, with no per-call logging:
 
-## #536 artifact and smoke-test boundary
+- `ft_flush_count_frame`: number of `ft_flush()` invocations.
+- `ft_flush_total_ns_frame`: sum of measured `ft_flush()` wall-clock durations.
+- `ft_flush_max_ns_frame`: maximum single `ft_flush()` duration.
+- `ft_candidates_frame`: candidate registrations examined.
+- `ft_textures_marked_frame`: textures marked/processed.
+- `ft_fallback_count_frame`: `rw_fallback_whole_locked()` invocations attributable to this path.
+- `ft_redo_growth_frame`: redo-queue growth / `realloc(g_redo)` events attributable to this path.
 
-- **`CONFIRMED_RUNTIME`** Artifact `peanuts-native-universal-apk` SHA-256: `d9c3f697ce7876498eacdc89dc8f29531a82453516edae34d4ab58c2e2651031`.
-- **`CONFIRMED_RUNTIME`** P5S smoke test passed: installed, launched and reached gameplay; approximately 30 FPS; no crash or freeze reported.
-- **Scope limitation:** This smoke test does **not** establish frame pacing, a lock-contention fix, or correctness of the production lifecycle under representative sustained workloads.
-- **`CONFIRMED_RUNTIME`** P5S build record: 23,092 shaders; 480 seconds (8 minutes).
-- **`CONFIRMED_RUNTIME`** The available `build-logs` artifact contains only the P5S log.
-- **`UNCONFIRMED`** Stub harness is structural/invariant-only; it is not runtime performance evidence and does not exercise the production lifecycle sufficiently to confirm contention behavior.
-- **`UNCONFIRMED`** `DM_NVN_TSV` was not generated in the #536 artifact. Consequently `g_ft`, `ft_flush`, `vka_tex_follow`, `nvn_ft_stats`, and `pr39-a0-nvn.tsv` telemetry were **NOT GENERATED**; no timing or contention values may be inferred from their absence.
+Use monotonic timing, reset counters at frame boundary after emitting the aggregate, and define zero-call frames as zero count/total/max. This does not directly measure mutex wait or prove FPS causality. Add lock wait/hold timing only if the first aggregate justifies it.
 
-## Guardrails
+**No production code changed.** This is documentation-only; implementation requires separate authorization.
 
-- PR #20 and PR #27 remain READ-ONLY.
-- This audit branch is based on `main`; do not modify production code during the initial audit.
-- Do not merge this audit PR until at least one finding is independently verified and the user gives the next instruction.
-- No claim that the regression is fixed, explained, or ruled out is made in this initial report.
+## Current PR metadata and guardrails
 
-## Next audit work
-
-1. Pin immutable SHAs for the exact v0.1.1 and v0.2.2.1-dev (#536) source endpoints; do not substitute tags.
-2. Complete the P0 call graph: every `g_ft_mu` acquisition, every nested `g_tmu` acquisition, reverse-order candidates, critical-section allocation/callback paths and all release points.
-3. Produce a path-filtered diff for NVN, Android Vulkan, texture upload, shader/pipeline cache and scheduling.
-4. Design the clean-install / warm-cache device comparison and obtain telemetry before assigning runtime causality.
+- Current PR #41: **9 commits, 4 changed files, +248 / -0 lines**.
+- PR #41 remains Open / Draft and must not be merged without runtime evidence and separate user direction.
+- `main` (including PR #39 merge base), PR #20 and PR #27 remain READ-ONLY.
+- No production-code edits, build or merge are authorized by this audit correction.

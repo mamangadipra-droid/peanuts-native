@@ -31,4 +31,11 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textSize">15sp</item>
     </style>
+
+    <!-- MainActivity's launch-only theme keeps splash attributes out of the upstream-compatible Theme.Banana contract. -->
+    <style name="Theme.Banana.Launcher">
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/native_splash_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">720</item>
+    </style>
 </resources>

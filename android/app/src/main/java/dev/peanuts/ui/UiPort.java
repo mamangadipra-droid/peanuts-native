@@ -11,7 +11,7 @@ import java.util.function.IntConsumer;
 
 /**
  * Upstream's choice controls for Peanuts' own pages, through reflection as dev.peanuts.settings.SectionUi does (Ui is package-private): Ui.Segmented (a few
- * choices side by side, the picked one on banana yellow: the profile picture's Miis or firmware pictures) and Ui.tabs (a page's tabs, the current one in the
+ * choices side by side, the picked one on cyan: the profile picture's Miis or firmware pictures) and Ui.tabs (a page's tabs, the current one in the
  * accent over a bar: the Mii editor's parts). If upstream changes them, plain rows of buttons stand in.
  */
 public final class UiPort {

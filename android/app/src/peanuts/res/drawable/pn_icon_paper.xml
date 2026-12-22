@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts: the app's mark in Paper (Themes.badge): white with an ink rim, the peanut as an ink line, the kernels in ink blue -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M1.4,54 a52.6,52.6 0 1,0 105.2,0 a52.6,52.6 0 1,0 -105.2,0 Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FF1E2226" android:strokeWidth="2.8" />
-    <path android:pathData="M54,16 C66.5,16 74,25 73,36.5 C72.3,44 67,49 63.5,53.5 C67.5,58 75,63 75,72.5 C75,84.5 65.5,93 54,93 C42.5,93 33,84.5 33,72.5 C33,63 40.5,58 44.5,53.5 C41,49 35.7,44 35,36.5 C34,25 41.5,16 54,16 Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FF1E2226" android:strokeWidth="2.6" android:strokeLineJoin="round" />
-    <path android:pathData="M46.5,53.5 Q54,57.5 61.5,53.5" android:fillColor="#00000000" android:strokeColor="#FF1E2226" android:strokeWidth="2" android:strokeLineCap="round" />
-    <path android:pathData="M46,29.5 h16 a3,3 0 0 1 3,3 v7 a3,3 0 0 1 -3,3 h-16 a3,3 0 0 1 -3,-3 v-7 a3,3 0 0 1 3,-3 Z" android:fillColor="#FF2D5BA8" />
-    <path android:pathData="M48,62.5 h12 a3,3 0 0 1 3,3 v10.5 a3,3 0 0 1 -3,3 h-12 a3,3 0 0 1 -3,-3 v-10.5 a3,3 0 0 1 3,-3 Z" android:fillColor="#FF2D5BA8" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="?attr/pnTint" android:pathData="M256,8 A248,248 0 1,0 256,504 A248,248 0 1,0 256,8 Z" />
+    <path android:fillColor="?attr/pnCardStroke" android:fillType="evenOdd" android:pathData="M256,8 A248,248 0 1,0 256,504 A248,248 0 1,0 256,8 Z M256,20 A236,236 0 1,1 256,492 A236,236 0 1,1 256,20 Z" />
+    <path android:fillColor="?attr/pnText" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="?attr/pnAccent" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="?attr/pnText2" android:pathData="M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z" />
+    <path android:fillColor="?attr/pnText" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
 </vector>

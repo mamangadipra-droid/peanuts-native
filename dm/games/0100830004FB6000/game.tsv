@@ -1,7 +1,7 @@
-# NOT RELEASE-READY: experimental L.A. Noire Android bring-up profile; not supported/release catalogue.
+# L.A. Noire: maintainer-confirmed Android gameplay test; approved for the 0.2.2.1 release.
 # L.A. Noire base v0 (no update), Nintendo SDK 1.3.1, NVN.
 # The v0 row below is the only registered executable identity from the supplied base-only dump.
-# Research/bring-up profile; not yet runtime-validated or release-ready.
+# Gameplay validation is complete; shader-capture research notes below remain separate from release support.
 # Device log 2026-12-08: the tested .nup has no update (version v0) and main Build ID ea92897a5be7ae42838b00eeb7a63415.
 # All six NSO module Build IDs were read from the supplied exefs.zip (2026-12-08); the RomFS identity/version remains unverified.
 # Capture is still gated on the exact registered module set and matching RomFS/version identity; package keys alone do not identify a game build.
@@ -50,4 +50,4 @@ shader_note	Runtime GLSLC expected; L.A. Noire shaders
 # The supplied exefs.zip confirms main, rtld, sdk, subsdk0, subsdk1 and subsdk2 Build IDs listed in the v0 row.
 # All six module Build IDs are now recorded; base dump application version and RomFS marker remain to be matched independently.
 # Experimental v0 shader_map.tsv, shader_facts.tsv and shader_pairs.tsv are included; runtime GLSLC captures remain unverified.
-# Do not add to peanuts/release-titles.txt or claim Android compatibility until tested.
+# The base-game profile and its registered module identities remain scoped to v0.

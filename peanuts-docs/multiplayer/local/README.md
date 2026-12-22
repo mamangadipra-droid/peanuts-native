@@ -22,7 +22,7 @@ Labels in bold are the words the app shows.
 
 ## Which games
 
-A game gets a **Peanuts Local** tile on its page, after Graphics, Saves and the others, when its own code uses the console's local
+A game gets a **NATIVE Local** tile on its page, after Graphics, Saves and the others, when its own code uses the console's local
 wireless (nn::ldn). The tile opens **Play together**, which says **Tested** for games that were played this way, and **Not tested yet**
 for the others.
 
@@ -51,7 +51,7 @@ devices (**Checking this game's mods for local play**). Later starts reuse what 
 
 ## Host a room
 
-1. On the game's page, tap **Peanuts Local**, then **Host a room**.
+1. On the game's page, tap **NATIVE Local**, then **Host a room**.
 2. The sheet shows your name, the **Room code** in large letters and your address in small ones. Tell the others the code if their list
    does not show your room.
 3. Tap **Start game**.
@@ -62,10 +62,10 @@ a glance at another app is fine, but after about five seconds (another app, or t
 
 ## Join a room
 
-1. Start nothing yet. On the game's page, tap **Peanuts Local**, then **Join a room**.
+1. Start nothing yet. On the game's page, tap **NATIVE Local**, then **Join a room**.
 2. **Rooms nearby** lists the rooms on your Wi-Fi with the host's name and how many play. Tap the host's room. A room you cannot join
-   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **Needs a newer Peanuts** /
-   **Host needs to update Peanuts**.
+   says why: **Other version**, **Different mods**, **Other game**, **Build first**, **Full**, or **needs a newer NATIVE** /
+   **host needs to update NATIVE**.
 3. If the room is not in the list, type the host's **Room code** (or their address) under **Join with code or address**, then
    **Join**.
 4. In the game, open its local play and pick the host's session, as on a Switch.

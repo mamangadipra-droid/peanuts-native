@@ -198,7 +198,9 @@
     "0100E870163CA000",
     "01007B102141A000",
     "010047000E9AA000",
-    "0100E21011446000"
+    "0100E21011446000",
+    "0100801011C3E000",
+    "0100830004FB6000"
   ],
   "games": [
     {
@@ -1990,6 +1992,26 @@
       "note": "dm/games/01006B601380E000/README.md"
     },
     {
+      "title_id": "0100830004FB6000",
+      "name": "L.A. Noire",
+      "profile_name": "L.A. Noire",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "0"
+        }
+      ],
+      "readme_update": "0",
+      "package": "v0",
+      "companion": false,
+      "since": "0.2.2.1",
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/0100830004FB6000/game.tsv",
+      "note": null
+    },
+    {
       "title_id": "0100739018020000",
       "name": "LEGO 2K Drive",
       "profile_name": "LEGO 2K Drive",
@@ -2694,6 +2716,28 @@
       "note": "dm/games/0100A3501946E000/README.md"
     },
     {
+      "title_id": "0100276009872000",
+      "name": "Ōkami HD",
+      "profile_name": "ŌKAMI HD",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": "0.1.10",
+      "contributors": [
+        "darth0n3"
+      ],
+      "aka": [],
+      "profile": "dm/games/0100276009872000/game.tsv",
+      "note": "dm/games/0100276009872000/README.md"
+    },
+    {
       "title_id": "0100BDF0197C8000",
       "name": "Once Upon a Katamari",
       "profile_name": "Once Upon a Katamari",
@@ -2914,6 +2958,26 @@
       "aka": [],
       "profile": "dm/games/01005CA01580E000/game.tsv",
       "note": "dm/games/01005CA01580E000/README.md"
+    },
+    {
+      "title_id": "0100801011C3E000",
+      "name": "Persona 5 Strikers",
+      "profile_name": "Persona 5 Strikers",
+      "builds": [
+        {
+          "version": "v0",
+          "number": 0,
+          "display": "1.0.0"
+        }
+      ],
+      "readme_update": "1.0.0",
+      "package": "v0",
+      "companion": false,
+      "since": "0.2.2.1",
+      "contributors": [],
+      "aka": [],
+      "profile": "dm/games/0100801011C3E000/game.tsv",
+      "note": null
     },
     {
       "title_id": "0100BA0003EEA000",
@@ -4559,28 +4623,6 @@
       "aka": [],
       "profile": "dm/games/01006000040C2000/game.tsv",
       "note": "dm/games/01006000040C2000/README.md"
-    },
-    {
-      "title_id": "0100276009872000",
-      "name": "Ōkami HD",
-      "profile_name": "ŌKAMI HD",
-      "builds": [
-        {
-          "version": "v0",
-          "number": 0,
-          "display": "1.0.0"
-        }
-      ],
-      "readme_update": "1.0.0",
-      "package": "v0",
-      "companion": false,
-      "since": "0.1.10",
-      "contributors": [
-        "darth0n3"
-      ],
-      "aka": [],
-      "profile": "dm/games/0100276009872000/game.tsv",
-      "note": "dm/games/0100276009872000/README.md"
     }
   ]
 }

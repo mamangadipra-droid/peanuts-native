@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Peanuts rebrand overlay: the peanut's silhouette for themed (monochrome) icons. Only the alpha counts.
-     Same resource name (ic_banana_mono) so this overrides src/main's banana silhouette. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M54,20 C65,20 71,29 69,39 C68,46 62,50 58,54 C62,58 69,62 70,71 C72,82 65,90 54,90 C43,90 36,82 38,71 C39,62 46,58 50,54 C46,50 40,46 39,39 C37,29 43,20 54,20 Z" />
+<!-- Monochrome NATIVE mark for themed Android icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z" />
 </vector>

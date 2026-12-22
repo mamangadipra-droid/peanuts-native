@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Peanuts icons: the one source of the launcher's android/app/src/peanuts/res/drawable/pi_*.xml.
+"""The NATIVE icons: the one source of the launcher's android/app/src/peanuts/res/drawable/pi_*.xml.
 
 Every icon is a shell with at most one kernel, like the nut, on a 24 x 24 grid. An icon is a list of layers, each (kind, path data):
 
@@ -116,7 +116,7 @@ ICONS = {
     # Game content
     "dlc": [("k", "M12 5.6 16.8 8 12 10.4 7.2 8Z"), ("s", "M12 3.5 20.5 8 12 12.5 3.5 8Z"), ("s", "M3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16")],
     "companion": [("s", TOP_SCREEN), ("s", BOTTOM_SCREEN), ("k", rrect(7.25, 15.75, 9.5, 3, 1))],
-    "peanut": [("s", PEANUT), ("k", SEED_TOP), ("k", SEED_BOTTOM)],
+    "peanut": [("s", "M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425"), ("f", "M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z"), ("k", "M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z"), ("k", "M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z"), ("f", "M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z")],
 
     # System
     "controller": [("s", CONTROLLER), ("s", "M7.5 10.5v4M5.5 12.5h4"), ("k", circle(16, 11.3, 1.25)), ("k", circle(18.2, 13.5, 1.25))],
@@ -303,9 +303,34 @@ def vector(layers):
             + "\n".join(rows) + "\n</vector>\n")
 
 
+def native_mark():
+    """The NATIVE Geometric N / Play launcher mark, authored on a 512 grid then scaled once."""
+    paths = [
+        ("s", "M0,142 L65,142 L93,170 L93,218 L60,218 L60,260 L0,260 Z M0,300 L54,300 L54,266 L90,266 L90,232 M512,112 L454,112 L424,142 L424,186 L394,186 M512,354 L457,354 L457,312 L423,312 L423,272 M90,0 L90,54 L128,54 L150,76 M360,0 L360,45 L324,45 L299,70 M112,512 L112,454 L152,454 L174,432 M400,512 L400,447 L366,447 L344,425"),
+        ("f", "M91,374 L126,112 L182,112 L327,320 L377,112 L431,112 L373,408 L325,408 L177,207 L145,374 Z"),
+        ("k", "M111,91 L164,91 L367,315 L405,91 L459,91 L407,423 L356,423 L155,201 Z"),
+        ("k", "M164,91 L216,149 L369,319 L353,423 L302,365 L155,201 Z"),
+        ("f", "M211,286 L211,355 Q211,371 227,362 L281,332 Q296,323 281,314 L227,280 Q211,271 211,286 Z"),
+    ]
+    rows = []
+    for kind, data in paths:
+        if kind == "s":
+            rows.append(f'        <path android:fillColor="@android:color/transparent" android:strokeColor="?attr/pnIconInk" android:strokeWidth="8" android:pathData="{data}"/>')
+        else:
+            colour = "?attr/pnIconKernel" if kind == "k" else "?attr/pnIconInk"
+            rows.append(f'        <path android:fillColor="{colour}" android:pathData="{data}"/>')
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            + '<!-- NATIVE icon, written by peanuts/scripts/icons.py. Change it there and run the script, not here. -->\n'
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+            '    android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">\n'
+            '    <group android:scaleX="0.046875" android:scaleY="0.046875">\n'
+            + "\n".join(rows) + '\n    </group>\n</vector>\n')
+
 def files():
     """pi_<name>.xml -> its text, for every icon"""
-    return {f"pi_{name}.xml": vector(layers) for name, layers in ICONS.items()}
+    result = {f"pi_{name}.xml": vector(layers) for name, layers in ICONS.items()}
+    result["pi_peanut.xml"] = native_mark()
+    return result
 
 
 def main(argv):

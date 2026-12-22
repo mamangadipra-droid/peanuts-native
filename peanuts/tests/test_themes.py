@@ -423,7 +423,7 @@ class Parts(unittest.TestCase):
                      'static final Look BUILT = new Look(new EnumMap<>(Part.class), new EnumMap<>(Part.class), 1f, Focus.FRAME, Feel.EASED, BUILT_PRESS, true);',
                      'static final int BUILT_PRESS = 0x336B4423;'):
             self.assertIn(line, java)
-        self.assertIn('return new RippleDrawable(ColorStateList.valueOf(0x336B4423), shape, mask);', self.src('PUi.java'))
+        self.assertIn('return new RippleDrawable(ColorStateList.valueOf(0x3300BFE8), shape, mask);', self.src('PUi.java'))
         self.assertIn('Drawable theme = dev.peanuts.ui.ThemeParts.focusFrame(c);', self.src('PadFocus.java', True))
         self.assertIn('if (dev.peanuts.ui.ThemeParts.glides(w.getContext())) { dev.peanuts.ui.FocusGlide.follow(w.getDecorView(), now); return; }',
                       self.src('PadFocus.java', True))

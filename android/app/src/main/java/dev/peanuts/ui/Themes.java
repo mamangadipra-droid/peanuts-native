@@ -90,7 +90,7 @@ public final class Themes {
             case GAMEART: return "Game art";
             case CUSTOM: return "Custom";
             case WINTER: return "Winter";
-            default: return "Classic";
+            default: return "NATIVE";
         }
     }
 
@@ -109,7 +109,7 @@ public final class Themes {
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
-            default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
+            default: return "NATIVE geometric marks across both screens. Follows Android’s dark mode.";
         }
     }
 
@@ -139,7 +139,7 @@ public final class Themes {
 
     // ---- The app's mark ----
 
-    /** The app's mark in the chosen theme (drawable pn_icon_<theme>, with its own disc and rim); Classic's is PUi.badge's peanut in the leaf circle */
+    /** The app's mark in the chosen theme (drawable pn_icon_<theme>, with its own disc and rim); Classic's is PUi.badge's NATIVE mark in the navy/cyan disc */
     public static android.widget.ImageView badge(Context c, int sizeDp) {
         int id = markOf(c);
         if (id == 0) return PUi.badge(c, sizeDp);

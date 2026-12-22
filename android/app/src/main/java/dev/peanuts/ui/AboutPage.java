@@ -26,20 +26,7 @@ import java.util.List;
 import dev.nxnative.android.R;
 
 /**
- * Settings › About: a Segmented at its top right, Overview, Games, Credits and Licenses.
- * <ul>
- * <li>Overview: the app's badge, its name and version (the build tag below, to copy), what it is, Check for updates, the website, GitHub, the
- *     project's own Forgejo and Questions and answers; beside it Peanuts
- * cracked, the app's own peanut cracked open (CrackedPeanut) over the count.</li>
- * <li>Games: the games this version includes (GameCatalog), a search over them (GameSearch: names, short names, title IDs, a file's name), All, the ones
- * new in this version and the ones with a companion, each a card with the cover the library shows or its letter, its name, versions and tag, In your
- * library, and why a search found it; a card opens the game's page (GameCatalogPage). With a controller Y goes to the search, ZL and ZR jump by letter,
- * L and R change the filter; on a second screen the game the focus is on is explained.</li>
- * <li>Credits: the makers of the three projects, and up to ten contributors, the rest behind Everyone on GitHub (AboutData).</li>
- * <li>Licenses: what Peanuts Native is built on and what it carries, each opening its page or notice.</li>
- * </ul>
- * The tab, the Games filter and its search are kept while the app runs. Upstream's own About card (its build tag, "Bananas Popped" and list of games) is left out:
- * its three things are here.
+ * Settings › About: Overview, Games, Credits and Licenses.
  */
 final class AboutPage {
     private AboutPage() {}
@@ -47,7 +34,6 @@ final class AboutPage {
     static final String[] TABS = {"Overview", "Games", "Credits", "Licenses"};
     private static int tab, filter;
 
-    /** The About section's page below its top: the tabs and the one picked. update and faq press the App and Help rows' own actions */
     static void fill(Activity a, LinearLayout col, boolean wide, CharSequence buildTag, Runnable update, Runnable faq) {
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -73,13 +59,13 @@ final class AboutPage {
             case 3: licenses(a, body, wide); break;
             default: overview(a, body, wide, buildTag, update, faq);
         }
-        View first = tab == 1 && body.getChildCount() > 1 ? SettingsPage.firstClickable(body.getChildAt(1)) : null;   // Games: the first chip, not the search field (Y goes there)
-        if (first == null) first = SettingsPage.firstClickable(body);   // a controller: right from the sidebar, or down from the tabs, lands here (Overview: Check for updates)
+        View first = tab == 1 && body.getChildCount() > 1 ? SettingsPage.firstClickable(body.getChildAt(1)) : null;
+        if (first == null) first = SettingsPage.firstClickable(body);
         if (first == null) return;
         first.setFocusedByDefault(true);
         if (first.getId() == View.NO_ID) first.setId(View.generateViewId());
-        ViewGroup col = body.getParent() instanceof ViewGroup ? (ViewGroup) body.getParent() : null;   // the tabs: down goes here (the page's ScrollView
-        if (col != null) for (int i = 0; i < col.getChildCount(); i++) {                             // moves the focus by its own search, nearest first)
+        ViewGroup col = body.getParent() instanceof ViewGroup ? (ViewGroup) body.getParent() : null;
+        if (col != null) for (int i = 0; i < col.getChildCount(); i++) {
             if (!(col.getChildAt(i) instanceof PUi.Segmented)) continue;
             ViewGroup seg = (ViewGroup) col.getChildAt(i);
             for (int k = 0; k < seg.getChildCount(); k++) seg.getChildAt(k).setNextFocusDownId(first.getId());
@@ -96,12 +82,11 @@ final class AboutPage {
         LinearLayout names = new LinearLayout(a);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(PUi.dp(a, 14), 0, 0, 0);
-        names.addView(PUi.text(a, "Peanuts Native", 24, R.color.bn_text, 800));
-        String id = dev.nxnative.android.BuildConfig.NX_PEANUTS_ID;
-        if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 15, R.color.bn_text_2, 600), 2);
+        names.addView(PUi.text(a, "NATIVE", 24, R.color.bn_text, 800));
+        PUi.add(names, PUi.text(a, "SYNN", 15, R.color.bn_text_2, 600), 2);
         top.addView(names, PUi.weight());
         info.addView(top);
-        if (buildTag != null && buildTag.length() > 0 && !buildTag.toString().equals(id)) {   // which build this is, to copy into a report (every log starts with it)
+        if (buildTag != null && buildTag.length() > 0) {
             TextView tag = PUi.chip(a, buildTag);
             tag.setTextIsSelectable(true);
             PUi.add(info, tag, 10, PUi.wrap());
@@ -131,7 +116,7 @@ final class AboutPage {
         }
     }
 
-    /** Peanuts cracked: the peanut, open, in a round tile; the count under it, kept up to date while it shows */
+    /** NATIVE progress emblem and count, kept up to date while visible */
     private static View crackedCard(Activity a, boolean wide) {
         LinearLayout card = PUi.card(a);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -148,11 +133,11 @@ final class AboutPage {
         count.setFontFeatureSettings("tnum");
         count.setGravity(Gravity.CENTER);
         PUi.add(card, count, 6, PUi.wrap());
-        TextView label = PUi.text(a, "Peanuts cracked", 15, R.color.bn_text, 700);
+        TextView label = PUi.text(a, "NATIVE progress", 15, R.color.bn_text, 700);
         label.setGravity(Gravity.CENTER);
         PUi.add(card, label, 0, PUi.wrap());
-        card.setContentDescription(number(Cracked.total(a)) + " peanuts cracked");
-        Runnable update = () -> { long n = Cracked.total(a); count.setText(number(n)); card.setContentDescription(number(n) + " peanuts cracked"); };
+        card.setContentDescription(number(Cracked.total(a)) + " NATIVE progress points");
+        Runnable update = () -> { long n = Cracked.total(a); count.setText(number(n)); card.setContentDescription(number(n) + " NATIVE progress points"); };
         card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) { Cracked.listen(a, update); update.run(); Cracked.settle(a); }
             @Override public void onViewDetachedFromWindow(View v) { Cracked.unlisten(update); }

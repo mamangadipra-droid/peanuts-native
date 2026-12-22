@@ -19,6 +19,7 @@ final class InGamePeanuts {
     private InGamePeanuts() {}
 
     static final String TAB = "Peanuts";
+    static final String LABEL = "NATIVE";
     private static FpsCaps caps;
 
     /** InGamePanel.attach (each time the game's screen is made): measuring starts, the goal and Save guard go on where they were left on */

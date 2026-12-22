@@ -288,7 +288,7 @@ public final class SettingsPage {
     private static final List<Runnable> glances = new ArrayList<>();   // each card's line of what its section is set to, written again when the sections show
 
     /**
-     * An upright phone's overview: About on top as the app's own card (its badge, its name, the peanuts cracked so far), then the everyday sections two by
+     * An upright phone's overview: About on top as the app's own card (its badge, its name, the NATIVE points so far), then the everyday sections two by
      * two, each card saying what its section is set to now (Graphics its driver and frame rate cap, App its theme and Home view, Console whether the keys
      * and the firmware are in, Users who plays, with their picture), and Developer, for testers, as a row of its own at the end
      */
@@ -315,7 +315,7 @@ public final class SettingsPage {
         list.addView(r.view);
     }
 
-    /** About as the overview's head: the app's badge (its theme's), its name, and the peanuts cracked so far */
+    /** About as the overview's head: the app's badge (its theme's), its name, and the NATIVE progress so far */
     private static View appCard(Activity a) {
         SettingsSections.Section s = SettingsSections.section("about");
         LinearLayout c = PUi.row(a);
@@ -326,15 +326,15 @@ public final class SettingsPage {
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(PUi.dp(a, 14), 0, PUi.dp(a, 8), 0);
-        t.addView(PUi.text(a, "Peanuts Native", 20, R.color.bn_text, 800));
+        t.addView(PUi.text(a, "NATIVE", 20, R.color.bn_text, 800));
         TextView line = PUi.text(a, "", 13, R.color.bn_text_2, 400);
         PUi.add(t, line, 2);
         c.addView(t, PUi.weight());
         c.addView(chevron(a));
         Runnable g = () -> {
             long n = Cracked.total(a);
-            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " peanut cracked" : " peanuts cracked") : SettingsSections.brief(s));
-            c.setContentDescription(s.label + ", Peanuts Native. " + line.getText());
+            line.setText(n > 0 ? AboutPage.number(n) + (n == 1 ? " NATIVE point" : " NATIVE points") : SettingsSections.brief(s));
+            c.setContentDescription(s.label + ", NATIVE. " + line.getText());
         };
         g.run();
         glances.add(g);

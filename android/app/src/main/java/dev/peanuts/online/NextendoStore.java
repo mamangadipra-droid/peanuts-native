@@ -59,7 +59,7 @@ final class NextendoStore {
     /** Writes the user's record whole (a temporary file renamed over it); an empty record removes the file */
     static void write(Context c, String uid, Map<String, Object> rec) throws IOException {
         File f = file(c, uid);
-        if (f == null) throw new IOException("not a Peanuts user");
+        if (f == null) throw new IOException("not a NATIVE user");
         if (rec.isEmpty()) { if (f.exists() && !f.delete()) throw new IOException("cannot remove an account record"); return; }
         File dir = f.getParentFile(), tmp = new File(f.getPath() + ".tmp");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make the accounts folder");
@@ -102,7 +102,7 @@ final class NextendoStore {
     /** The user's refresh lock (files/nextendo/&lt;uid&gt;.lock), across the app's processes: a refresh in one waits for a refresh in another */
     static NextendoAccount.Records.Held lock(Context c, String uid) throws IOException {
         File f = file(c, uid);
-        if (f == null) throw new IOException("not a Peanuts user");
+        if (f == null) throw new IOException("not a NATIVE user");
         File dir = f.getParentFile(), l = new File(dir, uid + ".lock");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot make the accounts folder");
         java.io.RandomAccessFile raf = new java.io.RandomAccessFile(l, "rw");

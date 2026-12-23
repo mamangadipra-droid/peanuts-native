@@ -1428,6 +1428,7 @@ static int img_edges_clean(vka_img *im) {
     return 1;
 }
 static void upload_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // stamp, protect, then read (nvn_mtl.m pkg_upload): a write during the copy is seen at the next check
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_full += t->L.size;
     im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);
     im->tf_up = g_tf_epoch;   // (texture follow: GPU writes over the storage after this one win over a later CPU write, vka_tf_reupload_ok)
     img_edges_take(im);
@@ -1541,6 +1542,7 @@ static int upload_bands_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb,
     }
     free(bst);
     atomic_fetch_add_explicit(&g_up_bytes, up, memory_order_relaxed);
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_band += up;
     return 1;
 }
 // A zero texel block: zeros, except ASTC, whose all-zero block is a reserved mode (the error colour): a void-extent block of colour (0, 0, 0, 0) there
@@ -5237,10 +5239,18 @@ VkSampler vka_samp_default(void) {
 // storage. The hash is mem_hash (64-bit FNV-1a over 8-byte words); a changed page that hashes the same would keep the older content until its next write
 enum { SB_PG = 4096, SB_MAXPG = 16384 };
 static uint64_t g_same_skips, g_same_parts, g_same_bytes;
+enum { REUP_DIAG_REASONS = 8 };
+static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_full, g_reup_diag_fallback;
+static uint64_t g_same_reject[REUP_DIAG_REASONS];
+enum { SAME_R_DISABLED, SAME_R_EXCLUDED, SAME_R_UNMAPPED, SAME_R_GW, SAME_R_NAN, SAME_R_NO_HASH, SAME_R_DIRTY_RACE, SAME_R_OTHER };
+static void same_reject(int reason) { if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_same_reject[reason]++; }
 static int same_ok(vka_img *im) {
-    if (!VKA_ENV("DM_VK_REUP_SAME", 1) || im->vpool || im->vbind || im->vtrack || im->is_video || im->gpu_owned || !im->mem || vka_nan_on()) return 0;
-    if (dm_guest_unmapped((uintptr_t)im->mem, im->L.size)) return 0;
-    uint64_t seen; uint8_t *gc = gw_content(im->mem, im->L.size, &seen); if (gc) { free(gc); return 0; }
+    if (!VKA_ENV("DM_VK_REUP_SAME", 1)) { same_reject(SAME_R_DISABLED); return 0; }
+    if (im->vpool || im->vbind || im->vtrack || im->is_video || im->gpu_owned || !im->mem) { same_reject(SAME_R_EXCLUDED); return 0; }
+    if (vka_nan_on()) { same_reject(SAME_R_NAN); return 0; }
+    if (dm_guest_unmapped((uintptr_t)im->mem, im->L.size)) { same_reject(SAME_R_UNMAPPED); return 0; }
+    uint64_t seen; uint8_t *gc = gw_content(im->mem, im->L.size, &seen);
+    if (gc) { free(gc); same_reject(SAME_R_GW); return 0; }
     return 1;
 }
 static uint32_t sb_pages(const vka_img *im, uintptr_t *pa0) { uintptr_t a = (uintptr_t)im->mem, e = a + im->L.size; *pa0 = a & ~(uintptr_t)(SB_PG - 1); return (uint32_t)((e - *pa0 + SB_PG - 1) / SB_PG); }
@@ -5269,14 +5279,14 @@ static void sb_span(const vka_img *im, uintptr_t pa0, size_t lo, size_t hi, uint
 // which (*st: the stamp taken before them, for same_note; 0 = none taken)
 static int same_skip(vka_img *im, size_t *lo, size_t *hi, uint64_t *st) {
     *st = 0;
-    if (!im->sb_ok || !im->sb_ph) return 0;
+    if (!im->sb_ok || !im->sb_ph) { same_reject(SAME_R_NO_HASH); return 0; }
     if (!same_ok(im)) { im->sb_ok = 0; return 0; }
-    uintptr_t pa0; if (sb_pages(im, &pa0) != im->sb_np) { im->sb_ok = 0; return 0; }
+    uintptr_t pa0; if (sb_pages(im, &pa0) != im->sb_np) { same_reject(SAME_R_OTHER); im->sb_ok = 0; return 0; }
     uint32_t k0, k1; sb_span(im, pa0, *lo, *hi, &k0, &k1);
     uint64_t t = nvn_dirty_now(); nvn_dirty_protect(im->mem, im->L.size);   // stamp, protect, then read (upload_tracked)
     int64_t c0 = -1, c1 = -1;
     for (uint32_t k = k0; k < k1; k++) if (sb_page_written(im, pa0, k, im->stamp) && sb_hash_page(im, pa0, k) != im->sb_ph[k]) { if (c0 < 0) c0 = k; c1 = k + 1; }   // (an unwritten page holds the image's bytes)
-    if (nvn_dirty_since_span(im->span, im->mem, im->L.size, t)) return 0;   // written while hashed: all of it
+    if (nvn_dirty_since_span(im->span, im->mem, im->L.size, t)) { same_reject(SAME_R_DIRTY_RACE); return 0; }   // written while hashed: all of it
     *st = t;
     size_t was = *hi - *lo;
     if (c0 < 0) {
@@ -5311,6 +5321,15 @@ static void same_note(vka_img *im, size_t lo, size_t hi, uint64_t st) {
 // line with the totals and one per texture for the 16 with the most bytes: serial, size, format, flags, its storage (guest address, bytes), re-uploads a second, the written range's
 // MB a second, and the share whose written range held the same bytes as at its previous re-upload (a game rewriting unchanged data, or a write beside the texture in a shared page).
 // Under g_tmu, on the replay thread. The hash reads the written range of the storage once per re-upload (skipped where the guest unmapped a page)
+static uint64_t reup_dirty_page_bytes(vka_img *im, uint64_t stamp) {
+    uintptr_t a = (uintptr_t)im->mem, e = a + im->L.size;
+    uintptr_t p = a & ~(uintptr_t)(SB_PG - 1); uint64_t bytes = 0;
+    for (; p < e; p += SB_PG) {
+        uintptr_t x = p < a ? a : p, y = p + SB_PG < e ? p + SB_PG : e;
+        if (y > x && nvn_dirty_since_span(im->span, (const void *)x, y - x, stamp)) bytes += y - x;
+    }
+    return bytes;
+}
 static void reup_note(vka_img *im, size_t lo, size_t hi) {
     if (VKA_ENV("DM_VK_REUP_LOG", 0) <= 0 || hi <= lo) return;
     im->dg_n++; im->dg_bytes += hi - lo;
@@ -5334,9 +5353,25 @@ static void reup_print(void) {
         if (im->dg_bytes > top[m]->dg_bytes) top[m] = im;
     }
     qsort(top, (size_t)nt, sizeof *top, reup_cmp);
-    static uint64_t sk0, sp0, sb0; uint64_t sk = g_same_skips - sk0, sp = g_same_parts - sp0, sbb = g_same_bytes - sb0; sk0 = g_same_skips; sp0 = g_same_parts; sb0 = g_same_bytes;
+    static uint64_t sk0, sp0, sb0, bd0, dd0, bn0, fu0, fb0;
+    uint64_t sk = g_same_skips - sk0, sp = g_same_parts - sp0, sbb = g_same_bytes - sb0;
+    uint64_t bd = g_reup_diag_bound - bd0, dd = g_reup_diag_dirty - dd0, bn = g_reup_diag_band - bn0, fu = g_reup_diag_full - fu0, fb = g_reup_diag_fallback - fb0;
+    sk0 = g_same_skips; sp0 = g_same_parts; sb0 = g_same_bytes;
+    bd0 = g_reup_diag_bound; dd0 = g_reup_diag_dirty; bn0 = g_reup_diag_band; fu0 = g_reup_diag_full; fb0 = g_reup_diag_fallback;
     VLOG("re-uploads (%.1f s, DM_VK_REUP_LOG): %d textures, %.0f a second, %.1f MB a second of written ranges, %.0f %% with the same bytes as the time before; DM_VK_REUP_SAME: %.0f a second skipped, %.0f narrowed, %.1f MB a second not uploaded",
          s, nimg, tn / s, tb / s / 1e6, tn ? 100.0 * ts / tn : 0.0, sk / s, sp / s, sbb / s / 1e6);
+    VLOG("re-upload bytes: bounding %.2f MB/s, dirty pages %.2f MB/s, bands copied %.2f MB/s, upload_tracked %.2f MB/s, partial-to-full fallbacks %.1f/s",
+         bd / s / 1e6, dd / s / 1e6, bn / s / 1e6, fu / s / 1e6, fb / s);
+    VLOG("DM_VK_REUP_SAME rejects/s: no hash %llu, excluded %llu, unmapped %llu, GPU content %llu, NAN scan %llu, disabled %llu, dirty during hash %llu, other %llu",
+         (unsigned long long)(g_same_reject[SAME_R_NO_HASH] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_EXCLUDED] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_UNMAPPED] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_GW] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_NAN] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_DISABLED] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_DIRTY_RACE] / (uint64_t)s),
+         (unsigned long long)(g_same_reject[SAME_R_OTHER] / (uint64_t)s));
+    memset(g_same_reject, 0, sizeof g_same_reject);
     for (int k = 0; k < nt; k++) {
         vka_img *im = top[k];
         VLOG("  re-upload serial %llu %ux%u x%u levels %u format %#x flags %#x target %d%s: storage %#llx+%#llx, %.1f a second, %.2f MB a second, same bytes %.0f %%",
@@ -5538,6 +5573,9 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
             size_t lo, hi;
             if (!nvn_dirty_bounds_since(im->span, im->mem, size, im->stamp, &lo, &hi)) continue;
             reup_note(im, lo, hi);   // PEANUTS: DM_VK_REUP_LOG
+            int reup_diag = VKA_ENV("DM_VK_REUP_LOG", 0) > 0;
+            uint64_t dirty_stamp = im->stamp;
+            if (reup_diag) { g_reup_diag_bound += hi - lo; g_reup_diag_dirty += reup_dirty_page_bytes(im, dirty_stamp); }
             uint64_t sst; if (same_skip(im, &lo, &hi, &sst)) continue;   // PEANUTS: DM_VK_REUP_SAME (may narrow [lo, hi) to the changed pages)
             tex_t t = {0}; t.serial = im->serial; t.d = im->d; t.L = im->L; t.mem = (uint8_t *)im->mem;
             if (wbf) { uint64_t k = ++g_wbf_up; if (k <= 4 || !(k & (k - 1))) VLOG("texture serial %llu %ux%u format %#x: the CPU wrote it after its copy-back, its written part uploaded (%llu so far; %llu scans waited for a copy-back)",
@@ -5545,6 +5583,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
             int rows = VKA_ENV("DM_VK_ROWS", 1);
             if (rows && upload_rows_tracked(im, &t, cb, lo, hi)) { same_note(im, lo, hi, sst); continue; }   // PEANUTS: same_note (DM_VK_REUP_SAME)
             if (upload_bands_tracked(im, &t, cb, lo, hi, im->stamp)) { same_note(im, lo, hi, sst); if (g_reup++ < 8) VLOG("texture serial %llu %ux%u format %#x: the bands of its storage that changed re-uploaded", (unsigned long long)im->serial, im->w, im->h, im->d.format); continue; }
+            if (reup_diag) g_reup_diag_fallback++;
             upload_tracked(im, &t, cb); same_note(im, lo, hi, sst);
             if (g_reup++ < 8) VLOG("texture serial %llu %ux%u format %#x flags %#x target %d: its storage changed, re-uploaded", (unsigned long long)im->serial, im->w, im->h, im->d.format, im->d.flags, im->d.target);
         }

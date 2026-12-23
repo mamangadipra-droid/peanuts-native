@@ -1427,6 +1427,7 @@ static int img_edges_clean(vka_img *im) {
                                   (unsigned long long)im->serial, im->w, im->h, im->d.format, (unsigned long long)g_edge_skips);
     return 1;
 }
+static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_full, g_reup_diag_fallback;
 static void upload_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // stamp, protect, then read (nvn_mtl.m pkg_upload): a write during the copy is seen at the next check
     if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_full += t->L.size;
     im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);
@@ -5240,7 +5241,6 @@ VkSampler vka_samp_default(void) {
 enum { SB_PG = 4096, SB_MAXPG = 16384 };
 static uint64_t g_same_skips, g_same_parts, g_same_bytes;
 enum { REUP_DIAG_REASONS = 8 };
-static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_full, g_reup_diag_fallback;
 static uint64_t g_same_reject[REUP_DIAG_REASONS];
 enum { SAME_R_DISABLED, SAME_R_EXCLUDED, SAME_R_UNMAPPED, SAME_R_GW, SAME_R_NAN, SAME_R_NO_HASH, SAME_R_DIRTY_RACE, SAME_R_OTHER };
 static void same_reject(int reason) { if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_same_reject[reason]++; }

@@ -823,6 +823,12 @@ uint64_t mtl_upload_bytes(void) { return atomic_load(&g_up_bytes); }
 // New images (vka_tex_get: the search for one to share, the cache's prune, the image, its memory and its first content, the uploads above included), cumulative: the
 // [longframe] line's "new images" (vka_perf.c mtl_frame_extra), which tells a frame of many first texture uses from one of slow uploads
 static _Atomic uint64_t g_new_ns, g_new_n;
+static _Atomic uint64_t g_tbuf_big_use_samp, g_tbuf_big_use_view, g_tbuf_big_use_get;
+static int t_view_samp;
+static void tbuf_big_use(_Atomic uint64_t *counter, const vka_img *im) {
+    if (im && VKA_ENV("DM_VK_REUP_LOG", 0) > 0 && im->d.target == NVN_TEXTURE_TARGET_BUFFER && im->L.size >= (1u << 20))
+        atomic_fetch_add_explicit(counter, 1, memory_order_relaxed);
+}
 void vka_tex_new_stats(uint64_t *n, uint64_t *ns) { *n = atomic_load_explicit(&g_new_n, memory_order_relaxed); *ns = atomic_load_explicit(&g_new_ns, memory_order_relaxed); }
 // mem_any over guest storage: pages the guest has not mapped are skipped (inaccessible; they read as zeros: unmapped_content)
 static int mem_any_mapped(const uint8_t *c, const tex_t *t) {
@@ -2722,6 +2728,7 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
                 VLOG("texture serial %llu: late video pool detection, marked linear (stride %u)", (unsigned long long)im->serial, im->d.stride);
             }
         }
+        tbuf_big_use(&g_tbuf_big_use_get, im);
         pthread_mutex_unlock(&g_tmu);
         return im;
     }
@@ -2828,6 +2835,7 @@ vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb) {
     }
     if (im) { im->last_frame = vka_frame(); im->last_fence = vka_fence_last(); }
     map_put(t->serial, im);
+    tbuf_big_use(&g_tbuf_big_use_get, im);
     pthread_mutex_unlock(&g_tmu);
     if (throttle) vka_up_throttle();
     return im;
@@ -4546,6 +4554,8 @@ VkImageView vka_tex_id_view_rec(int id, VkCommandBuffer cb, uint8_t dim, int sto
     vmemo *m = vm_slot(id, dim);
     if (vm_hit(m, id, dim)) {
         if (m->im) { m->im->last_frame = vka_frame(); m->im->last_fence = vka_fence_last(); }
+        tbuf_big_use(&g_tbuf_big_use_view, m->im);
+        if (t_view_samp) tbuf_big_use(&g_tbuf_big_use_samp, m->im);
         if (actual) *actual = m->fmt;   // PEANUTS
         return m->v;
     }
@@ -4559,7 +4569,7 @@ VkImageView vka_tex_id_view_rec(int id, VkCommandBuffer cb, uint8_t dim, int sto
 // PEANUTS(upstream-candidate): the same read through sampler ID sid (0: not known), whose pinned level a view of the open pass's own target follows (fb_view_levels).
 // Such a view is never memoized (above), so the memo needs no sampler
 VkImageView vka_tex_id_view_samp_rec(int id, int sid, VkCommandBuffer cb, uint8_t dim, int storage, VkFormat *actual) {   // PEANUTS: actual (vka_tex_id_view_rec)
-    t_view_sid = sid; VkImageView v = vka_tex_id_view_rec(id, cb, dim, storage, actual); t_view_sid = 0;
+    t_view_sid = sid; t_view_samp = 1; VkImageView v = vka_tex_id_view_rec(id, cb, dim, storage, actual); t_view_samp = 0; t_view_sid = 0;
     return v;
 }
 int vka_tex_id_pending_rec(int id, uint8_t dim) {   // 0 at once when the memo holds the ID (its image was made)
@@ -4986,6 +4996,8 @@ static VkImageView id_view(int id, VkCommandBuffer cb, uint8_t dim, int storage,
     pthread_mutex_unlock(&g_tmu);
     nvn_pool_use(1); g_first_sampled = !storage; vka_img *im = treg_dead(id, &e) ? NULL : vka_tex_get(&e.t, cb); g_first_sampled = 0; nvn_pool_use(0);
     if (!im) return VK_NULL_HANDLE;
+    tbuf_big_use(&g_tbuf_big_use_view, im);
+    if (t_view_samp) tbuf_big_use(&g_tbuf_big_use_samp, im);
     pthread_mutex_lock(&g_tmu); im->holds++; pthread_mutex_unlock(&g_tmu);
     int vt = dim_view_type(dim);
     if (vt < 0) { pthread_mutex_lock(&g_tmu); im_unhold_locked(im); pthread_mutex_unlock(&g_tmu); return VK_NULL_HANDLE; }
@@ -5217,6 +5229,7 @@ int vka_tex_img_samp_rec(int tid, int sid, VkCommandBuffer cb, uint8_t dim, uint
         vksm_stamp_valid(g_tmap_gen, m->stamp) && !in_fb(m->im)) {   // PEANUTS(upstream-candidate)
         if (m->im->last_frame != frame) m->im->last_frame = frame;
         if (m->im->last_fence != fence) m->im->last_fence = fence;
+        tbuf_big_use(&g_tbuf_big_use_samp, m->im);
         *out_v = m->v; *out_s = m->s;
         return 1;
     }
@@ -5444,6 +5457,13 @@ static void reup_print(void) {
     static uint64_t t0; uint64_t now = now_ns(); if (!t0) { t0 = now; return; }
     if (now - t0 < (uint64_t)ms * 1000000ull) return;
     double s = (now - t0) / 1e9; t0 = now;
+    static uint64_t tbuf_samp0, tbuf_view0, tbuf_get0;
+    uint64_t tbuf_samp = atomic_load_explicit(&g_tbuf_big_use_samp, memory_order_relaxed);
+    uint64_t tbuf_view = atomic_load_explicit(&g_tbuf_big_use_view, memory_order_relaxed);
+    uint64_t tbuf_get = atomic_load_explicit(&g_tbuf_big_use_get, memory_order_relaxed);
+    VLOG("tbuf>=1MiB vka_img uses/s: samp %.1f, view %.1f, get %.1f",
+         (tbuf_samp - tbuf_samp0) / s, (tbuf_view - tbuf_view0) / s, (tbuf_get - tbuf_get0) / s);
+    tbuf_samp0 = tbuf_samp; tbuf_view0 = tbuf_view; tbuf_get0 = tbuf_get;
     enum { TOP = 16 }; vka_img *top[TOP]; int nt = 0, nimg = 0; uint64_t tn = 0, tb = 0, ts = 0;
     for (int i = 0; i < g_nlive; i++) {
         vka_img *im = g_live[i]; if (!im->dg_n) continue;

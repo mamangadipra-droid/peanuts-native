@@ -1811,6 +1811,7 @@ static void tbuf_img_route_log(int tid, int what, int desc, int gpu, int made, i
     uint64_t addr; uint32_t elems; int format; vka_fmt f;
     if (!vka_tex_id_buffer(tid, &addr, &elems, &format) || !elems || !vka_fmt_of(format, &f) ||
         (uint64_t)elems * f.bpb < (1ull << 20)) return;
+    if (gpu && made && fresh) return;
     static struct { int tid, what, desc; } seen[64];
     static unsigned next;
     for (unsigned i = 0; i < 64; i++)

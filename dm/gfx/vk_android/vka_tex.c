@@ -1444,7 +1444,7 @@ static void gw_late_diag_note(const vka_img *im, const gw_t *w) {
     int slot = -1, empty = -1, smallest = 0;
     for (int i = 0; i < GW_LATE_DIAG_SLOTS; i++) {
         gw_late_diag_t *d = &g_gw_late_diag[i];
-        if (d->calls && d->serial == im->serial && d->kind == w->kind) {
+        if (d->calls && d->serial == im->serial) {
             slot = i;
             break;
         }
@@ -1462,6 +1462,7 @@ static void gw_late_diag_note(const vka_img *im, const gw_t *w) {
     gw_late_diag_t *d = &g_gw_late_diag[slot];
     uint64_t wb = w->hi - w->lo;
     d->img_size = im->L.size;
+    d->kind = w->kind;
     d->calls++;
     d->image_bytes += im->L.size;
     d->write_bytes += wb;
@@ -5460,6 +5461,7 @@ static void reup_print(void) {
              (unsigned long long)d->last_w_seq);
         memset(d, 0, sizeof *d);
     }
+    memset(g_gw_late_diag, 0, sizeof g_gw_late_diag);
     g_gw_late_diag_ovf = 0;
     VLOG("DM_VK_REUP_SAME rejects/s: no hash %llu, excluded %llu, unmapped %llu, GPU content %llu, NAN scan %llu, disabled %llu, dirty during hash %llu, other %llu",
          (unsigned long long)(g_same_reject[SAME_R_NO_HASH] / (uint64_t)s),

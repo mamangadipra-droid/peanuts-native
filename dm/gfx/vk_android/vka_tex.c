@@ -5436,22 +5436,22 @@ static void reup_print(void) {
          full_by[UP_REDO] / s / 1e6, (unsigned long long)(full_cnt[UP_REDO] / s),
          full_by[UP_GW_LATE] / s / 1e6, (unsigned long long)(full_cnt[UP_GW_LATE] / s),
          full_by[UP_FALLBACK] / s / 1e6, (unsigned long long)(full_cnt[UP_FALLBACK] / s));
-    int top[GW_LATE_DIAG_TOP], ntop = 0;
+    int diag_top[GW_LATE_DIAG_TOP], ntop = 0;
     for (int n = 0; n < GW_LATE_DIAG_TOP; n++) {
         int best = -1;
         for (int i = 0; i < GW_LATE_DIAG_SLOTS; i++) {
             if (!g_gw_late_diag[i].calls) continue;
             int used = 0;
-            for (int j = 0; j < ntop; j++) if (top[j] == i) { used = 1; break; }
+            for (int j = 0; j < ntop; j++) if (diag_top[j] == i) { used = 1; break; }
             if (!used && (best < 0 || g_gw_late_diag[i].image_bytes > g_gw_late_diag[best].image_bytes))
                 best = i;
         }
         if (best < 0) break;
-        top[ntop++] = best;
+        diag_top[ntop++] = best;
     }
     VLOG("gw_late top serial (overflow/replacements %llu):", (unsigned long long)g_gw_late_diag_ovf);
     for (int i = 0; i < ntop; i++) {
-        gw_late_diag_t *d = &g_gw_late_diag[top[i]];
+        gw_late_diag_t *d = &g_gw_late_diag[diag_top[i]];
         const char *kind = d->kind == GW_COPY ? "copy" : d->kind == GW_FILL ? "fill" : d->kind == GW_UPDATE ? "update" : "store";
         VLOG("  serial %llu kind %s image %llu write_avg %.0f write_max %llu calls/s %.1f MB/s %.2f dup_prepare/s %.1f last_gw_seen %llu last_w_seq %llu",
              (unsigned long long)d->serial, kind, (unsigned long long)d->img_size,

@@ -1428,8 +1428,49 @@ static int img_edges_clean(vka_img *im) {
     return 1;
 }
 enum { UP_SOFT, UP_CREATE, UP_REDO, UP_GW_LATE, UP_FALLBACK, UP_N = 5 };
+enum { GW_LATE_DIAG_SLOTS = 128, GW_LATE_DIAG_TOP = 16 };
+typedef struct {
+    uint64_t serial, img_size, calls, image_bytes, write_bytes, max_write;
+    uint64_t last_prepare, duplicate_prepare, last_gw_seen, last_w_seq;
+    uint32_t kind;
+} gw_late_diag_t;
+static gw_late_diag_t g_gw_late_diag[GW_LATE_DIAG_SLOTS];
+static uint64_t g_gw_prepare_id = 1, g_gw_late_diag_ovf;
 static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_band_partial, g_reup_diag_full, g_reup_diag_fallback;
 static uint64_t g_reup_diag_full_by[UP_N], g_reup_diag_full_cnt[UP_N];
+
+static void gw_late_diag_note(const vka_img *im, const gw_t *w) {
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) <= 0) return;
+    int slot = -1, empty = -1, smallest = 0;
+    for (int i = 0; i < GW_LATE_DIAG_SLOTS; i++) {
+        gw_late_diag_t *d = &g_gw_late_diag[i];
+        if (d->calls && d->serial == im->serial && d->kind == w->kind) {
+            slot = i;
+            break;
+        }
+        if (!d->calls && empty < 0) empty = i;
+        if (d->image_bytes < g_gw_late_diag[smallest].image_bytes)
+            smallest = i;
+    }
+    if (slot < 0) {
+        if (empty >= 0) slot = empty;
+        else { slot = smallest; g_gw_late_diag_ovf++; }
+        memset(&g_gw_late_diag[slot], 0, sizeof g_gw_late_diag[slot]);
+        g_gw_late_diag[slot].serial = im->serial;
+        g_gw_late_diag[slot].kind = w->kind;
+    }
+    gw_late_diag_t *d = &g_gw_late_diag[slot];
+    uint64_t wb = w->hi - w->lo;
+    d->img_size = im->L.size;
+    d->calls++;
+    d->image_bytes += im->L.size;
+    d->write_bytes += wb;
+    if (wb > d->max_write) d->max_write = wb;
+    if (d->last_prepare == g_gw_prepare_id) d->duplicate_prepare++;
+    d->last_prepare = g_gw_prepare_id;
+    d->last_gw_seen = im->gw_seen;
+    d->last_w_seq = w->seq;
+}
 static void upload_tracked_from(vka_img *im, const tex_t *t, VkCommandBuffer cb, int src) {   // stamp, protect, then read (nvn_mtl.m pkg_upload): a write during the copy is seen at the next check
     if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) { g_reup_diag_full += t->L.size; g_reup_diag_full_by[src] += t->L.size; g_reup_diag_full_cnt[src]++; }
     im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);
@@ -5394,6 +5435,32 @@ static void reup_print(void) {
          full_by[UP_REDO] / s / 1e6, (unsigned long long)(full_cnt[UP_REDO] / s),
          full_by[UP_GW_LATE] / s / 1e6, (unsigned long long)(full_cnt[UP_GW_LATE] / s),
          full_by[UP_FALLBACK] / s / 1e6, (unsigned long long)(full_cnt[UP_FALLBACK] / s));
+    int top[GW_LATE_DIAG_TOP], ntop = 0;
+    for (int n = 0; n < GW_LATE_DIAG_TOP; n++) {
+        int best = -1;
+        for (int i = 0; i < GW_LATE_DIAG_SLOTS; i++) {
+            if (!g_gw_late_diag[i].calls) continue;
+            int used = 0;
+            for (int j = 0; j < ntop; j++) if (top[j] == i) { used = 1; break; }
+            if (!used && (best < 0 || g_gw_late_diag[i].image_bytes > g_gw_late_diag[best].image_bytes))
+                best = i;
+        }
+        if (best < 0) break;
+        top[ntop++] = best;
+    }
+    VLOG("gw_late top serial (overflow/replacements %llu):", (unsigned long long)g_gw_late_diag_ovf);
+    for (int i = 0; i < ntop; i++) {
+        gw_late_diag_t *d = &g_gw_late_diag[top[i]];
+        const char *kind = d->kind == GW_COPY ? "copy" : d->kind == GW_FILL ? "fill" : d->kind == GW_UPDATE ? "update" : "store";
+        VLOG("  serial %llu kind %s image %llu write_avg %.0f write_max %llu calls/s %.1f MB/s %.2f dup_prepare/s %.1f last_gw_seen %llu last_w_seq %llu",
+             (unsigned long long)d->serial, kind, (unsigned long long)d->img_size,
+             d->calls ? (double)d->write_bytes / d->calls : 0.0,
+             (unsigned long long)d->max_write, d->calls / s, d->image_bytes / s / 1e6,
+             d->duplicate_prepare / s, (unsigned long long)d->last_gw_seen,
+             (unsigned long long)d->last_w_seq);
+        memset(d, 0, sizeof *d);
+    }
+    g_gw_late_diag_ovf = 0;
     VLOG("DM_VK_REUP_SAME rejects/s: no hash %llu, excluded %llu, unmapped %llu, GPU content %llu, NAN scan %llu, disabled %llu, dirty during hash %llu, other %llu",
          (unsigned long long)(g_same_reject[SAME_R_NO_HASH] / (uint64_t)s),
          (unsigned long long)(g_same_reject[SAME_R_EXCLUDED] / (uint64_t)s),
@@ -5417,6 +5484,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
     bindless_init();
     nvn_pool_use(1);   // the re-uploads below read guest storage: no pool is finalized (and unmapped) under them. Taken before g_tmu, as write_tex does
     pthread_mutex_lock(&g_tmu);
+    ++g_gw_prepare_id;
     g_recorded_fence = vto_retire_fence(g_recorded_fence, fence);   // PEANUTS: before draining writes or releasing the table lock; never move back on another queue
     pfb_consume_locked();   // the texture IDs read through the pool in submissions done: their images stamped used, null slots written again with their images ("Texture pool reads")
     vka_tex_prune_locked();   // (the limit measured again every 60 frames; nothing to do under it)
@@ -5520,6 +5588,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                 if (w->lo >= a + im->L.size || im->gw_seen >= w->seq || im->gpu_owned) continue;
                 if (keep && !GW_TAKES(im)) continue;
                 tex_t t = {0}; t.serial = im->serial; t.d = im->d; t.L = im->L; t.mem = (uint8_t *)im->mem;
+                gw_late_diag_note(im, w);
                 if (im->track) upload_tracked_from(im, &t, cb, UP_GW_LATE); else upload_fill(im, &t, cb);
                 g_gw_late++; if (g_gw_late <= 8 || !(g_gw_late & (g_gw_late - 1))) VLOG("textures re-uploaded after a GPU write into their storage: %llu (uploads that applied pending GPU writes: %llu; pages raw global memory stores wrote: %llu)", (unsigned long long)g_gw_late, (unsigned long long)g_gw_over, (unsigned long long)g_gml_pages);
                 if (g_gw_late <= 8) VLOG("texture serial %llu %ux%u format %#x: a GPU write into its storage (%s %#llx+%#llx) is done, re-uploaded", (unsigned long long)im->serial, im->w, im->h, im->d.format,

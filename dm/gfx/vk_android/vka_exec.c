@@ -1261,7 +1261,7 @@ static void copy_bt(const p_copy_b2t *c, int to_tex) {
         if (!is3d) for (int z = 0; z < nz; z++) if (!vka_tex_b2t_mirror(g_cb, im, c->tex, lv_game, l0 + (unsigned)(c->r.zoffset + z), &c->r, bounce ? s.buf : b, (bounce ? s.off : o) + (VkDeviceSize)z * img, row, row * rows)) break;
     }
     else {
-        vka_tex_gw_opaque(c->src, span);
+        vka_tex_gw_opaque_from(c->src, span, GW_P_TEX2BUF);
         vk.vkCmdCopyImageToBuffer(g_cb, im->img, VK_IMAGE_LAYOUT_GENERAL, bounce ? s.buf : b, (uint32_t)n, rg);
         if (bounce) {
             vka_barrier(g_cb);

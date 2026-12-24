@@ -989,7 +989,7 @@ static uint64_t mem_hash(const uint8_t *p, uint64_t n) { uint64_t h = 1469598103
 //     know at recording (shader stores, texture → buffer copies), and images first used before the write
 // Images whose content is the GPU's (gpu_owned: render targets, copy destinations) keep it, as for CPU writes
 enum { GW_COPY, GW_FILL, GW_UPDATE, GW_OPAQUE };
-typedef struct { uint64_t lo, hi, src, seq, fence; uint32_t kind, value; uint8_t *data; uint8_t queued; } gw_t;   // PEANUTS: queued (vka_tex_gw_part)
+typedef struct { uint64_t lo, hi, src, seq, fence; uint32_t kind, value; uint8_t *data; uint8_t queued, producer; } gw_t;   // PEANUTS: queued (vka_tex_gw_part)
 static gw_t *g_gw; static int g_ngw, g_gwcap; static uint64_t g_gwseq = 1, g_gw_over, g_gw_late;
 static _Atomic uint64_t g_gwseq_atom = 1; static _Atomic int g_ngw_atom;   // PEANUTS: lock-free mirrors of g_gwseq and g_ngw (updated under g_tmu)
 // PEANUTS begin: lock-free 64-KiB chunk bloom filter + 16-entry wide-range table for g_gw (g_gwf) and storage-texel-buffer writes (g_gwtbf)
@@ -1060,7 +1060,7 @@ static _Atomic int g_gw_tb;   // PEANUTS: the entries of g_gw that are a storage
 static _Atomic uint64_t g_gw_other;   // PEANUTS: writes to g_gw that are not inline updates (copies, fills, opaque writes, raw global stores): a shadow of a uniform buffer made before one is stale (vka_ub_defer.h memo)
 uint64_t vka_tex_gw_other(void) { return atomic_load_explicit(&g_gw_other, memory_order_relaxed); }
 int vka_tex_gw_has(void) { return atomic_load_explicit(&g_ngw_atom, memory_order_acquire) != 0; }   // PEANUTS
-static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t value, const void *data) {
+static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t value, const void *data, gw_prod producer) {
     if (kind != GW_UPDATE) atomic_fetch_add_explicit(&g_gw_other, 1, memory_order_relaxed);
     if (!n) return;
     vka_tbuf_wrote(dst, n);   // (images of buffer textures over it are copied again at their next use)
@@ -1069,7 +1069,7 @@ static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t va
     if (kind == GW_OPAQUE)   // the same range again in this submission (a storage buffer bound by draw after draw): one entry, at the newest place
         for (int i = g_ngw - 1; i >= 0 && i >= g_ngw - 16 && !g_gw[i].fence; i--) if (g_gw[i].kind == GW_OPAQUE && g_gw[i].lo == dst && g_gw[i].hi == dst + n) {
             gwix_unindex_from(i);   // PEANUTS
-            gw_t w = g_gw[i]; memmove(&g_gw[i], &g_gw[i + 1], (size_t)(g_ngw - 1 - i) * sizeof *g_gw); w.seq = g_gwseq++; atomic_store_explicit(&g_gwseq_atom, g_gwseq, memory_order_release); /* PEANUTS */ if (value && !w.value) { atomic_fetch_add_explicit(&g_gw_tb, 1, memory_order_relaxed); gwf_add(&g_gwtbf, dst, dst + n); } w.value |= value; /* PEANUTS: a storage texel buffer's flag stays (vka_tex_gw_tbuf), counted in g_gw_tb */ g_gw[g_ngw - 1] = w;
+            gw_t w = g_gw[i]; memmove(&g_gw[i], &g_gw[i + 1], (size_t)(g_ngw - 1 - i) * sizeof *g_gw); w.seq = g_gwseq++; w.producer = (uint8_t)producer; atomic_store_explicit(&g_gwseq_atom, g_gwseq, memory_order_release); /* PEANUTS */ if (value && !w.value) { atomic_fetch_add_explicit(&g_gw_tb, 1, memory_order_relaxed); gwf_add(&g_gwtbf, dst, dst + n); } w.value |= value; /* PEANUTS: a storage texel buffer's flag stays (vka_tex_gw_tbuf), counted in g_gw_tb */ g_gw[g_ngw - 1] = w;
             gwix_index_from(i); pthread_mutex_unlock(&g_tmu); return; }   // PEANUTS: gwix_index_from
     if (kind == GW_UPDATE)   // the same inline update range again in this submission (Splatoon Raiders' 1,550 occlusion queries: 11,010 updates to 7 ranges): overwrite in place
         for (int i = g_ngw - 1; i >= 0 && i >= g_ngw - 16 && !g_gw[i].fence; i--) {
@@ -1083,21 +1083,23 @@ static void gw_add(int kind, uint64_t dst, uint64_t n, uint64_t src, uint32_t va
             }
             if (g_gw[i].lo < dst + n && dst < g_gw[i].hi) break;
         }
-    uint8_t *cp = NULL; if (kind == GW_UPDATE && (cp = malloc(n))) memcpy(cp, data, n); else if (kind == GW_UPDATE) kind = GW_OPAQUE;
-    g_gw[g_ngw++] = (gw_t){dst, dst + n, src, g_gwseq++, 0, (uint32_t)kind, value, cp};
+    uint8_t *cp = NULL; if (kind == GW_UPDATE && (cp = malloc(n))) memcpy(cp, data, n); else if (kind == GW_UPDATE) { kind = GW_OPAQUE; producer = GW_P_UPD_FALLBACK; }
+    g_gw[g_ngw++] = (gw_t){.lo = dst, .hi = dst + n, .src = src, .seq = g_gwseq++, .kind = (uint32_t)kind, .value = value, .data = cp, .producer = (uint8_t)producer};
     gwf_add(&g_gwf, dst, dst + n); gwix_index_from(g_ngw - 1);   // PEANUTS
     if (kind == GW_OPAQUE && value) { gwf_add(&g_gwtbf, dst, dst + n); atomic_fetch_add_explicit(&g_gw_tb, 1, memory_order_relaxed); }   // PEANUTS: (g_gw_tb)
     atomic_store_explicit(&g_gwseq_atom, g_gwseq, memory_order_release); atomic_store_explicit(&g_ngw_atom, g_ngw, memory_order_release);   // PEANUTS
     pthread_mutex_unlock(&g_tmu);
 }
-void vka_tex_gw_copy(uint64_t src, uint64_t dst, uint64_t n) { gw_add(GW_COPY, dst, n, src, 0, NULL); }
-void vka_tex_gw_fill(uint64_t dst, uint64_t n, uint32_t value) { gw_add(GW_FILL, dst, n, 0, value, NULL); }
-void vka_tex_gw_update(uint64_t dst, uint64_t n, const void *data) { gw_add(GW_UPDATE, dst, n, 0, 0, data); }
-void vka_tex_gw_opaque(uint64_t dst, uint64_t n) { gw_add(GW_OPAQUE, dst, n, 0, 0, NULL); }
+void vka_tex_gw_copy(uint64_t src, uint64_t dst, uint64_t n) { gw_add(GW_COPY, dst, n, src, 0, NULL, GW_P_UNKNOWN); }
+void vka_tex_gw_fill(uint64_t dst, uint64_t n, uint32_t value) { gw_add(GW_FILL, dst, n, 0, value, NULL, GW_P_UNKNOWN); }
+void vka_tex_gw_update(uint64_t dst, uint64_t n, const void *data) { gw_add(GW_UPDATE, dst, n, 0, 0, data, GW_P_UNKNOWN); }
+void vka_tex_gw_opaque(uint64_t dst, uint64_t n) { vka_tex_gw_opaque_from(dst, n, GW_P_UNKNOWN); }
+void vka_tex_gw_opaque_from(uint64_t dst, uint64_t n, gw_prod producer) { gw_add(GW_OPAQUE, dst, n, 0, 0, NULL, producer); }
 // PEANUTS begin: stores through a storage texel buffer (vka_draw.c tbuf_view): an opaque write like any other (the textures over it are uploaded again once it is done),
 // with value 1 so that a read-only texel buffer over the range is not read through the CPU's copy while the write is not done (vka_tbuf.h; Final Fantasy Resonance's
 // particle instance counts, read from leftover memory in a scene's first frame: a GPU timeout)
-void vka_tex_gw_tbuf(uint64_t dst, uint64_t n) { gw_add(GW_OPAQUE, dst, n, 0, 1, NULL); }
+void vka_tex_gw_tbuf(uint64_t dst, uint64_t n) { vka_tex_gw_tbuf_from(dst, n, GW_P_STEX_BUF); }
+void vka_tex_gw_tbuf_from(uint64_t dst, uint64_t n, gw_prod producer) { gw_add(GW_OPAQUE, dst, n, 0, 1, NULL, producer); }
 int vka_tex_gw_tbuf_pending(uint64_t addr, uint64_t n) {
     int r = 0;
     // (none kept: nothing to look for. Most games never store through a texel buffer, and this is asked for every read-only texel buffer of every draw. The stores
@@ -1157,14 +1159,14 @@ static void gml_entry(void *arg, int k) {   // the bitmap: table entry k (1 + th
     for (int j = g_ngw - 1; j >= 0 && j >= g_ngw - 32; j--) if (g_gw[j].kind == GW_OPAQUE && g_gw[j].lo <= a && g_gw[j].hi >= b) return;
     // PEANUTS: deferred uniform updates keep several shadows (vka_ub_defer.h)
     atomic_fetch_add_explicit(&g_gw_other, 1, memory_order_relaxed);
-    gw_grow(); g_gw[g_ngw++] = (gw_t){a, b, 0, g_gwseq++, c->fence, GW_OPAQUE, 0, NULL}; g_gml_pages += (b - a) >> 12;
+    gw_grow(); g_gw[g_ngw++] = (gw_t){.lo = a, .hi = b, .seq = g_gwseq++, .fence = c->fence, .kind = GW_OPAQUE, .producer = GW_P_GMEM_BITMAP}; g_gml_pages += (b - a) >> 12;
     gwf_add(&g_gwf, a, b); gwix_index_from(g_ngw - 1); atomic_store_explicit(&g_gwseq_atom, g_gwseq, memory_order_release); atomic_store_explicit(&g_ngw_atom, g_ngw, memory_order_release);   // PEANUTS
 }
 static void gml_page(void *arg, uint64_t a) {   // the page-hash set of an older ABI: the 4 KiB page at a was written
     gml_ctx *c = arg;
     // PEANUTS: deferred uniform updates keep several shadows (vka_ub_defer.h)
     atomic_fetch_add_explicit(&g_gw_other, 1, memory_order_relaxed);
-    gw_grow(); g_gw[g_ngw++] = (gw_t){a, a + 4096, 0, g_gwseq++, c->fence, GW_OPAQUE, 0, NULL}; g_gml_pages++;
+    gw_grow(); g_gw[g_ngw++] = (gw_t){.lo = a, .hi = a + 4096, .seq = g_gwseq++, .fence = c->fence, .kind = GW_OPAQUE, .producer = GW_P_GMEM_PAGE}; g_gml_pages++;
     gwf_add(&g_gwf, a, a + 4096); gwix_index_from(g_ngw - 1); atomic_store_explicit(&g_gwseq_atom, g_gwseq, memory_order_release); atomic_store_explicit(&g_ngw_atom, g_ngw, memory_order_release);   // PEANUTS
 }
 static void gml_poll(void) {   // caller holds g_tmu
@@ -1439,6 +1441,39 @@ static uint64_t g_gw_prepare_id = 1, g_gw_late_diag_ovf;
 static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_band_partial, g_reup_diag_full, g_reup_diag_fallback;
 static uint64_t g_reup_diag_full_by[UP_N], g_reup_diag_full_cnt[UP_N];
 
+static const char *gw_prod_name(uint8_t producer) {
+    switch (producer) {
+    case GW_P_SSBO_RW: return "ssbo_rw";
+    case GW_P_STEX_BUF: return "stex_buf";
+    case GW_P_TBUF_VIEW: return "tbuf_view";
+    case GW_P_TEX2BUF: return "tex2buf";
+    case GW_P_BUF2TEX: return "buf2tex";
+    case GW_P_GMEM_BITMAP: return "gmem_bitmap";
+    case GW_P_GMEM_PAGE: return "gmem_page";
+    case GW_P_UPD_FALLBACK: return "upd_fallback";
+    default: return "unknown";
+    }
+}
+// Caller holds g_tmu: bounded recent (serial, producer) dedup for the source diagnostic.
+static int gw_late_source_seen(uint64_t serial, uint8_t producer) {
+    static struct { uint64_t serial; uint8_t producer; } seen[64];
+    static unsigned next;
+    for (unsigned i = 0; i < 64; i++)
+        if (seen[i].serial == serial && seen[i].producer == producer) return 1;
+    seen[next].serial = serial;
+    seen[next].producer = producer;
+    next = (next + 1) % 64;
+    return 0;
+}
+static void gw_late_source_log(const vka_img *im, const gw_t *w) {
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) <= 0 || im->L.size < (1ull << 20) || gw_late_source_seen(im->serial, w->producer)) return;
+    const char *kind = w->kind == GW_COPY ? "copy" : w->kind == GW_FILL ? "fill" : w->kind == GW_UPDATE ? "update" : "store";
+    VLOG("gw_late source: serial=%llu target=%d format=%#x flags=%#x size=%llu wh=%ux%u mode=%u from_mem=%u track=%u gpu_owned=%u write=[%#llx,%#llx) wb=%llu kind=%s data=%d seq=%llu fence=%llu gw_seen=%llu producer=%s",
+         (unsigned long long)im->serial, im->d.target, (unsigned)im->d.format, (unsigned)im->d.flags, (unsigned long long)im->L.size,
+         (unsigned)im->w, (unsigned)im->h, (unsigned)im->mode, (unsigned)im->from_mem, (unsigned)im->track, (unsigned)im->gpu_owned,
+         (unsigned long long)w->lo, (unsigned long long)w->hi, (unsigned long long)(w->hi - w->lo), kind, w->data != NULL,
+         (unsigned long long)w->seq, (unsigned long long)w->fence, (unsigned long long)im->gw_seen, gw_prod_name(w->producer));
+}
 static void gw_late_diag_note(const vka_img *im, const gw_t *w) {
     if (VKA_ENV("DM_VK_REUP_LOG", 0) <= 0) return;
     int slot = -1, empty = -1, smallest = 0;
@@ -3397,7 +3432,7 @@ int vka_tex_b2t_mirror(VkCommandBuffer cb, const vka_img *im, const tex_t *t, un
     // ran with this pass's two storage buffers bound
     vka_dyn_invalidate();
     vka_barrier(cb);   // later copies and reads of the storage see it
-    vka_tex_gw_opaque((uint64_t)(uintptr_t)t->mem + base, bytes);   // other images over the range are uploaded again once the write is done (the copy's own image is gpu_owned: it keeps its content)
+    vka_tex_gw_opaque_from((uint64_t)(uintptr_t)t->mem + base, bytes, GW_P_BUF2TEX);   // other images over the range are uploaded again once the write is done (the copy's own image is gpu_owned: it keeps its content)
     static _Atomic unsigned logs; unsigned n = atomic_fetch_add(&logs, 1);
     if (n < 8 || !(n & 1023)) VLOG("buffer -> texture copy #%u into serial %llu %ux%u format %#x level %u layer %u: mirrored into its block-linear storage %p+%#llx (%#llx bytes)", n + 1, (unsigned long long)im->serial, im->w, im->h,
                                    im->d.format, level, layer, (void *)t->mem, (unsigned long long)base, (unsigned long long)bytes);
@@ -5590,6 +5625,7 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                 if (w->lo >= a + im->L.size || im->gw_seen >= w->seq || im->gpu_owned) continue;
                 if (keep && !GW_TAKES(im)) continue;
                 tex_t t = {0}; t.serial = im->serial; t.d = im->d; t.L = im->L; t.mem = (uint8_t *)im->mem;
+                gw_late_source_log(im, w);
                 gw_late_diag_note(im, w);
                 if (im->track) upload_tracked_from(im, &t, cb, UP_GW_LATE); else upload_fill(im, &t, cb);
                 g_gw_late++; if (g_gw_late <= 8 || !(g_gw_late & (g_gw_late - 1))) VLOG("textures re-uploaded after a GPU write into their storage: %llu (uploads that applied pending GPU writes: %llu; pages raw global memory stores wrote: %llu)", (unsigned long long)g_gw_late, (unsigned long long)g_gw_over, (unsigned long long)g_gml_pages);

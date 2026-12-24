@@ -767,11 +767,14 @@ vka_img *vka_tex_id_img(int id, VkCommandBuffer cb);
 void vka_tex_id_dump(int id);
 void vka_tex_id_check(int id);                      // DM_VK_NANSCAN: has texture ID id's storage changed since its upload, and does the tracker know
 // GPU writes into guest memory, as recorded (vka_tex.c gw_t): textures over them are uploaded with their bytes, or again once they are done
+typedef enum gw_prod { GW_P_UNKNOWN, GW_P_SSBO_RW, GW_P_STEX_BUF, GW_P_TBUF_VIEW, GW_P_TEX2BUF, GW_P_BUF2TEX, GW_P_GMEM_BITMAP, GW_P_GMEM_PAGE, GW_P_UPD_FALLBACK } gw_prod;
 void vka_tex_gw_copy(uint64_t src, uint64_t dst, uint64_t n);
 void vka_tex_gw_fill(uint64_t dst, uint64_t n, uint32_t value);
 void vka_tex_gw_update(uint64_t dst, uint64_t n, const void *data);
 void vka_tex_gw_opaque(uint64_t dst, uint64_t n);   // bytes the host does not know at recording (shader stores, texture → buffer copies)
-void vka_tex_gw_tbuf(uint64_t dst, uint64_t n);   // PEANUTS: an opaque write made by stores through a storage texel buffer (vka_tbuf.h)
+void vka_tex_gw_opaque_from(uint64_t dst, uint64_t n, gw_prod producer);
+void vka_tex_gw_tbuf(uint64_t dst, uint64_t n);
+void vka_tex_gw_tbuf_from(uint64_t dst, uint64_t n, gw_prod producer);   // PEANUTS: an opaque write made by stores through a storage texel buffer (vka_tbuf.h)
 uint64_t vka_tex_gw_other(void);   // PEANUTS: how many writes besides inline updates g_gw has taken (uniform buffer shadows are reused only while it holds)
 int vka_tex_gw_has(void);   // PEANUTS: lock-free check whether any pending GPU writes are tracked
 uint64_t vka_tex_gw_seq(void);   // PEANUTS: the newest GPU write's sequence number

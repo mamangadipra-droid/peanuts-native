@@ -64,7 +64,7 @@ VkBufferView vka_tbuf_view(int id, int writes) {
             VRED("buffer texture ID %d: VkFormat %d is not a %s texel buffer format on this device: not bound", id, fmt, writes ? "storage" : "uniform");
         return VK_NULL_HANDLE;
     }
-    if (writes) vka_tex_gw_opaque(t.addr, range);   // the shader may store into the memory: images over it are uploaded again (vka_tex.c)
+    if (writes) vka_tex_gw_opaque_from(t.addr, range, GW_P_TBUF_VIEW);   // the shader may store into the memory: images over it are uploaded again (vka_tex.c)
     uint64_t now = vka_frame();
     pthread_mutex_lock(&g_mu);
     uint32_t gen = atomic_load(&vka_seg_gen);

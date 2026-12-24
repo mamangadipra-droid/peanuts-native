@@ -1806,6 +1806,19 @@ static int tbuf_img_make(int tid, uint8_t dim, int dry) {
     }
     vktb_memo_fresh(&g_tig, tid, dim); return 0;
 }
+static void tbuf_img_route_log(int tid, int what, int desc, int gpu, int made, int fresh) {
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) <= 0) return;
+    uint64_t addr; uint32_t elems; int format; vka_fmt f;
+    if (!vka_tex_id_buffer(tid, &addr, &elems, &format) || !elems || !vka_fmt_of(format, &f) ||
+        (uint64_t)elems * f.bpb < (1ull << 20)) return;
+    static struct { int tid, what, desc; } seen[64];
+    static unsigned next;
+    for (unsigned i = 0; i < 64; i++)
+        if (seen[i].tid == tid && seen[i].what == what && seen[i].desc == desc) return;
+    seen[next].tid = tid; seen[next].what = what; seen[next].desc = desc;
+    next = (next + 1) % 64;
+    VLOG("tbuf image route: tid=%d what=%d desc=%d gpu=%d made=%d fresh=%d", tid, what, desc, gpu, made, fresh);
+}
 // PEANUTS end
 static VkBufferView tbuf_view(const vka_shader *sh, int tid, const vka_res *r, int storage) {
     uint64_t addr, bytes; VkFormat f; uint32_t texel; int want = r->dim & DMSH_VK_DIM_SINT ? 2 : r->dim & DMSH_VK_DIM_UINT ? 1 : 0;
@@ -2352,8 +2365,12 @@ static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], in
         for (int i = 0; i < g_wk.n[st]; i++) {
             if ((r[i].what != VKA_R_TEX && r[i].what != VKA_R_IMG) || !r[i].tid || r[i].desc == VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER || r[i].desc == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER) continue;
             int is_buf = vka_tex_id_is_buffer(r[i].tid);
-            if (tbuf_gw && is_buf && r[i].desc != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE && tbuf_img_gpu(r[i].tid, r[i].dim)) {   // PEANUTS(upstream-candidate)
-                if (r[i].what == VKA_R_TEX && tbuf_img_make(r[i].tid, r[i].dim, dry)) { any = 1; if (dry) return 1; }
+            int tbuf_candidate = tbuf_gw && is_buf && r[i].desc != VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            int tbuf_gpu = tbuf_candidate && tbuf_img_gpu(r[i].tid, r[i].dim);
+            int tbuf_made = 0;
+            if (tbuf_gpu) {
+                tbuf_made = tbuf_img_make(r[i].tid, r[i].dim, dry);
+                if (tbuf_made) { any = 1; if (dry) return 1; }
             } else if (vka_tex_id_pending_rec(r[i].tid, r[i].dim) || (r[i].what == VKA_R_IMG && vka_tex_id_storage_pending(r[i].tid))) {
                 any = 1; if (dry) return 1;
                 vka_tex_id_view(r[i].tid, g_cb, r[i].dim, wbf_view_of_binding(r[i].what == VKA_R_IMG, r[i].flags, DMSH_VK_BF_RW), NULL);
@@ -2366,6 +2383,9 @@ static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], in
                         VLOG("shader %016llx binding %u: texture ID %d remade outside the pass for its declared VkFormat %d: %s", (unsigned long long)sh[st]->key, r[i].binding, r[i].tid, (int)dcl, dv && got == dcl ? "viewed in it" : "still not in its list");
                 }
             }
+            if (tbuf_candidate && !dry)
+                tbuf_img_route_log(r[i].tid, r[i].what, r[i].desc, tbuf_gpu, tbuf_made,
+                                   vktb_memo_bind_gpu(&g_tig, r[i].tid, r[i].dim));
         }
         // PEANUTS end
         // PEANUTS begin: the first entries of a table of handles the stage reads through the pool (vka_bind.h vka_tabpool_ids) are made here too, as the array's bindings

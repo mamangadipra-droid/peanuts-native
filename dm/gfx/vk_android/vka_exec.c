@@ -1176,6 +1176,7 @@ static void clear_ds(const p_clear_ds *c) {
 }
 static void clear_tex(const p_clear_tex *c) {
     if (S.rc_skip || !c->tex) return;
+    vka_tex_gw_stale_flush_tex(c->tex, g_cb);
     vka_img *im = vka_tex_get(c->tex, g_cb); vka_fmt f;
     if (!im || !vka_fmt_of(c->has_view && c->view.set_format ? c->view.format : c->tex->d.format, &f)) return;
     if (f.kind >= 3) { VRED_ONCE("ClearTexture of a depth / stencil texture (format %#x)", c->tex->d.format); return; }
@@ -1224,6 +1225,7 @@ static VkImageAspectFlags copy_aspect(const vka_img *im, const char *what) {
 // Buffer ↔ texture: c->src is the buffer's guest address. Rows are SetCopyRowStride bytes apart (tightly packed without it), layers / slices SetCopyImageStride
 static void copy_bt(const p_copy_b2t *c, int to_tex) {
     if (!c->tex) return;
+    vka_tex_gw_stale_flush_tex(c->tex, g_cb);
     vka_img *im = to_tex ? vka_tex_get(c->tex, g_cb) : vka_tex_get_src(c->tex, g_cb);   // PEANUTS: a texture → buffer copy reads it (vka_tex_get_src)
     if (!im) return;
     if (to_tex) vka_tex_own(im, g_cb);
@@ -1387,6 +1389,8 @@ static int t2t_depth_draw(vka_img *s, vka_img *d, VkImageSubresourceLayers ss, V
 }
 static void copy_t2t(const p_copy_t2t *c) {
     if (!c->src || !c->dst) return;
+    vka_tex_gw_stale_flush_tex(c->src, g_cb);
+    vka_tex_gw_stale_flush_tex(c->dst, g_cb);
     vka_img *s = vka_tex_get_src(c->src, g_cb), *d = vka_tex_get(c->dst, g_cb);   // PEANUTS: the source is read (vka_tex_get_src)
     if (!s || !d) return;
     vka_tex_own(d, g_cb);

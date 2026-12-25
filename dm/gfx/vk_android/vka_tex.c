@@ -284,6 +284,7 @@ static int cpuw_take(uint64_t s, int add) {   // add: insert; else: remove and s
     return vksm_del(&g_cpuw, s);
 }
 
+static void gw_stale_clear(vka_img *im);
 static void img_destroy(void *arg) {
     vka_img *im = arg;
     if (im->par) {   // a level child: its views only (the image and its memory are its parent's)
@@ -294,6 +295,7 @@ static void img_destroy(void *arg) {
     if (im->rs) { vks_free(im->rs); vks_va_give(im->va); }   // (its binds dropped or run first)
     if (im->img) vk.vkDestroyImage(V.dev, im->img, NULL);
     vka_imem_free(&im->m);   // after the image: its run or allocation (vka_after: the GPU is done with it)
+    gw_stale_clear(im);
     free(im->snap); free(im->sb_ph); free(im);
 }
 static inline void im_unhold_locked(vka_img *im) {
@@ -1428,6 +1430,11 @@ static int img_edges_clean(vka_img *im) {
     return 1;
 }
 static uint64_t g_reup_diag_bound, g_reup_diag_dirty, g_reup_diag_band, g_reup_diag_band_partial, g_reup_diag_full, g_reup_diag_fallback;
+static _Atomic uint64_t g_gw_stale_live, g_gw_stale_defer, g_gw_stale_flush;
+static void gw_stale_clear(vka_img *im) {
+    if (atomic_exchange_explicit(&im->gw_stale, 0, memory_order_acq_rel))
+        atomic_fetch_sub_explicit(&g_gw_stale_live, 1, memory_order_relaxed);
+}
 static void upload_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // stamp, protect, then read (nvn_mtl.m pkg_upload): a write during the copy is seen at the next check
     if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_full += t->L.size;
     im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);
@@ -1437,6 +1444,7 @@ static void upload_tracked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   
     uint8_t *c = im->vpool ? NULL : gw_content(t->mem, t->L.size, &im->gw_seen);   // (a sparse pool's storage is read through its page table: upload_)
     if (!c && !im->vpool) c = unmapped_content(t);
     if (c) { tex_t tc = *t; tc.mem = c; upload(im, &tc, cb); free(c); g_gw_over++; } else upload(im, t, cb);
+    gw_stale_clear(im);
     if (vka_nan_on()) { im->head = mem_hash(t->mem, t->L.size < 64 ? t->L.size : 64); im->up_fence = vka_fence_last() + 1;
         if (!im->snap) im->snap = malloc(256); if (im->snap) memcpy(im->snap, t->mem, t->L.size < 256 ? t->L.size : 256); }
 }
@@ -2992,6 +3000,68 @@ static void upload(vka_img *im, const tex_t *t, VkCommandBuffer cb) {   // (call
     if (im->m.z) img_own(im, cb);   // a CPU write into a zero-shared image's storage (vka_tex_prepare): memory of its own before the upload
     uint64_t t0 = now_ns(), nb = 0; upload_(im, t, cb, &nb);
     atomic_fetch_add_explicit(&g_up_ns, now_ns() - t0, memory_order_relaxed); atomic_fetch_add_explicit(&g_up_bytes, nb, memory_order_relaxed);
+}
+static vka_img *img_find_live_serial(uint64_t serial) {
+    if (!serial) return NULL;
+    for (int i = 0; i < g_nlive; i++) if (g_live[i]->serial == serial) return g_live[i];
+    return NULL;
+}
+static int upload_tbuf_checked(vka_img *im, const tex_t *t, VkCommandBuffer cb) {
+    if (!cb || !t->mem) return 0;
+    uint64_t next_seen = im->gw_seen;
+    uint8_t *c = im->vpool ? NULL : gw_content(t->mem, t->L.size, &next_seen);
+    if (!c && !im->vpool) c = unmapped_content(t);
+    uint64_t nb = 0;
+    int ok = 0;
+    if (c) { tex_t tc = *t; tc.mem = c; ok = tbuf_rows_copy(im, &tc, cb, 0, im->h, &nb); free(c); if (ok) g_gw_over++; }
+    else ok = tbuf_rows_copy(im, t, cb, 0, im->h, &nb);
+    if (!ok) return 0;
+    im->gw_seen = next_seen;
+    im->stamp = nvn_dirty_now(); nvn_dirty_protect(t->mem, t->L.size);
+    im->tf_up = g_tf_epoch;
+    img_edges_take(im);
+    atomic_fetch_add_explicit(&g_up_bytes, nb, memory_order_relaxed);
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_full += t->L.size;
+    return 1;
+}
+static void gw_stale_flush_locked(vka_img *im, VkCommandBuffer cb) {
+    if (!im || !atomic_load_explicit(&im->gw_stale, memory_order_acquire)) return;
+    if (!im->from_mem || im->gpu_owned || !im->mem || img_pool_dead(im) || im->d.target != NVN_TEXTURE_TARGET_BUFFER) { gw_stale_clear(im); return; }
+    tex_t t = {0}; t.serial = im->serial; t.d = im->d; t.L = im->L; t.mem = (uint8_t *)im->mem;
+    if (upload_tbuf_checked(im, &t, cb)) {
+        gw_stale_clear(im);
+        atomic_fetch_add_explicit(&g_gw_stale_flush, 1, memory_order_relaxed);
+    }
+}
+int vka_tex_gw_stale_id(int tid) {
+    if (!atomic_load_explicit(&g_gw_stale_live, memory_order_acquire) || tid <= 0 || tid >= (1 << 20)) return 0;
+    if (!vka_tex_id_is_buffer(tid)) return 0;
+    pthread_mutex_lock(&g_tmu);
+    const treg_ent *e = treg_lookup(tid);
+    vka_img *im = e ? img_find_live_serial(e->t.serial) : NULL;
+    int stale = im ? atomic_load_explicit(&im->gw_stale, memory_order_acquire) : 0;
+    pthread_mutex_unlock(&g_tmu);
+    return stale;
+}
+void vka_tex_gw_stale_flush_id(int tid, VkCommandBuffer cb) {
+    if (!atomic_load_explicit(&g_gw_stale_live, memory_order_acquire) || !cb || tid <= 0 || tid >= (1 << 20)) return;
+    if (!vka_tex_id_is_buffer(tid)) return;
+    nvn_pool_use(1);
+    pthread_mutex_lock(&g_tmu);
+    const treg_ent *e = treg_lookup(tid);
+    vka_img *im = e ? img_find_live_serial(e->t.serial) : NULL;
+    if (im) gw_stale_flush_locked(im, cb);
+    pthread_mutex_unlock(&g_tmu);
+    nvn_pool_use(0);
+}
+void vka_tex_gw_stale_flush_tex(const tex_t *t, VkCommandBuffer cb) {
+    if (!atomic_load_explicit(&g_gw_stale_live, memory_order_acquire) || !t || !cb || t->d.target != NVN_TEXTURE_TARGET_BUFFER) return;
+    nvn_pool_use(1);
+    pthread_mutex_lock(&g_tmu);
+    vka_img *im = img_find_live_serial(t->serial);
+    if (im) gw_stale_flush_locked(im, cb);
+    pthread_mutex_unlock(&g_tmu);
+    nvn_pool_use(0);
 }
 static void upload_(vka_img *im, const tex_t *t, VkCommandBuffer cb, uint64_t *nbytes) {
     if (t->d.target == NVN_TEXTURE_TARGET_BUFFER) { uint64_t nb = 0; tbuf_rows_copy(im, t, cb, 0, im->h, &nb); *nbytes = nb; return; }   // PEANUTS: a buffer texture: its rows (img_create_)
@@ -5365,6 +5435,10 @@ static void reup_print(void) {
     static uint64_t t0; uint64_t now = now_ns(); if (!t0) { t0 = now; return; }
     if (now - t0 < (uint64_t)ms * 1000000ull) return;
     double s = (now - t0) / 1e9; t0 = now;
+    static uint64_t gwd0, gwf0;
+    uint64_t gwd = atomic_load_explicit(&g_gw_stale_defer, memory_order_relaxed), gwf = atomic_load_explicit(&g_gw_stale_flush, memory_order_relaxed);
+    VLOG("gw_stale: defer %.1f/s, flush %.1f/s, live %llu", (gwd - gwd0) / s, (gwf - gwf0) / s, (unsigned long long)atomic_load_explicit(&g_gw_stale_live, memory_order_relaxed));
+    gwd0 = gwd; gwf0 = gwf;
     enum { TOP = 16 }; vka_img *top[TOP]; int nt = 0, nimg = 0; uint64_t tn = 0, tb = 0, ts = 0;
     for (int i = 0; i < g_nlive; i++) {
         vka_img *im = g_live[i]; if (!im->dg_n) continue;
@@ -5509,6 +5583,13 @@ void vka_tex_prepare(VkCommandBuffer cb, uint64_t fence) {   // PEANUTS: image r
                 if (w->lo >= a + im->L.size || im->gw_seen >= w->seq || im->gpu_owned) continue;
                 if (keep && !GW_TAKES(im)) continue;
                 tex_t t = {0}; t.serial = im->serial; t.d = im->d; t.L = im->L; t.mem = (uint8_t *)im->mem;
+                if (im->track && im->d.target == NVN_TEXTURE_TARGET_BUFFER && im->from_mem && !im->gpu_owned) {
+                    if (!atomic_exchange_explicit(&im->gw_stale, 1, memory_order_acq_rel)) {
+                        atomic_fetch_add_explicit(&g_gw_stale_live, 1, memory_order_relaxed);
+                        atomic_fetch_add_explicit(&g_gw_stale_defer, 1, memory_order_relaxed);
+                    }
+                    continue;
+                }
                 if (im->track) upload_tracked(im, &t, cb); else upload_fill(im, &t, cb);
                 g_gw_late++; if (g_gw_late <= 8 || !(g_gw_late & (g_gw_late - 1))) VLOG("textures re-uploaded after a GPU write into their storage: %llu (uploads that applied pending GPU writes: %llu; pages raw global memory stores wrote: %llu)", (unsigned long long)g_gw_late, (unsigned long long)g_gw_over, (unsigned long long)g_gml_pages);
                 if (g_gw_late <= 8) VLOG("texture serial %llu %ux%u format %#x: a GPU write into its storage (%s %#llx+%#llx) is done, re-uploaded", (unsigned long long)im->serial, im->w, im->h, im->d.format,

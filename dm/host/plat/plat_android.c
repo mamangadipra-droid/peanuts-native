@@ -774,11 +774,20 @@ static int swap_stage1(const char *a, const char *b, const swap_keep *k, const c
 // app saw no change; a rename onto a free name keeps the new file's time. Aside (.dm-old-<name> beside it), the old file keeps the save whole until the new
 // one is in place: a stop between the two leaves .pend2, and stage 2 runs again (recovery) and moves the new one in; swap_settle_aside, once no journal is left
 #define SWAP_ASIDE ".dm-old-"
+static _Atomic int g_swap_err_logs;
+static void swap_err_log(const char *stage, int e, const char *p1, const char *p2) {
+    if (atomic_fetch_add(&g_swap_err_logs, 1) < 16)
+        LOG("[RED] save swap %s failed errno=%d (%s -> %s)", stage, e, p1 ? p1 : "-", p2 ? p2 : "-");
+}
 static int swap_replace(const char *pa, const char *pb, const char *b, const char *name) {
     struct stat st; char old[4200];
-    if (lstat(pb, &st) || !S_ISREG(st.st_mode)) return rename(pa, pb);
+    if (lstat(pb, &st) || !S_ISREG(st.st_mode)) {
+        if (rename(pa, pb)) { int e = errno; swap_err_log("replace_direct", e, pa, pb); errno = e; return -1; }
+        return 0;
+    }
     if (snprintf(old, sizeof old, "%s/" SWAP_ASIDE "%s", b, name) >= (int)sizeof old) { errno = ENAMETOOLONG; return -1; }
-    if (rename(pb, old) || rename(pa, pb)) return -1;
+    if (rename(pb, old)) { int e = errno; swap_err_log("replace_aside", e, pb, old); errno = e; return -1; }
+    if (rename(pa, pb)) { int e = errno; swap_err_log("replace_new", e, pa, pb); errno = e; return -1; }
     unlink(old); return 0;
 }
 // With no journal left for b (never while .pend1 / .pend2 is there, so never before recovery): an old file aside goes once its name holds the new one, and comes
@@ -853,13 +862,13 @@ static int swap_apply(const char *a, const char *b, int stage1) {
     if (stage1) {
         swap_keep k; if (swap_keep_load(a, &k) < 0) return -1;   // PEANUTS: .dm-keep
         int r = swap_stage1(a, b, &k, ""); swap_keep_free(&k);
-        if (r) return -1;
-        if (swap_marker(m2, a)) return -1;
+        if (r) { int e = errno; swap_err_log("stage1", e, a, b); errno = e; return -1; }
+        if (swap_marker(m2, a)) { int e = errno; swap_err_log("marker2", e, m2, a); errno = e; return -1; }
         swap_dir_sync(b);   // PEANUTS: .pend2's directory entry on the storage before .pend1 goes (FAT / exFAT / FUSE may reorder entries)
-        if (unlink(m1)) return -1;
-    } else if (unlink(m1) && errno != ENOENT) return -1;   // recovery from .pend2: a .pend1 beside it (a stop between writing .pend2 and unlinking .pend1) goes first
+        if (unlink(m1)) { int e = errno; swap_err_log("unlink_pend1", e, m1, b); errno = e; return -1; }
+    } else if (unlink(m1) && errno != ENOENT) { int e = errno; swap_err_log("recover_unlink_pend1", e, m1, b); errno = e; return -1; }   // recovery from .pend2: a .pend1 beside it (a stop between writing .pend2 and unlinking .pend1) goes first
     swap_dir_sync(b);
-    if (swap_stage2(a, b, 1)) return -1;
+    if (swap_stage2(a, b, 1)) { int e = errno; swap_err_log("stage2", e, a, b); errno = e; return -1; }
     swap_sync_dirs(b);
     unlink(m2); swap_dir_sync(b);   // PEANUTS: and .pend2's unlink
     swap_settle_aside(b);   // PEANUTS: the journal is done (#1270)

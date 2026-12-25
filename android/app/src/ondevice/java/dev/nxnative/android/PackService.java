@@ -964,7 +964,9 @@ public final class PackService extends Service {
                 Files.write(log.toPath(), new byte[0]);   // a new log for each upgrade; the tool appends to it
                 // the build's settings that make its bytes (the zstd level of a rewritten module: the result must be a full build's byte for byte) and its threads
                 PackEngine.setenv("DMSH_VK_ZSTD_LEVEL", "3");   // as the shaders step (step below)
-                PackEngine.setenv("J", String.valueOf(Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors()))));
+                String mi = BuildMemory.readMeminfo();
+                BuildMemory.Plan mem = BuildMemory.plan(BuildMemory.meminfoMb(mi, "MemTotal"), BuildMemory.meminfoMb(mi, "MemAvailable"), 0, CpuCores.shaderWorkers());
+                PackEngine.setenv("J", String.valueOf(mem.workers));
                 PackEngine.setenv("XLATE", "libdmsh_xlate.so");
                 PackEngine.setenv("SPIRV_VAL", "libSPIRV-Tools-shared.so");
                 PackEngine.setenv("DM_VK_UPGRADE_VALIDATE", "1");   // spirv-val on every rewritten module through the APK's SPIRV-Tools (ctypes, as the shaders step): a module that fails is no upgrade

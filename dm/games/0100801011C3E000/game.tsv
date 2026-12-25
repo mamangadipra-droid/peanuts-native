@@ -36,3 +36,13 @@ sys_resource	0x0
 depth_mode	zero
 shader_groups	/data/=data
 shader_note	Persona 5 Strikers shaders
+
+# ---- Frame rate ----
+# Verified on device (v0 1.0.0, main=c4df04f647bdc727926348bd9a9918c8): 60 fps runs at 1.0x speed.
+# Offsets match FPSLocker-Warehouse v4 config for C4DF04F647BDC727.
+present_interval	display
+fps_modes	30,60
+fps_lock	c4df04f647bdc727926348bd9a9918c8	fps_i32	@0x1d584f8	1	0	KTGL target fps
+fps_lock	c4df04f647bdc727926348bd9a9918c8	vsyncs_i32	@0x1d584fc	1	0	KTGL vsync interval
+fps_lock	c4df04f647bdc727926348bd9a9918c8	fps_f32	@0x1d6bfa0	1	0	KTGL target fps float
+fps_lock	c4df04f647bdc727926348bd9a9918c8	interval_mode_u32	@0x2aefb30	1	0	KTGL interval mode

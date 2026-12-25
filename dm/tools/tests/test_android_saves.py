@@ -538,6 +538,54 @@ static int rec_rename(const char *a, const char *b) { struct stat st; const char
         self.assertIn('[RED]', r.stdout)
         self.assertEqual(((s / '.dm-old-slot0.bin').read_text(), (s / 'sub/.dm-old-x.bin').read_text()), ('old', 'older'), 'both stay aside')
         self.assertFalse((s / 'slot0.bin').exists())
+
+    def test_exdev_stage2_recovery_preserves_save(self):
+        """EXDEV on swap_replace()'s second rename (new -> target, after old went aside): plat_rename_swap returns -2 keeping .pend2, .new, and .dm-old-;
+        once EXDEV clears, plat_swap_recover finishes the swap with no data loss"""
+        import os
+        exdev_hook = (
+            'static int exdev_rename(const char *a, const char *b) {\n'
+            '    if (getenv("FAIL_NEW_EXDEV") && strstr(a, ".new/") && !strstr(b, "/.dm-old-")) { errno = EXDEV; return -1; }\n'
+            '    return rename(a, b);\n'
+            '}\n#define rename exdev_rename\n'
+        )
+        code = swap_code()
+        probe = 'static int fs_case_insensitive(const char *dir) {'
+        h = DELTA_HARNESS.replace('    return 3;\n}', '    if (argc == 3 && !strcmp(argv[1], "recover")) { plat_swap_recover(argv[2]); return 0; }\n    return 3;\n}')
+        (self.d / 'exdev.c').write_text(h % (exdev_hook + code.replace(probe, probe + ' (void)dir; return 1;', 1)))
+        c = subprocess.run(['cc', '-std=gnu11', '-w', '-o', str(self.d / 'exdev'), str(self.d / 'exdev.c')], capture_output=True, text=True)
+        self.assertEqual(c.returncode, 0, c.stderr)
+        s, w = self.save_and_work()
+        (w / 'slot0.bin').write_text('new')
+        r = subprocess.run([str(self.d / 'exdev'), 'commit', str(w), str(s)], capture_output=True, text=True, env={**os.environ, 'FAIL_NEW_EXDEV': '1'})
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertTrue(Path(str(s) + '.pend2').exists(), '.pend2 stays for roll-forward')
+        self.assertFalse(Path(str(s) + '.pend1').exists(), '.pend1 removed before stage 2')
+        self.assertTrue((Path(str(s) + '.new') / 'slot0.bin').exists(), '.new keeps the new file')
+        self.assertEqual((s / '.dm-old-slot0.bin').read_text(), 'old', 'old file preserved aside')
+        self.assertFalse((s / 'slot0.bin').exists(), 'target name empty until recovery')
+        r = subprocess.run([str(self.d / 'exdev'), 'recover', str(s)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(((s / 'slot0.bin').read_text(), (s / 'sub/x.bin').read_text()), ('new', 'x'))
+        self.assertEqual(list(s.rglob('.dm-old-*')), [])
+        self.assertFalse(Path(str(s) + '.pend1').exists() or Path(str(s) + '.pend2').exists() or Path(str(s) + '.new').exists())
+
+    def test_swap_recovery_is_idempotent(self):
+        """Running plat_swap_recover twice on a stopped stage-2 journal produces the exact same directory tree and terminal marker state"""
+        import os
+        s, w = self.recorded_full_copy()
+        r = subprocess.run([str(self.d / 'rec'), 'commit', str(w), str(s)], capture_output=True, text=True, env={**os.environ, 'KILL_AFTER_ASIDE': '1'})
+        self.assertEqual(r.returncode, 9, r.stdout + r.stderr)
+        r1 = subprocess.run([str(self.d / 'rec'), 'recover', str(s)], capture_output=True, text=True)
+        self.assertEqual(r1.returncode, 0, r1.stdout + r1.stderr)
+        snap1 = tree(s)
+        self.assertEqual(((s / 'slot0.bin').read_text(), (s / 'sub/x.bin').read_text()), ('new', 'x'))
+        r2 = subprocess.run([str(self.d / 'rec'), 'recover', str(s)], capture_output=True, text=True)
+        self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+        self.assertNotIn('[RED]', r2.stdout)
+        self.assertEqual(tree(s), snap1, 'second recovery must not alter recovered save state')
+        self.assertEqual(list(s.rglob('.dm-old-*')), [])
+        self.assertFalse(Path(str(s) + '.pend1').exists() or Path(str(s) + '.pend2').exists())
 # PEANUTS end
 
     # PEANUTS begin

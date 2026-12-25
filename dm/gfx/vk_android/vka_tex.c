@@ -284,6 +284,7 @@ static int cpuw_take(uint64_t s, int add) {   // add: insert; else: remove and s
     return vksm_del(&g_cpuw, s);
 }
 
+static void gw_stale_clear(vka_img *im);
 static void img_destroy(void *arg) {
     vka_img *im = arg;
     if (im->par) {   // a level child: its views only (the image and its memory are its parent's)

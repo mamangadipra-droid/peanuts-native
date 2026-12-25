@@ -5,5 +5,4 @@
     X("DM_VK_IMG_DEAD", 2u, 0) \
     X("DM_VK_TEX_LINGER_FRESH", 2u, 0) \
     X("DM_VK_IMG_GPU_ONCE", 3u, 0) \
-    X("DM_VK_REUP_SAME", 3u, 0) \
     X("DM_VK_UB_INC", 3u, 0)

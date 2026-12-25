@@ -2372,6 +2372,9 @@ static int make_images(const vka_dstate *d, vka_shader *const sh[VKA_NSTAGE], in
             if (tbuf_gpu) {
                 tbuf_made = tbuf_img_make(r[i].tid, r[i].dim, dry);
                 if (tbuf_made) { any = 1; if (dry) return 1; }
+            } else if (is_buf && vka_tex_gw_stale_id(r[i].tid)) {
+                any = 1; if (dry) return 1;
+                vka_tex_gw_stale_flush_id(r[i].tid, g_cb);
             } else if (vka_tex_id_pending_rec(r[i].tid, r[i].dim) || (r[i].what == VKA_R_IMG && vka_tex_id_storage_pending(r[i].tid))) {
                 any = 1; if (dry) return 1;
                 vka_tex_id_view(r[i].tid, g_cb, r[i].dim, wbf_view_of_binding(r[i].what == VKA_R_IMG, r[i].flags, DMSH_VK_BF_RW), NULL);

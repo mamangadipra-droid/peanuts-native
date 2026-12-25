@@ -4531,6 +4531,17 @@ int vka_tex_id_in_pass_rec(int id, uint8_t dim) {
     }
     return vka_tex_id_in_pass(id);
 }
+// Recording-thread fast path for make_images(): reads atomic gw_stale through vmemo without locking g_tmu when valid
+int vka_tex_gw_stale_rec(int tid, uint8_t dim) {
+    if (!atomic_load_explicit(&g_gw_stale_live, memory_order_acquire) || tid <= 0 || tid >= (1 << 20)) return 0;
+    if (!vka_tex_id_is_buffer(tid)) return 0;
+    if (VKA_ENV("DM_VK_TEX_MEMO", 1)) {
+        const vmemo *m = vm_slot(tid, dim);
+        if (m->id == tid && m->dim == dim && g_tver && m->ver == atomic_load_explicit(&g_tver[tid], memory_order_acquire) && m->gen == atomic_load_explicit(&g_tgen, memory_order_acquire) && vksm_stamp_valid(g_tmap_gen, m->stamp) && m->im)
+            return atomic_load_explicit(&m->im->gw_stale, memory_order_acquire);
+    }
+    return vka_tex_gw_stale_id(tid);
+}
 // vka_tex_id_view for the recording thread (one thread at a time: the replay worker, or the submitting thread inline), with the memo; storage images take the full path
 VkImageView vka_tex_id_view_rec(int id, VkCommandBuffer cb, uint8_t dim, int storage, VkFormat *actual) {   // PEANUTS: these views are always in GENERAL
     if (storage || id <= 0 || id >= (1 << 20) || !VKA_ENV("DM_VK_TEX_MEMO", 1)) return id_view(id, cb, dim, storage, NULL, VK_FORMAT_UNDEFINED, actual, NULL);   // PEANUTS(upstream-candidate)

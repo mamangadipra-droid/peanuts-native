@@ -3021,7 +3021,7 @@ static int upload_tbuf_checked(vka_img *im, const tex_t *t, VkCommandBuffer cb) 
     im->tf_up = g_tf_epoch;
     img_edges_take(im);
     atomic_fetch_add_explicit(&g_up_bytes, nb, memory_order_relaxed);
-    if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) { g_reup_diag_full += t->L.size; g_reup_diag_full_by[UP_GW_LATE] += t->L.size; g_reup_diag_full_cnt[UP_GW_LATE]++; }
+    if (VKA_ENV("DM_VK_REUP_LOG", 0) > 0) g_reup_diag_full += t->L.size;
     return 1;
 }
 static void gw_stale_flush_locked(vka_img *im, VkCommandBuffer cb) {

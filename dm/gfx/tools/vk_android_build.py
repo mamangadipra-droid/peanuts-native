@@ -1616,3 +1616,8 @@ print(f"compute modules with their shuffles through workgroup memory (MOD_SHUFFL
 print('post-passes: ' + (f"native (libdmsh_spvn) {NATIVE['native']}, redone in Python {NATIVE['python']}" + ''.join(f'; {k[9:]} {n}' for k, n in sorted(NATIVE.items()) if k.startswith('fallback:'))
                          if spvn.available else f'Python ({spvn.WHY})') + f"; finish {NATIVE['ms'] / 1000:.1f} s of thread time")
 print(f'library: game {GAME.id}, inputs {INPUTS}, chain {CHAIN}, vk chain {VKV}' + (f' (tools {TOOLS}, vk_android_same.tsv)' if TOOLS != VKV else ''))
+try:
+    _st = dict(l.split(':', 1) for l in open('/proc/self/status') if l.startswith(('VmHWM:', 'VmRSS:')))
+    if _st: print('memory (proc/self/status): ' + ', '.join(f'{k} {v.strip()}' for k, v in sorted(_st.items())))
+except OSError:
+    pass

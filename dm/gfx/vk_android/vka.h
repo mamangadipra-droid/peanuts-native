@@ -426,6 +426,7 @@ static inline int vka_img_lv(const vka_img *im, uint32_t *lv) { if (!vksoft_lv(i
 static inline uint32_t vka_img_slices(const vka_img *im, uint32_t lv) { return im->d.target == NVN_TEXTURE_TARGET_3D ? (im->depth >> lv ? im->depth >> lv : 1) : im->layers; }
 vka_img *vka_tex_get(const tex_t *t, VkCommandBuffer cb);
 int vka_tex_gw_stale_id(int tid);
+int vka_tex_gw_stale_rec(int tid, uint8_t dim);
 void vka_tex_gw_stale_flush_id(int tid, VkCommandBuffer cb);
 void vka_tex_gw_stale_flush_tex(const tex_t *t, VkCommandBuffer cb);   // the texture's image, made (and filled from guest memory, or cleared) on first use in cb; NULL = no image
 vka_img *vka_tex_get_src(const tex_t *t, VkCommandBuffer cb);   // PEANUTS: as vka_tex_get for a copy source (copy_t2t / texture → buffer): tracks CPU writes on first use under tex_dirty_upload
